@@ -335,11 +335,16 @@ scfm/vkb/inventory.py   LED / button ids, PIDs (from MobiFlight)
 scfm/vkb/device.py      enumeration, LED-interface detection, diffing writer
 scfm/ui/                status server (JSON + SSE), status page, tray + window shell
 scfm/app.py             entry point: scfm [--headless | --minimized] [--exe PATH]
+                        [--record PATH | --replay PATH] [--sem-pid 0x....]
+
+BUILT (phase A — see 2026-11-29-phase-a-plan.md)
+scfm/telemetry/         gRPC client: link state, reconnect, backoff; JSONL record/replay
+scfm/state/             ShipState — tri-state, translate (the one reader), latches
+scfm/policy/            (ShipState, page) -> 8 described LEDs  [pure]; -> LED configs
+scfm/core.py            frames -> state -> policy -> status hub + coalesced HID writes;
+                        SEM device selection
 
 TO COME
-scfm/telemetry/         gRPC client: connect, stream, reconnect, backoff        (A)
-scfm/state/             ShipState — normalized, tri-state, latches              (A)
-scfm/policy/            (ShipState, page, now) -> LEDSet     [pure]            (A)
 scfm/output/            adapter ABC; NullOutput (A), VJoyOutput (B), GrpcAction (C)
 scfm/sequences/         Flaps FSM, telemetry-gated, abortable                   (B)
 scfm/config/            palette, page tables, macro definitions (TOML)          (B)

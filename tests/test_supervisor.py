@@ -77,3 +77,33 @@ def test_overall_levels():
     assert overall({"schema": ok_schema, "devices": []}) == "degraded"     # no SEM: LEDs off
     assert overall({"schema": {"error": "x"}, "devices": led}) == "down"
     assert overall({"schema": {**ok_schema, "telemetry_ok": False}, "devices": led}) == "down"
+
+
+# ---- callbacks into the core ----
+
+def test_on_report_gets_each_new_report_only(tmp_path):
+    exe = make_exe(tmp_path)
+    reports, scans = [], []
+
+    async def on_devices(devs):          # async callbacks are awaited too
+        scans.append(devs)
+    s = Supervisor(StatusHub(), tmp_path / "cache", reqs=[], find_exe=lambda: exe,
+                   scan=lambda: [], on_report=reports.append, on_devices=on_devices)
+    asyncio.run(s.tick())
+    asyncio.run(s.tick())
+    assert len(reports) == 1 and reports[0].fingerprint
+    assert scans == [[], []]            # every tick
+    s.request_reprobe()
+    asyncio.run(s.tick())
+    assert len(reports) == 2
+
+
+def test_failing_callback_does_not_break_the_tick(tmp_path):
+    exe = make_exe(tmp_path)
+
+    def boom(_):
+        raise RuntimeError("x")
+    s = Supervisor(StatusHub(), tmp_path / "cache", reqs=[], find_exe=lambda: exe,
+                   scan=lambda: [], on_report=boom, on_devices=boom)
+    asyncio.run(s.tick())
+    assert s.hub.snapshot()["schema"]["fingerprint"] and s.hub.snapshot()["devices"] == []

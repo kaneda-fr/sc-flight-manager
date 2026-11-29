@@ -33,6 +33,18 @@
   .led i.alt { animation: alt 1s steps(1) infinite; }
   .led i.slow { animation: blink 1.2s steps(1) infinite; } .led i.fast { animation: blink .5s steps(1) infinite; }
   .led i.ultra { animation: blink .2s steps(1) infinite; }
+  /* alternation must beat the plain blink rules above (same LED, both classes) */
+  .led i.alt.slow { animation: alt 1.2s steps(1) infinite; } .led i.alt.fast { animation: alt .5s steps(1) infinite; }
+  .led i.alt.ultra { animation: alt .2s steps(1) infinite; }
+  .led { cursor:pointer; background:none; border:0; padding:0; font:inherit; color:var(--dim); }
+  .led.sel i, .led:focus-visible i { outline:2px solid var(--ink); outline-offset:2px; }
+  .pages { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .pages button { background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px;
+                  padding:5px 12px; font:inherit; cursor:pointer; }
+  .pages button.on { border-color:var(--ok); color:var(--ok); }
+  .pages button small { color:var(--dim); margin-left:4px; }
+  #detail { margin-top:12px; font-size:12px; min-height:3.2em; }
+  #detail b { color:var(--ink); } #detail span { color:var(--dim); }
   @keyframes blink { 50% { opacity:.15; } }
   @keyframes alt { 0% { background:var(--ok); } 50% { background:var(--bad); } }
 </style>
@@ -41,6 +53,7 @@
 <header>
   <h1>SC Flight Manager</h1>
   <span id="link" class="pill">connecting…</span>
+  <span id="tlm" class="pill" title="game telemetry link">telemetry —</span>
   <span id="overall" class="pill">—</span>
 </header>
 <main>
@@ -48,11 +61,14 @@
     <section>
       <h2>Virtual SEM</h2>
       <div class="sem" id="sem"></div>
-      <p class="empty" id="sem-note">No LED data yet. Telemetry lands in phase A.</p>
+      <p class="empty" id="sem-note">No LED data yet.</p>
+      <div class="pages" id="pages"></div>
+      <div id="detail"><span class="empty">Click an LED to see why it shows what it shows.</span></div>
     </section>
     <section>
       <h2>Devices</h2>
       <ul id="devices"><li class="empty">—</li></ul>
+      <p id="sem-reason" class="empty" style="margin:8px 0 0; font-size:12px"></p>
     </section>
   </div>
   <div style="display:grid; gap:16px; align-content:start">
@@ -73,17 +89,48 @@
 <script>
 // physical rows: A buttons, B buttons, gear triangle (ids: design doc §2.7)
 const ROWS = [[["A1",10],["A2",11]], [["B1",12],["B2",13],["B3",14]], [["Gear L",15],["Gear C",16],["Gear R",17]]];
+const PAGES = [["combat","Combat"], ["hauling","Hauling"], ["salvage","Salvage",true], ["mining","Mining",true]];
+let selected = null, last = {};   // selected LED id; latest snapshot
 const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 function led(label, id, state) {
-  const d = el("div", "led"), i = el("i");
+  const d = el("button", "led" + (selected === id ? " sel" : "")), i = el("i");
   if (state) { i.className = [state.color, state.pattern].filter(Boolean).join(" "); }
-  d.append(i, label); d.title = `LED id ${id}`; return d;
+  d.type = "button"; d.append(i, label); d.title = `LED id ${id}`;
+  d.setAttribute("aria-label", `${label}: ${state ? state.color + " " + state.pattern : "no state"}`);
+  d.onclick = () => { selected = id; render(last); };
+  return d;
+}
+async function setPage(page) {
+  try {
+    const r = await fetch("/api/page", { method: "POST", headers: { "Content-Type": "application/json" },
+                                         body: JSON.stringify({ page }) });
+    if (!r.ok) throw new Error(await r.text());
+  } catch (e) { document.getElementById("sem-note").textContent = `page change failed: ${e.message}`; }
+}
+function renderDetail(leds) {
+  const d = document.getElementById("detail"), l = leds[selected];
+  if (!l) { d.replaceChildren(el("span", "empty", "Click an LED to see why it shows what it shows.")); return; }
+  d.replaceChildren(el("b", null, `${l.position}  ·  ${l.color} ${l.pattern}`), el("br"), el("span", null, l.reason));
 }
 function list(node, items, render) {
   node.replaceChildren(...(items.length ? items.map(render) : [el("li", "empty", "none")]));
 }
 function render(s) {
+  last = s;
   const leds = s.leds || {};
+  document.getElementById("pages").replaceChildren(...PAGES.map(([id, label, unbuilt]) => {
+    const b = el("button", s.page === id ? "on" : "", label);
+    if (unbuilt) b.append(el("small", null, "not built"));
+    b.onclick = () => setPage(id); return b;
+  }));
+  renderDetail(leds);
+  const tl = document.getElementById("tlm");
+  tl.className = "pill " + ({ live: "ok", waiting: "warn", down: "bad" }[s.link] || "");
+  tl.textContent = s.link ? `telemetry ${s.link}` : "telemetry —";
+  const info = s.sem || {};
+  document.getElementById("sem-reason").textContent =
+    [info.reason, info.error, info.reason ? (info.driving ? "driving LEDs" : "not driving LEDs") : null]
+      .filter(Boolean).join(" — ");
   const sem = document.getElementById("sem");
   sem.replaceChildren(...ROWS.map(row => {
     const r = el("div", "row"); r.append(...row.map(([l, id]) => led(l, id, leds[id]))); return r;

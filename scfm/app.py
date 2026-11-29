@@ -4,6 +4,9 @@
   scfm --minimized       tray only until you open the window
   scfm --headless        status page only, no GUI (development, any OS)
   scfm --exe <path>      use this StarCitizen.exe instead of the running one
+  scfm --record PATH     also write every telemetry frame to PATH (JSONL)
+  scfm --replay PATH     replay a recording instead of gRPC (needs --exe, for the schema)
+  scfm --sem-pid 0x2204  drive the LEDs of this PID instead of guessing the SEM
 """
 from __future__ import annotations
 
@@ -13,9 +16,12 @@ import os
 import threading
 from pathlib import Path
 
+from scfm.core import Core, ReplayClient
 from scfm.schema.locate import running_exe
 from scfm.schema.requirements import PHASE_A
 from scfm.supervisor import Supervisor
+from scfm.telemetry.client import TelemetryClient
+from scfm.telemetry.recording import Recorder
 from scfm.ui.server import StatusHub, serve
 
 
@@ -30,39 +36,52 @@ def main(argv=None) -> None:
     p.add_argument("--headless", action="store_true")
     p.add_argument("--minimized", action="store_true")
     p.add_argument("--exe", type=Path)
+    p.add_argument("--record", type=Path, metavar="PATH")
+    p.add_argument("--replay", type=Path, metavar="PATH")
+    p.add_argument("--sem-pid", type=lambda v: int(v, 0), metavar="0xPID")
     p.add_argument("--port", type=int, default=0, help="0 = any free port")
     p.add_argument("--cache", type=Path, default=default_cache_dir())
     args = p.parse_args(argv)
 
     shell = None   # built once the port is known; the closure below reads it at call time
     hub = StatusHub()
+    recorder = Recorder(args.record) if args.record else None
+    factory = ((lambda pool, on_frame, on_link: ReplayClient(args.replay, pool, on_frame, on_link))
+               if args.replay else TelemetryClient)
+    core = Core(hub, client_factory=factory, sem_pid=args.sem_pid, tap=recorder)
     sup = Supervisor(hub, args.cache, PHASE_A,
                      find_exe=(lambda: args.exe) if args.exe else running_exe,
-                     on_level=lambda level: shell.set_level(level) if shell else None)
+                     on_level=lambda level: shell.set_level(level) if shell else None,
+                     on_report=core.on_report, on_devices=core.on_devices)
 
     loop = asyncio.new_event_loop()
     threading.Thread(target=loop.run_forever, name="scfm-core", daemon=True).start()
 
     async def start() -> int:
-        _runner, port = await serve(hub, args.port)
+        _runner, port = await serve(hub, args.port, on_page=core.set_page)
+        loop.create_task(core.run_tick())
         loop.create_task(sup.run_forever())
         return port
 
     port = asyncio.run_coroutine_threadsafe(start(), loop).result(timeout=15)
     url = f"http://127.0.0.1:{port}/"
 
-    if args.headless:
-        print(f"SC Flight Manager status page: {url}  (Ctrl-C to stop)", flush=True)
-        try:
-            threading.Event().wait()
-        except KeyboardInterrupt:
-            pass
-        return
+    try:
+        if args.headless:
+            print(f"SC Flight Manager status page: {url}  (Ctrl-C to stop)", flush=True)
+            try:
+                threading.Event().wait()
+            except KeyboardInterrupt:
+                pass
+            return
 
-    from scfm.ui.shell import Shell
-    shell = Shell(url, on_reprobe=lambda: loop.call_soon_threadsafe(sup.request_reprobe),
-                  start_hidden=args.minimized)
-    shell.run()
+        from scfm.ui.shell import Shell
+        shell = Shell(url, on_reprobe=lambda: loop.call_soon_threadsafe(sup.request_reprobe),
+                      start_hidden=args.minimized)
+        shell.run()
+    finally:
+        if recorder:
+            recorder.close()
 
 if __name__ == "__main__":
     main()

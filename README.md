@@ -41,6 +41,24 @@ uv run scfm --minimized  # tray only
 uv run scfm --headless   # status page only, any OS
 ```
 
+The status page shows the virtual SEM (click an LED to see why), the telemetry link
+(down / waiting / live), the SEM chosen for output, and the page selector
+(Combat, Hauling; Salvage and Mining are not built yet).
+
+Options:
+
+```
+--exe PATH         use this StarCitizen.exe instead of the running one
+--sem-pid 0x2204   drive this PID's LEDs. Without it the SEM is the one LED-capable
+                   VKB device that is not a bare EVO; if there are none or several,
+                   no LEDs are driven and the status page says why
+--record PATH      also write every telemetry frame to PATH (JSONL, by field name)
+--replay PATH      replay a recording instead of connecting to the game, looping, in
+                   real time. Needs --exe for the schema: develop without the game
+```
+
+`POST /api/page {"page": "hauling"}` (JSON only, loopback Origin only) switches the page.
+
 ## Tests
 
 ```

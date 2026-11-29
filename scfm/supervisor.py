@@ -9,6 +9,8 @@ enumerating HID) runs in worker threads, off the event loop.
 from __future__ import annotations
 
 import asyncio
+import inspect
+import logging
 from collections.abc import Callable
 from pathlib import Path
 
@@ -18,12 +20,17 @@ from scfm.ui.server import StatusHub
 from scfm.ui.status import devices_status, overall, schema_status
 from scfm.vkb.device import scan_devices
 
+log = logging.getLogger(__name__)
+
 
 class Supervisor:
     def __init__(self, hub: StatusHub, cache_dir: Path, reqs,
                  find_exe: Callable[[], Path | None] = running_exe,
                  scan: Callable[[], list] = scan_devices,
-                 on_level: Callable[[str], None] | None = None) -> None:
+                 on_level: Callable[[str], None] | None = None,
+                 on_report: Callable | None = None,
+                 on_devices: Callable | None = None) -> None:
+        self._on_report, self._on_devices = on_report, on_devices
         self.hub, self.cache_dir, self.reqs = hub, cache_dir, reqs
         self._find_exe, self._scan, self._on_level = find_exe, scan, on_level
         self._last_key: tuple | None = None
@@ -49,12 +56,27 @@ class Supervisor:
                     self.preflight_runs += 1
                     self._last_key = key
                     self.hub.publish(schema=schema_status(report))
+                    await self._notify(self._on_report, report)
             except Exception as e:  # noqa: BLE001 - shown on the status page, retried next tick
                 self._last_key = None
                 self.hub.publish(schema={"error": f"{type(e).__name__}: {e}"})
-        self.hub.publish(devices=devices_status(await asyncio.to_thread(self._scan)))
+        devices = await asyncio.to_thread(self._scan)
+        self.hub.publish(devices=devices_status(devices))
+        await self._notify(self._on_devices, devices)
         if self._on_level:
             self._on_level(overall(self.hub.snapshot()))
+
+    @staticmethod
+    async def _notify(callback, arg) -> None:
+        """Call a sync or async callback; its failure must not stop the supervisor."""
+        if callback is None:
+            return
+        try:
+            result = callback(arg)
+            if inspect.isawaitable(result):
+                await result
+        except Exception:  # noqa: BLE001
+            log.exception("supervisor callback %s failed", getattr(callback, "__name__", callback))
 
     async def run_forever(self, interval: float = 5.0) -> None:
         while True:
