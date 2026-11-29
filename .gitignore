@@ -1,9 +1,36 @@
+# Python / uv
 .venv/
 __pycache__/
-*.pyc
-.pytest_cache/
-.hypothesis/
+*.py[cod]
+*.egg-info/
 dist/
 build/
+
+# Test and tool caches
+.pytest_cache/
+.hypothesis/
+.coverage
+htmlcov/
+.ruff_cache/
+.mypy_cache/
+
+# App runtime data
 # per-machine cache of probed schemas
 .scfm-cache/
+# hardware discovery output, per machine
+discovery.json
+# dumped game schemas (game data, not ours to publish)
+schema-*.pb
+
+# Secrets and local settings
+.env
+.env.*
+.claude/settings.local.json
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

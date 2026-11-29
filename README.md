@@ -46,3 +46,21 @@ uv run scfm --headless   # status page only, any OS
 ```
 uv run pytest
 ```
+
+Everything except the HID calls and the tray/window runs on any OS. The hardware paths
+are only checked on Windows with the sticks plugged in.
+
+## Layout
+
+```
+scfm/schema/   find StarCitizen.exe, read its embedded telemetry schema, verify, diff
+scfm/vkb/      VKB LED report encoder, device inventory, HID access
+scfm/ui/       status server (JSON + SSE), status page, tray + window shell
+scfm/preflight.py, scfm/supervisor.py   launch checks and the 5 s re-check loop
+tools/         discovery and schema-dump scripts
+docs/plans/    design doc (source of truth for behaviour and hardware facts)
+```
+
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) first; it holds the project rules for people and coding agents.
