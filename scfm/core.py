@@ -19,6 +19,7 @@ import time
 from collections.abc import Callable
 
 from scfm.policy import POSITIONS, evaluate, to_configs
+from scfm.policy.led import off
 from scfm.policy.evaluate import PAGES
 from scfm.state import StateStore, translate
 from scfm.telemetry.client import TelemetryClient
@@ -115,6 +116,7 @@ class Core:
         self._published = None
         self._sem_base: dict = {"pid": None, "reason": "no device scan yet"}
         self._sem_error: str | None = None
+        self._closed = False
         hub.publish(link=self._link)
         self._publish_sem()
         self.refresh()
@@ -122,6 +124,8 @@ class Core:
     # ---- telemetry side ----
 
     async def on_report(self, report) -> None:
+        if self._closed:
+            return
         self._unsupported = set(report.unsupported)
         if not report.telemetry_ok:
             await self._stop_client()
@@ -183,6 +187,8 @@ class Core:
         self.refresh()
 
     def refresh(self) -> None:
+        if self._closed:
+            return
         now = self._clock()
         if (self._link == "waiting" and self._waiting_since is not None
                 and now - self._waiting_since > WAITING_CLEAR_AFTER):
@@ -210,6 +216,8 @@ class Core:
     # ---- LED output ----
 
     async def on_devices(self, devices: list[ScannedDevice]) -> None:
+        if self._closed:
+            return
         chosen, reason = select_sem(devices, self._sem_pid)
         self._sem_base = {"pid": f"0x{chosen.info.pid:04X}" if chosen else None,
                           "reason": reason}
@@ -291,6 +299,21 @@ class Core:
         while self._write_task is not None:
             await asyncio.gather(self._write_task, return_exceptions=True)
 
-    async def aclose(self) -> None:
+    async def shutdown(self) -> None:
+        """Quit: stop the stream, turn every LED dark, release the device.
+
+        Dark means "app not running" (design doc §6.6); leaving the last state
+        lit would show a frozen panel as if it were live. After this nothing
+        relights the LEDs or reopens the device. Safe to call twice.
+        """
+        if self._closed:
+            return
+        self._closed = True
         await self._stop_client()
+        self._configs = to_configs({pos: off("app stopped") for pos in POSITIONS})
+        self._push()
+        await self.drain()
         await self._close_device()
+
+    async def aclose(self) -> None:
+        await self.shutdown()

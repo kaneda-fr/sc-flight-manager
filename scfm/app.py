@@ -22,6 +22,7 @@ from scfm.schema.requirements import PHASE_A
 from scfm.supervisor import Supervisor
 from scfm.telemetry.client import TelemetryClient
 from scfm.telemetry.recording import Recorder
+from scfm.ui import console
 from scfm.ui.server import StatusHub, serve
 
 
@@ -66,11 +67,20 @@ def main(argv=None) -> None:
     port = asyncio.run_coroutine_threadsafe(start(), loop).result(timeout=15)
     url = f"http://127.0.0.1:{port}/"
 
+    stop, finished = threading.Event(), threading.Event()
+
+    def request_quit() -> None:      # any thread: console handler, tray menu
+        stop.set()
+        if shell is not None:
+            shell.quit()
+
+    console.install(request_quit, finished)
     try:
         if args.headless:
             print(f"SC Flight Manager status page: {url}  (Ctrl-C to stop)", flush=True)
             try:
-                threading.Event().wait()
+                while not stop.wait(0.5):   # timed: an untimed wait ignores Ctrl-C on Windows
+                    pass
             except KeyboardInterrupt:
                 pass
             return
@@ -78,10 +88,18 @@ def main(argv=None) -> None:
         from scfm.ui.shell import Shell
         shell = Shell(url, on_reprobe=lambda: loop.call_soon_threadsafe(sup.request_reprobe),
                       start_hidden=args.minimized)
+        if stop.is_set():
+            return
         shell.run()
     finally:
+        print("SC Flight Manager: stopping, turning the LEDs off", flush=True)
+        try:
+            asyncio.run_coroutine_threadsafe(core.shutdown(), loop).result(timeout=4)
+        except Exception as e:  # noqa: BLE001 - exiting anyway; say why the LEDs may stay lit
+            print(f"SC Flight Manager: clean shutdown failed: {e!r}", flush=True)
         if recorder:
             recorder.close()
+        finished.set()
 
 if __name__ == "__main__":
     main()

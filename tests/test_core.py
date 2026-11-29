@@ -6,7 +6,7 @@ import pytest
 
 from phase_a_schema import ann, dep, frame, make_pool, vehicle
 from scfm.core import Core, select_sem
-from scfm.policy import evaluate, to_configs
+from scfm.policy import POSITIONS, Led, evaluate, to_configs
 from scfm.ui.server import StatusHub
 from scfm.vkb.device import HidInfo, ScannedDevice
 from scfm.vkb.protocol import REPORT_ID
@@ -472,3 +472,52 @@ def test_on_devices_with_no_sem_publishes_why_and_drives_none():
         return env
     env = run(go())
     assert env.opened == [] and "no SEM found" in env.hub.snapshot()["sem"]["reason"]
+
+
+# ---- shutdown ----
+
+DARK = to_configs({pos: Led("off", "solid", "") for pos in POSITIONS})
+
+
+def test_shutdown_turns_every_led_dark_then_closes_the_device():
+    async def go():
+        env = Env()
+        closed = []
+        env.core._open = lambda path: SimpleNamespace(close=lambda: closed.append(path))
+        await env.core.on_report(report())
+        await env.core.set_device(scanned())
+        env.core.on_link("live")
+        env.core.on_frame(gear_frame())
+        await env.core.drain()
+        client = env.clients[0]
+        await env.core.shutdown()
+        return env, closed, client
+    env, closed, client = run(go())
+    assert env.writers[0].applied[-1] == DARK          # "dark = app not running" (§6.6)
+    assert closed == [b"p1"] and env.core.writer is None
+    assert client.stopped
+
+
+def test_after_shutdown_nothing_relights_or_reopens():
+    async def go():
+        env = Env()
+        await env.core.set_device(scanned())
+        await env.core.shutdown()
+        writes = len(env.writers[0].applied)
+        env.core.on_link("live")
+        env.core.on_frame(gear_frame())
+        env.core.refresh()
+        await env.core.on_devices([scanned()])
+        await env.core.drain()
+        return env, writes
+    env, writes = run(go())
+    assert len(env.writers) == 1 and len(env.writers[0].applied) == writes
+    assert env.opened == [b"p1"]
+
+
+def test_shutdown_without_a_device_is_harmless():
+    async def go():
+        env = Env()
+        await env.core.shutdown()
+        await env.core.shutdown()                      # twice: Ctrl-C then window close
+    run(go())

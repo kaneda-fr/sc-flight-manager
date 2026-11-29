@@ -32,6 +32,7 @@ class Shell:
         self.url, self._on_reprobe, self._start_hidden = url, on_reprobe, start_hidden
         self._level = "starting"
         self._icon = None
+        self._window = None
         self._quitting = False
 
     def set_level(self, level: str) -> None:
@@ -43,12 +44,22 @@ class Shell:
             self._icon.icon = _dot(level)
             self._icon.title = f"SC Flight Manager — {_TITLES.get(level, level)}"
 
+    def quit(self) -> None:
+        """Close the tray and the window; `run()` then returns. Any thread
+        (tray menu, console Ctrl-C handler). Harmless before `run()`."""
+        self._quitting = True
+        if self._icon is not None:
+            self._icon.stop()
+        if self._window is not None:
+            self._window.destroy()
+
     def run(self) -> None:
         import pystray
         import webview
 
         window = webview.create_window("SC Flight Manager", self.url, width=1040, height=740,
                                        hidden=self._start_hidden)
+        self._window = window
 
         def on_closing():
             if self._quitting:
@@ -58,18 +69,16 @@ class Shell:
 
         window.events.closing += on_closing
 
-        def quit_app(icon, _item):
-            self._quitting = True
-            icon.stop()
-            window.destroy()
-
         menu = pystray.Menu(
             pystray.MenuItem("Open", lambda *_: window.show(), default=True),
             pystray.MenuItem("Reprobe game", lambda *_: self._on_reprobe()),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Quit", quit_app),
+            pystray.MenuItem("Quit", lambda *_: self.quit()),
         )
         self._icon = pystray.Icon("scfm", _dot(self._level),
                                   f"SC Flight Manager — {_TITLES[self._level]}", menu)
         self._icon.run_detached()
+        if self._quitting:              # Ctrl-C arrived while we were starting up
+            self.quit()
+            return
         webview.start()                 # main thread; returns after window.destroy()
