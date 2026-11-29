@@ -474,6 +474,10 @@ telemetry scope (§3).
 
 ### 6.4 Other rules (phase A)
 
+> **Superseded.** The rules below were drafted before the §6.3 table and disagree with it
+> on B1–B3. The resolved phase-A rule set is in
+> [2026-11-29-phase-a-plan.md](2026-11-29-phase-a-plan.md#policy-policy); kept here for history.
+
 | LED | Condition | Output |
 |---|---|---|
 | A1 Combat | `shield_emitters` ∧ `shld == NOMINAL` | green solid |
