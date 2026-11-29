@@ -1,0 +1,30 @@
+[project]
+name = "sc-flight-manager"
+version = "0.1.0"
+description = "Star Citizen telemetry -> VKB SEM LEDs, with job-aware controls"
+requires-python = ">=3.12"
+dependencies = [
+    "protobuf>=5.28",   # runtime schema loading (DescriptorPool, GetMessageClass)
+    "hidapi>=0.14",     # VKB HID feature reports
+    "psutil>=6.0",      # locate the running StarCitizen.exe
+    "aiohttp>=3.10",    # local status page + SSE
+    "pywebview>=5.3",   # native window (WebView2 on Windows)
+    "pystray>=0.19",    # tray icon
+    "pillow>=10.4",     # tray icon image
+]
+
+[project.scripts]
+scfm = "scfm.app:main"
+
+[dependency-groups]
+dev = ["pytest>=8.3", "hypothesis>=6.112"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["scfm"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

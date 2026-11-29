@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SC Flight Manager</title>
+<style>
+  :root { --bg:#101418; --panel:#182028; --ink:#d8e0e8; --dim:#6c7a88; --ok:#3ecf6e;
+          --bad:#ff5c5c; --warn:#ffb340; --line:#26313c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  .pill { padding:2px 10px; border-radius:99px; font-size:12px; background:var(--line); }
+  .pill.ok { background:#1d3b29; color:var(--ok); } .pill.bad { background:#3d1f22; color:var(--bad); }
+  .pill.warn { background:#3d321c; color:var(--warn); }
+  main { display:grid; grid-template-columns: 340px 1fr; gap:16px; padding:16px 20px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin:0 0 10px; }
+  dl { display:grid; grid-template-columns:max-content 1fr; gap:4px 12px; margin:0; }
+  dt { color:var(--dim); } dd { margin:0; font-family:ui-monospace, Consolas, monospace; font-size:12px; word-break:break-all; }
+  ul { list-style:none; margin:0; padding:0; } li { padding:3px 0; font-family:ui-monospace, Consolas, monospace; font-size:12px; }
+  .ok::before { content:"● "; color:var(--ok); } .bad::before { content:"● "; color:var(--bad); }
+  .empty { color:var(--dim); font-style:italic; }
+  /* virtual SEM */
+  .sem { display:grid; gap:14px; justify-content:center; padding:8px 0 4px; }
+  .row { display:flex; justify-content:center; gap:18px; }
+  .led { width:56px; text-align:center; font-size:11px; color:var(--dim); }
+  .led i { display:block; width:26px; height:26px; margin:0 auto 4px; border-radius:50%;
+           background:#2a333c; box-shadow:inset 0 0 0 2px #0006; }
+  .led i.green { background:var(--ok); box-shadow:0 0 12px var(--ok); }
+  .led i.red { background:var(--bad); box-shadow:0 0 12px var(--bad); }
+  .led i.amber { background:var(--warn); box-shadow:0 0 12px var(--warn); }
+  .led i.alt { animation: alt 1s steps(1) infinite; }
+  .led i.slow { animation: blink 1.2s steps(1) infinite; } .led i.fast { animation: blink .5s steps(1) infinite; }
+  .led i.ultra { animation: blink .2s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:.15; } }
+  @keyframes alt { 0% { background:var(--ok); } 50% { background:var(--bad); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>SC Flight Manager</h1>
+  <span id="link" class="pill">connecting…</span>
+  <span id="overall" class="pill">—</span>
+</header>
+<main>
+  <div style="display:grid; gap:16px; align-content:start">
+    <section>
+      <h2>Virtual SEM</h2>
+      <div class="sem" id="sem"></div>
+      <p class="empty" id="sem-note">No LED data yet. Telemetry lands in phase A.</p>
+    </section>
+    <section>
+      <h2>Devices</h2>
+      <ul id="devices"><li class="empty">—</li></ul>
+    </section>
+  </div>
+  <div style="display:grid; gap:16px; align-content:start">
+    <section>
+      <h2>Game schema</h2>
+      <dl id="schema"><dt>status</dt><dd>—</dd></dl>
+    </section>
+    <section>
+      <h2>Checks</h2>
+      <ul id="checks"><li class="empty">—</li></ul>
+    </section>
+    <section>
+      <h2>Schema changes since the previous build</h2>
+      <ul id="changes"><li class="empty">none recorded</li></ul>
+    </section>
+  </div>
+</main>
+<script>
+// physical rows: A buttons, B buttons, gear triangle (ids: design doc §2.7)
+const ROWS = [[["A1",10],["A2",11]], [["B1",12],["B2",13],["B3",14]], [["Gear L",15],["Gear C",16],["Gear R",17]]];
+const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+function led(label, id, state) {
+  const d = el("div", "led"), i = el("i");
+  if (state) { i.className = [state.color, state.pattern].filter(Boolean).join(" "); }
+  d.append(i, label); d.title = `LED id ${id}`; return d;
+}
+function list(node, items, render) {
+  node.replaceChildren(...(items.length ? items.map(render) : [el("li", "empty", "none")]));
+}
+function render(s) {
+  const leds = s.leds || {};
+  const sem = document.getElementById("sem");
+  sem.replaceChildren(...ROWS.map(row => {
+    const r = el("div", "row"); r.append(...row.map(([l, id]) => led(l, id, leds[id]))); return r;
+  }));
+  document.getElementById("sem-note").hidden = Object.keys(leds).length > 0;
+
+  list(document.getElementById("devices"), s.devices || [], d =>
+    el("li", d.led_interface ? "ok" : "", `${d.pid}  ${d.known_as}${d.led_interface ? "  (LEDs)" : ""}`));
+
+  const sc = s.schema || {};
+  const dl = document.getElementById("schema");
+  dl.replaceChildren();
+  const rows = sc.error ? [["error", sc.error]] :
+    [["exe", sc.exe], ["channel", sc.channel], ["version", sc.version], ["fingerprint", sc.fingerprint],
+     ["source", sc.source === "cache" ? "cache (exe unchanged)" : sc.source]];
+  for (const [k, v] of rows) if (v != null) dl.append(el("dt", null, k), el("dd", null, v));
+
+  list(document.getElementById("checks"), sc.checks || [], c => el("li", c.ok ? "ok" : "bad", c.ok ? c.name : `${c.name} — ${c.reason}`));
+  list(document.getElementById("changes"), sc.changes || [], c => el("li", null, c));
+
+  const failed = (sc.checks || []).filter(c => !c.ok).length;
+  const ov = document.getElementById("overall");
+  ov.className = "pill " + (sc.error ? "bad" : failed ? "warn" : sc.checks ? "ok" : "");
+  ov.textContent = sc.error ? "no schema" : failed ? `${failed} field(s) unsupported` : sc.checks ? "schema OK" : "—";
+}
+const link = document.getElementById("link");
+const es = new EventSource("/api/events");
+es.onopen = () => { link.className = "pill ok"; link.textContent = "app connected"; };
+es.onerror = () => { link.className = "pill bad"; link.textContent = "app not reachable"; };
+es.onmessage = ev => render(JSON.parse(ev.data));
+</script>
+</body>
+</html>
