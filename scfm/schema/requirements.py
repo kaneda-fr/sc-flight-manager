@@ -1,10 +1,10 @@
 """Fields phase A reads: the gear rule plus the Combat and Hauling pages
 (design doc §6). Preflight verifies each one at launch (§10.4).
 
-Placeholder for the design's end state, where each LED rule declares its own
-fields and this list is collected from them. Until the policy layer exists,
-this is the list. Weapons and countermeasure fields join when the Combat
-page's G3/B1/B2 rules are written.
+Every (message, field) that `scfm.state.translate` reads must be listed here;
+`tests/test_state_requirements.py` enforces it. Placeholder for the design's
+end state, where each LED rule declares its own fields and this list is
+collected from them.
 """
 from scfm.schema.verify import FieldReq, RpcReq
 
@@ -15,6 +15,10 @@ _ANN = "ANNUNCIATOR_STATE_"
 
 def _msg(message, field, type_name):
     return FieldReq(P + message, field, "message", presence=True, type_name=P + type_name)
+
+
+def _repeated(message, field, type_name):
+    return FieldReq(P + message, field, "message", type_name=P + type_name, repeated=True)
 
 
 def _deploy(field):
@@ -43,6 +47,7 @@ PHASE_A = (
     _msg("VehicleState", "doors", "VehicleDoorState"),
     _msg("VehicleFlight", "state", "VehicleFlightState"),
     _msg("VehicleFlight", "instruments", "VehicleFlightInstruments"),
+    _msg("TelemetryStreamResponse", "weapons", "WeaponsFrame"),
     # gear rule (G1, every page) and the Hauling spindle (G2)
     FieldReq(P + "VehicleFlightState", "is_landed", "bool"),
     _deploy("gear"),
@@ -53,8 +58,20 @@ PHASE_A = (
     FieldReq(P + "VehicleFlightInstruments", "quantum_fuel", "float"),
     FieldReq(P + "VehiclePowerState", "engines", "bool"),
     FieldReq(P + "VehiclePowerState", "shield_emitters", "bool"),
+    FieldReq(P + "VehiclePowerState", "weapons", "bool"),
     *(_annunciator(f) for f in ("shld", "wpn", "qdrv", "prox", "misl", "hit")),
     FieldReq(P + "VehicleDoorState", "open_state", "enum",
              type_name=P + "VehicleDoorState.DoorOpenState",
              enum_values=("DOOR_OPEN_STATE_OPENED", "DOOR_OPEN_STATE_CLOSED")),
+    FieldReq(P + "VehicleDoorState", "lock_state", "enum",
+             type_name=P + "VehicleDoorState.DoorLockState",
+             enum_values=("DOOR_LOCK_STATE_LOCKED", "DOOR_LOCK_STATE_UNLOCKED")),
+    # weapons frame: G3 ready-to-fire, B1/B2 countermeasure stock
+    _repeated("WeaponsFrame", "weapons", "WeaponState"),
+    FieldReq(P + "WeaponState", "ready_to_fire", "bool"),
+    _repeated("WeaponsFrame", "countermeasures", "Countermeasures"),
+    FieldReq(P + "Countermeasures", "type", "enum",
+             type_name=P + "Countermeasures.CountermeasureType",
+             enum_values=("COUNTERMEASURE_TYPE_DECOY", "COUNTERMEASURE_TYPE_NOISE")),
+    FieldReq(P + "Countermeasures", "amount", "uint32"),
 )

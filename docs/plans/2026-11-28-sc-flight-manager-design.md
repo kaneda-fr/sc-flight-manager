@@ -425,7 +425,7 @@ same applies on the output side (§7.3).
 | Condition | Output |
 |---|---|
 | `gear == DEPLOYED` | green solid |
-| `gear ∈ {DEPLOYING, RETRACTING}` | amber fast |
+| `gear ∈ {DEPLOYING, RETRACTING}` | green↔red alternation, fast (§2.8; amber fast if Milestone 0 shows alternation does not work) |
 | `gear == RETRACTED` ∧ (`prox` ≥ MINOR ∨ `radar_altitude` ∈ (0,50) known) | **red ultra** |
 | `gear == RETRACTED` | off |
 | `Unknown` / `Unsupported` | off |

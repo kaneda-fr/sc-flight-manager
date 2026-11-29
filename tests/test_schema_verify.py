@@ -87,3 +87,34 @@ def test_listing_shows_number_type_and_presence():
     assert any(l.endswith("VehicleFlightState.gear  sc.game.telemetry.v1.VehicleComponentDeploymentState (2) optional")
                for l in lines)
     assert any(l.endswith("VehicleFlightState.is_landed  bool (1)") for l in lines)
+
+
+# ---- repeated (phase A: weapons, countermeasures) ----
+
+from phase_a_schema import PKG as PA_PKG, make_files as phase_a_files  # noqa: E402
+
+WEAPONS = FieldReq(f"{PA_PKG}.WeaponsFrame", "weapons", "message",
+                   type_name=f"{PA_PKG}.WeaponState", repeated=True)
+
+
+def test_repeated_field_passes_when_still_repeated():
+    assert all(c.ok for c in check(phase_a_files(), WEAPONS))
+
+
+def test_repeated_to_singular_fails():
+    files = phase_a_files()
+    msg = next(m for m in files["sc/game/telemetry/v1/types.proto"].message_type
+               if m.name == "WeaponsFrame")
+    next(f for f in msg.field if f.name == "weapons").label = 1  # LABEL_OPTIONAL
+    [c] = check(files, WEAPONS)
+    assert not c.ok and "repeated" in c.reason
+
+
+def test_singular_to_repeated_fails():
+    files = phase_a_files()
+    req = FieldReq(f"{PA_PKG}.WeaponsFrame", "preset_name", "string")
+    msg = next(m for m in files["sc/game/telemetry/v1/types.proto"].message_type
+               if m.name == "WeaponsFrame")
+    next(f for f in msg.field if f.name == "preset_name").label = 3  # LABEL_REPEATED
+    [c] = check(files, req)
+    assert not c.ok and "singular" in c.reason

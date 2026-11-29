@@ -2,7 +2,7 @@
 
 Binding is by name, so field and enum-value renumbering is harmless. What can
 break us — and is checked — is a missing name, a changed type, lost or gained
-presence, a missing enum value, or a changed stream RPC.
+presence, a missing enum value, a singular/repeated change, or a changed stream RPC.
 """
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ class FieldReq:
     field: str
     kind: str                   # key of _KINDS
     presence: bool = False      # True: code relies on HasField (proto3 `optional`)
+    repeated: bool = False      # True: code iterates a list; singular <-> repeated breaks it
     type_name: str | None = None          # enum / message full name
     enum_values: tuple[str, ...] = ()     # value names the code branches on
 
@@ -73,6 +74,9 @@ def _check_field(pool, r: FieldReq) -> Check:
         actual = (fd.enum_type or fd.message_type).full_name
         if actual != r.type_name:
             return Check(r, False, f"type is {actual}, expected {r.type_name}")
+    if _is_repeated(fd) != r.repeated:
+        want = "repeated" if r.repeated else "singular"
+        return Check(r, False, f"cardinality changed: expected {want}")
     if fd.has_presence != r.presence:
         want = "explicit (optional)" if r.presence else "implicit"
         return Check(r, False, f"presence changed: expected {want}")
@@ -81,6 +85,13 @@ def _check_field(pool, r: FieldReq) -> Check:
         if missing:
             return Check(r, False, f"enum values missing: {', '.join(missing)}")
     return Check(r, True)
+
+
+def _is_repeated(fd) -> bool:
+    # `label` is gone in protobuf 7; `is_repeated` does not exist before 6.
+    if hasattr(fd, "is_repeated"):
+        return fd.is_repeated
+    return fd.label == FD.LABEL_REPEATED
 
 
 def _check_rpc(pool, r: RpcReq) -> Check:
