@@ -16,6 +16,19 @@ from scfm.schema.pool import message_class
 
 RESPONSE = "sc.game.telemetry.v1.TelemetryStreamResponse"
 
+# The game sends FLT_MAX for "no reading" (design doc §2.6). MessageToDict prints
+# it as 3.4028235e+38, the shortest decimal that rounds back to it as a float32,
+# but read as a float64 that is just above FLT_MAX, and ParseDict rejects it as
+# too large. Anything that close to FLT_MAX was FLT_MAX: snap it back.
+_FLT_MAX = 3.4028234663852886e38
+_FLT_MAX_PRINTED = 3.4028235e38
+
+
+def _snap_flt_max(value: float) -> float:
+    if _FLT_MAX < abs(value) <= _FLT_MAX_PRINTED:
+        return _FLT_MAX if value > 0 else -_FLT_MAX
+    return value
+
 
 class Recorder:
     """Callable sink for `TelemetryClient.on_frame`; one JSON line per frame."""
@@ -46,5 +59,5 @@ def replay(path: str | Path, pool) -> Iterator[tuple[float, object]]:
     with open(path, encoding="utf-8") as fh:
         for line in fh:
             if line.strip():
-                rec = json.loads(line)
+                rec = json.loads(line, parse_float=lambda text: _snap_flt_max(float(text)))
                 yield rec["t"], json_format.ParseDict(rec["frame"], cls())
