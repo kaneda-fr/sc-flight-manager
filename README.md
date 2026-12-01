@@ -41,6 +41,10 @@ uv run scfm --minimized  # tray only
 uv run scfm --headless   # status page only, any OS
 ```
 
+If Windows answers `uv trampoline failed to spawn Python child process ... (os error 4551)`,
+Smart App Control is blocking the unsigned `scfm.exe` launcher. Use
+`uv run python -m scfm` instead; it takes the same options.
+
 Stop it with **Ctrl-C** in the terminal, **Quit** in the tray menu, or by closing the
 terminal. Closing the window only hides it. On the way out the SEM LEDs are turned off,
 so a lit panel always means the app is running.
