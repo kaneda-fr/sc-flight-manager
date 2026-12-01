@@ -462,7 +462,9 @@ def test_on_devices_publishes_the_reason_and_drives_the_chosen_one():
         return env
     env = run(go())
     sem = env.hub.snapshot()["sem"]
-    assert env.opened == [b"b"] and sem["pid"] == "0xBEEF" and sem["driving"] is True
+    assert env.opened == [b"a", b"b"]          # every LED-capable device is opened (identify)
+    assert sem["pid"] == "0xBEEF" and sem["driving"] is True
+    assert env.hub.snapshot()["hardware"][1]["has_sem"] is True
 
 
 def test_on_devices_with_no_sem_publishes_why_and_drives_none():
@@ -471,7 +473,7 @@ def test_on_devices_with_no_sem_publishes_why_and_drives_none():
         await env.core.on_devices([scanned(0x0200, b"a")])
         return env
     env = run(go())
-    assert env.opened == [] and "no SEM found" in env.hub.snapshot()["sem"]["reason"]
+    assert env.opened == [b"a"] and "no SEM found" in env.hub.snapshot()["sem"]["reason"]
 
 
 # ---- shutdown ----

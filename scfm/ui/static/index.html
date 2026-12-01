@@ -21,10 +21,19 @@
   ul { list-style:none; margin:0; padding:0; } li { padding:3px 0; font-family:ui-monospace, Consolas, monospace; font-size:12px; }
   .ok::before { content:"● "; color:var(--ok); } .bad::before { content:"● "; color:var(--bad); }
   .empty { color:var(--dim); font-style:italic; }
-  /* virtual SEM */
-  .sem { display:grid; gap:14px; justify-content:center; padding:8px 0 4px; }
-  .row { display:flex; justify-content:center; gap:18px; }
-  .led { width:56px; text-align:center; font-size:11px; color:var(--dim); }
+  /* hardware cards */
+  .hint { margin:0 0 10px; font-size:12px; color:var(--dim); }
+  .hw { display:grid; gap:12px; }
+  .card { border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:var(--bg); }
+  .card h3 { margin:0 0 8px; font-size:13px; font-weight:600; }
+  .card h3 small { color:var(--dim); font-weight:400; margin-left:6px; font-family:ui-monospace, Consolas, monospace; }
+  .card .note { color:var(--bad); font-size:12px; margin:0 0 6px; }
+  .sem { display:grid; gap:10px; justify-content:center; padding:4px 0; }
+  .row { display:flex; justify-content:center; gap:18px; align-items:flex-start; }
+  .rowlabel { text-align:center; font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin-top:6px; }
+  .led.unassigned i { background:none; box-shadow:none; border:2px dashed var(--dim); width:26px; height:26px; }
+  .led.ident i { outline:2px solid #fff; outline-offset:2px; animation: blink .25s steps(1) infinite; }
+  .led { width:60px; text-align:center; font-size:11px; color:var(--dim); }
   .led i { display:block; width:26px; height:26px; margin:0 auto 4px; border-radius:50%;
            background:#2a333c; box-shadow:inset 0 0 0 2px #0006; }
   .led i.green { background:var(--ok); box-shadow:0 0 12px var(--ok); }
@@ -45,6 +54,10 @@
   .pages button small { color:var(--dim); margin-left:4px; }
   #detail { margin-top:12px; font-size:12px; min-height:3.2em; }
   #detail b { color:var(--ink); } #detail span { color:var(--dim); }
+  #detail .edit { display:flex; gap:6px; align-items:center; margin-top:8px; flex-wrap:wrap; }
+  #detail input { width:5em; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 6px; font:inherit; }
+  #detail button { background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 10px; font:inherit; cursor:pointer; }
+  #detail .msg { color:var(--warn); margin-top:6px; }
   @keyframes blink { 50% { opacity:.15; } }
   @keyframes alt { 0% { background:var(--ok); } 50% { background:var(--bad); } }
 </style>
@@ -59,11 +72,12 @@
 <main>
   <div style="display:grid; gap:16px; align-content:start">
     <section>
-      <h2>Virtual SEM</h2>
-      <div class="sem" id="sem"></div>
-      <p class="empty" id="sem-note">No LED data yet.</p>
+      <h2>Hardware</h2>
+      <p class="hint">Click an LED to blink it on the hardware. Wrong one blinked? Type the right id, Blink, Save.</p>
+      <div class="hw" id="hw"></div>
+      <p class="empty" id="hw-note">No LED-capable VKB devices connected.</p>
       <div class="pages" id="pages"></div>
-      <div id="detail"><span class="empty">Click an LED to see why it shows what it shows.</span></div>
+      <div id="detail"></div>
     </section>
     <section>
       <h2>Devices</h2>
@@ -87,43 +101,102 @@
   </div>
 </main>
 <script>
-// physical rows: A buttons, B buttons, gear triangle (ids: design doc §2.7)
-const ROWS = [[["A1",10],["A2",11]], [["B1",12],["B2",13],["B3",14]], [["Gear L",15],["Gear C",16],["Gear R",17]]];
+// Slot layout per device kind; slots come from the `hardware` payload (scfm/vkb/ledmap.py).
+const EVO_ROWS = [["Grip", ["GRIP_OVAL", "GRIP_ROUND"]], ["Base", ["BASE_1", "BASE_2"]]];
+const SEM_ROWS = [["A1", "A2"], ["B1", "B2", "B3"], ["GEAR_L", "GEAR_C", "GEAR_R"]];
 const PAGES = [["combat","Combat"], ["hauling","Hauling"], ["salvage","Salvage",true], ["mining","Mining",true]];
-let selected = null, last = {};   // selected LED id; latest snapshot
+let selected = null, last = {}, message = "", editFor = null, renderedHw = null;   // selected {device, slot}; latest snapshot
 const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-function led(label, id, state) {
-  const d = el("button", "led" + (selected === id ? " sel" : "")), i = el("i");
-  if (state) { i.className = [state.color, state.pattern].filter(Boolean).join(" "); }
-  d.type = "button"; d.append(i, label); d.title = `LED id ${id}`;
-  d.setAttribute("aria-label", `${label}: ${state ? state.color + " " + state.pattern : "no state"}`);
-  d.onclick = () => { selected = id; render(last); };
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+                               body: JSON.stringify(body) });
+  if (!r.ok) throw new Error((await r.text()) || r.statusText);
+}
+async function act(url, body, what) {
+  try { await post(url, body); message = ""; }
+  catch (e) { message = `${what} failed: ${e.message}`; }
+  renderDetail(last);
+}
+const identify = (device, led) => act("/api/identify", { device, led }, "blink");
+function led(dev, l) {
+  const d = el("button", "led" + (l.id == null ? " unassigned" : "") + (l.identifying ? " ident" : "")
+    + (selected && selected.device === dev.key && selected.slot === l.slot ? " sel" : "")), i = el("i");
+  if (l.id != null) i.className = [l.color, l.pattern].filter(Boolean).join(" ");
+  d.type = "button"; d.append(i, l.label); d.title = l.id == null ? "no id" : `LED id ${l.id}`;
+  d.setAttribute("aria-label", `${dev.name} ${l.label}: ${l.id == null ? "no id" : "id " + l.id}`);
+  d.onclick = () => {
+    selected = { device: dev.key, slot: l.slot }; message = ""; render(last);
+    if (l.id != null) identify(dev.key, l.id);
+  };
   return d;
 }
-async function setPage(page) {
-  try {
-    const r = await fetch("/api/page", { method: "POST", headers: { "Content-Type": "application/json" },
-                                         body: JSON.stringify({ page }) });
-    if (!r.ok) throw new Error(await r.text());
-  } catch (e) { document.getElementById("sem-note").textContent = `page change failed: ${e.message}`; }
+function card(dev) {
+  const by = Object.fromEntries(dev.leds.map(l => [l.slot, l]));
+  const c = el("div", "card"), h = el("h3", null, dev.name);
+  h.append(el("small", null, dev.key));
+  c.append(h);
+  if (!dev.driving) c.append(el("p", "note", dev.error || "not open yet"));
+  const grid = el("div", "sem");
+  for (const [name, slots] of EVO_ROWS) {
+    const r = el("div", "row"); r.append(...slots.filter(s => by[s]).map(s => led(dev, by[s])));
+    grid.append(r, el("div", "rowlabel", name));
+  }
+  if (dev.has_sem) for (const slots of SEM_ROWS) {
+    const r = el("div", "row"); r.append(...slots.filter(s => by[s]).map(s => led(dev, by[s]))); grid.append(r);
+  }
+  c.append(grid);
+  return c;
 }
-function renderDetail(leds) {
-  const d = document.getElementById("detail"), l = leds[selected];
-  if (!l) { d.replaceChildren(el("span", "empty", "Click an LED to see why it shows what it shows.")); return; }
-  d.replaceChildren(el("b", null, `${l.position}  ·  ${l.color} ${l.pattern}`), el("br"), el("span", null, l.reason));
+async function setPage(page) {
+  try { await post("/api/page", { page }); }
+  catch (e) { message = `page change failed: ${e.message}`; renderDetail(last); }
+}
+// The detail box is built once so typing in it survives the 5 Hz status updates.
+const D = { box: document.getElementById("detail"), title: el("b"), state: el("span"), id: el("span"),
+            input: el("input"), msg: el("div", "msg"), hint: el("span", "empty") };
+D.input.type = "number"; D.input.min = 0; D.input.max = 255; D.input.setAttribute("aria-label", "LED id");
+const btn = (txt, fn) => { const b = el("button", null, txt); b.type = "button"; b.onclick = fn; return b; };
+const typed = () => D.input.value === "" ? null : Number(D.input.value);
+const edit = el("div", "edit");
+edit.append(D.input,
+  btn("Blink", () => { const v = typed(); if (v == null) { message = "type an id to blink"; renderDetail(last); }
+                       else identify(selected.device, v); }),
+  btn("Save id", () => { const v = typed(); if (v == null) { message = "type an id to save"; renderDetail(last); }
+                         else act("/api/ledmap", { device: selected.device, slot: selected.slot, id: v }, "save"); }),
+  btn("Clear", () => { D.input.value = ""; act("/api/ledmap", { device: selected.device, slot: selected.slot, id: null }, "clear"); }));
+D.box.append(D.hint, D.title, el("br"), D.id, el("br"), D.state, edit, D.msg);
+function findSelected(s) {
+  const dev = (s.hardware || []).find(d => selected && d.key === selected.device);
+  const l = dev && dev.leds.find(x => x.slot === selected.slot);
+  return l ? [dev, l] : [null, null];
+}
+function renderDetail(s) {
+  const [dev, l] = findSelected(s);
+  D.hint.hidden = !!l; D.title.hidden = D.id.hidden = D.state.hidden = edit.hidden = !l;
+  D.hint.textContent = "Click an LED to see why it shows what it shows.";
+  D.msg.textContent = message;
+  if (!l) return;
+  const key = `${dev.key}/${l.slot}`;
+  if (editFor !== key) { editFor = key; D.input.value = l.id == null ? "" : l.id; }
+  D.title.textContent = `${dev.name} (${dev.key})  ·  ${l.label}`;
+  D.id.textContent = l.id == null ? "no id — enter one and Blink to find it" : `current id ${l.id}`;
+  D.state.textContent = `${l.color} ${l.pattern}  ·  ${l.reason}`;
 }
 function list(node, items, render) {
   node.replaceChildren(...(items.length ? items.map(render) : [el("li", "empty", "none")]));
 }
 function render(s) {
   last = s;
-  const leds = s.leds || {};
   document.getElementById("pages").replaceChildren(...PAGES.map(([id, label, unbuilt]) => {
     const b = el("button", s.page === id ? "on" : "", label);
     if (unbuilt) b.append(el("small", null, "not built"));
     b.onclick = () => setPage(id); return b;
   }));
-  renderDetail(leds);
+  const hardware = s.hardware || [];
+  const hwKey = JSON.stringify([hardware, selected]);      // rebuild only on change: keeps clicks intact
+  if (hwKey !== renderedHw) { renderedHw = hwKey; document.getElementById("hw").replaceChildren(...hardware.map(card)); }
+  document.getElementById("hw-note").hidden = hardware.length > 0;
+  renderDetail(s);
   const tl = document.getElementById("tlm");
   tl.className = "pill " + ({ live: "ok", waiting: "warn", down: "bad" }[s.link] || "");
   tl.textContent = s.link ? `telemetry ${s.link}` : "telemetry —";
@@ -131,11 +204,6 @@ function render(s) {
   document.getElementById("sem-reason").textContent =
     [info.reason, info.error, info.reason ? (info.driving ? "driving LEDs" : "not driving LEDs") : null]
       .filter(Boolean).join(" — ");
-  const sem = document.getElementById("sem");
-  sem.replaceChildren(...ROWS.map(row => {
-    const r = el("div", "row"); r.append(...row.map(([l, id]) => led(l, id, leds[id]))); return r;
-  }));
-  document.getElementById("sem-note").hidden = Object.keys(leds).length > 0;
 
   list(document.getElementById("devices"), s.devices || [], d =>
     el("li", d.led_interface ? "ok" : "", `${d.pid}  ${d.known_as}${d.led_interface ? "  (LEDs)" : ""}`));

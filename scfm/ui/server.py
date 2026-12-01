@@ -1,9 +1,9 @@
 """Local status page: JSON snapshot + server-sent events. Design doc §11.
 
 Binds 127.0.0.1 and refuses requests whose Host header is not a loopback name,
-so a web page in a browser cannot reach it through DNS rebinding. The one write
-endpoint, POST /api/page, also refuses a non-loopback Origin and any body that
-is not application/json (CSRF: a foreign page can send a form POST to
+so a web page in a browser cannot reach it through DNS rebinding. The write
+endpoints (POST /api/page, /api/identify, /api/ledmap) share one guard: they refuse a
+non-loopback Origin and any body that is not application/json (CSRF: a foreign page can send a form POST to
 127.0.0.1 without a CORS preflight, but it cannot make it JSON or hide its
 Origin). That matters most once phase B adds endpoints that inject game input.
 """
@@ -69,7 +69,33 @@ def _origin_is_loopback(origin: str, request: web.Request) -> bool:
         return False
 
 
-def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None) -> web.Application:
+async def _json_body(request: web.Request, wired: bool) -> dict:
+    """The CSRF guard shared by every write endpoint: loopback Origin (when sent),
+    application/json, a wired callback, then a JSON object body. The Host check
+    is the app-wide middleware."""
+    origin = request.headers.get("Origin")
+    if origin is not None and not _origin_is_loopback(origin, request):
+        raise web.HTTPForbidden(text="cross-origin request refused")
+    if request.content_type != "application/json":
+        raise web.HTTPUnsupportedMediaType(text="send application/json")
+    if not wired:
+        raise web.HTTPNotFound()
+    try:
+        body = await request.json()
+    except ValueError:
+        raise web.HTTPBadRequest(text="body is not JSON") from None
+    if not isinstance(body, dict):
+        raise web.HTTPBadRequest(text="expected a JSON object")
+    return body
+
+
+def _is_int(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
+             on_identify: Callable[[str, int], None] | None = None,
+             on_ledmap: Callable[[str, str, int | None], None] | None = None) -> web.Application:
     async def page(_request):
         return web.FileResponse(STATIC / "index.html")
 
@@ -92,35 +118,53 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None) -> we
         return resp
 
     async def set_page(request):
-        origin = request.headers.get("Origin")
-        if origin is not None and not _origin_is_loopback(origin, request):
-            raise web.HTTPForbidden(text="cross-origin request refused")
-        if request.content_type != "application/json":
-            raise web.HTTPUnsupportedMediaType(text="send application/json")
-        if on_page is None:
-            raise web.HTTPNotFound()
-        try:
-            page_name = (await request.json()).get("page")
-        except (ValueError, AttributeError):
-            raise web.HTTPBadRequest(text='expected {"page": "<name>"}') from None
+        body = await _json_body(request, on_page is not None)
+        page_name = body.get("page")
         try:
             if not isinstance(page_name, str):
-                raise ValueError("page must be a string")
+                raise ValueError('expected {"page": "<name>"}')
             on_page(page_name)
         except ValueError as e:
             raise web.HTTPBadRequest(text=str(e)) from None
         return web.json_response({"page": page_name})
 
+    async def identify(request):
+        body = await _json_body(request, on_identify is not None)
+        device, led = body.get("device"), body.get("led")
+        try:
+            if not isinstance(device, str) or not _is_int(led):
+                raise ValueError('expected {"device": "<key>", "led": <int>}')
+            on_identify(device, led)
+        except ValueError as e:
+            raise web.HTTPBadRequest(text=str(e)) from None
+        return web.json_response({"device": device, "led": led})
+
+    async def set_ledmap(request):
+        body = await _json_body(request, on_ledmap is not None)
+        device, slot = body.get("device"), body.get("slot")
+        try:
+            if (not isinstance(device, str) or not isinstance(slot, str) or "id" not in body
+                    or not (body["id"] is None or _is_int(body["id"]))):
+                raise ValueError('expected {"device": "<key>", "slot": "<name>", "id": <int|null>}')
+            on_ledmap(device, slot, body["id"])
+        except ValueError as e:
+            raise web.HTTPBadRequest(text=str(e)) from None
+        return web.json_response({"device": device, "slot": slot, "id": body["id"]})
+
     app = web.Application(middlewares=[_loopback_only])
     app.add_routes([web.get("/", page), web.get("/api/status", status),
-                    web.get("/api/events", events), web.post("/api/page", set_page)])
+                    web.get("/api/events", events), web.post("/api/page", set_page),
+                    web.post("/api/identify", identify), web.post("/api/ledmap", set_ledmap)])
     return app
 
 
 async def serve(hub: StatusHub, port: int = 0,
-                on_page: Callable[[str], None] | None = None) -> tuple[web.AppRunner, int]:
+                on_page: Callable[[str], None] | None = None,
+                on_identify: Callable[[str, int], None] | None = None,
+                on_ledmap: Callable[[str, str, int | None], None] | None = None
+                ) -> tuple[web.AppRunner, int]:
     """Start on 127.0.0.1; port 0 picks a free one. Returns (runner, port)."""
-    runner = web.AppRunner(make_app(hub, on_page))
+    runner = web.AppRunner(make_app(hub, on_page, on_identify, on_ledmap))
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", port)
     await site.start()

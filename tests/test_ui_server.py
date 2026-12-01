@@ -1,6 +1,8 @@
 import asyncio
 import json
 
+import pytest
+
 from aiohttp.test_utils import TestClient, TestServer
 
 from scfm.ui.server import StatusHub, make_app
@@ -145,3 +147,83 @@ def test_page_post_keeps_the_host_check():
         finally:
             await c.close()
     assert run(go()) == 403
+
+
+# ---- POST /api/identify and /api/ledmap ----
+
+def post_to(path, body, *, headers=None, raw=None, **callbacks):
+    async def go():
+        c = TestClient(TestServer(make_app(StatusHub(), **callbacks)))
+        await c.start_server()
+        try:
+            hdrs = {"Content-Type": "application/json", **(headers or {})}
+            hdrs = {k: v.replace("PORT", str(c.port)) for k, v in hdrs.items() if v is not None}
+            r = await c.post(path, data=raw if raw is not None else json.dumps(body), headers=hdrs)
+            return r.status
+        finally:
+            await c.close()
+    return run(go())
+
+
+def identify(body, **kw):
+    seen = []
+    status = post_to("/api/identify", body, on_identify=lambda d, l: seen.append((d, l)), **kw)
+    return status, seen
+
+
+def ledmap(body, **kw):
+    seen = []
+    status = post_to("/api/ledmap", body, on_ledmap=lambda d, s, i: seen.append((d, s, i)), **kw)
+    return status, seen
+
+
+def test_identify_happy_path():
+    assert identify({"device": "0x0200", "led": 10}) == (200, [("0x0200", 10)])
+    assert identify({"device": "0x0200", "led": 10},
+                    headers={"Origin": "http://localhost:PORT"})[0] == 200
+
+
+def test_ledmap_happy_path_with_an_id_and_with_null():
+    assert ledmap({"device": "0x0200", "slot": "BASE_2", "id": 1}) == (200, [("0x0200", "BASE_2", 1)])
+    assert ledmap({"device": "0x0200", "slot": "BASE_2", "id": None}) == (200, [("0x0200", "BASE_2", None)])
+
+
+@pytest.mark.parametrize("call,body", [(identify, {"device": "0x0200", "led": 10}),
+                                       (ledmap, {"device": "0x0200", "slot": "BASE_2", "id": 1})])
+def test_led_posts_reject_foreign_origin_and_wrong_content_type(call, body):
+    for origin in ("http://evil.example", "null", "http://127.0.0.1:1"):
+        status, seen = call(body, headers={"Origin": origin})
+        assert status == 403 and seen == [], origin
+    for ctype in ("text/plain", "application/x-www-form-urlencoded"):
+        status, seen = call(body, headers={"Content-Type": ctype}, raw=json.dumps(body))
+        assert status == 415 and seen == [], ctype
+
+
+def test_identify_bad_input_is_400():
+    for body in ({"device": "0x0200"}, {"led": 10}, {"device": 5, "led": 10},
+                 {"device": "0x0200", "led": "10"}, {"device": "0x0200", "led": True},
+                 {"device": "0x0200", "led": 1.5}, ["x"]):
+        status, seen = identify(body)
+        assert status == 400 and seen == [], body
+    assert identify(None, raw="{nope")[0] == 400
+
+
+def test_ledmap_bad_input_is_400():
+    for body in ({"device": "0x0200", "slot": "BASE_2"}, {"device": "0x0200", "id": 1},
+                 {"device": "0x0200", "slot": 3, "id": 1}, {"device": "0x0200", "slot": "B", "id": "1"},
+                 {"device": "0x0200", "slot": "B", "id": False}, {"slot": "B", "id": 1}, 5):
+        status, seen = ledmap(body)
+        assert status == 400 and seen == [], body
+    assert ledmap(None, raw="{nope")[0] == 400
+
+
+def test_callback_value_errors_become_400():
+    def refuse(*args):
+        raise ValueError("unknown device")
+    assert post_to("/api/identify", {"device": "x", "led": 1}, on_identify=refuse) == 400
+    assert post_to("/api/ledmap", {"device": "x", "slot": "s", "id": 1}, on_ledmap=refuse) == 400
+
+
+def test_led_posts_are_404_when_not_wired():
+    assert post_to("/api/identify", {"device": "x", "led": 1}) == 404
+    assert post_to("/api/ledmap", {"device": "x", "slot": "s", "id": 1}) == 404

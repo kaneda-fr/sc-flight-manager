@@ -209,6 +209,13 @@ dark, send `CONSTANT` + `COLOR1` + brightness `0`.
 
 Plus base LED id `0` ("Sys", blue/red bicolour). **C1 and START have no LED.**
 
+⚠ **Unverified, one observation:** on a user's EVO + SEM the id this table gives Gear Left
+(15) lit the SEM's **B2** button, so SEM ids on an EVO base appear shifted (probably +2,
+since the grip LEDs take 10 and 11). The app assumes +2 for any PID that is not a known NXT
+one (`scfm/vkb/ledmap.py`) and lets the user correct every id in the status page (click an
+LED to blink it, retype, Save). Each EVO is also reported to have a second base LED whose id
+is unknown (`BASE_2`, unassigned by default). Nothing beyond that single observation is confirmed.
+
 **EVO stick — 3 LEDs each, and one of them is true RGB:**
 
 | Position | LED id | channels |

@@ -3,7 +3,8 @@
     report ──► (re)start TelemetryClient ──frame──► translate ──► StateStore
                                                                      │ snapshot(now)
     status hub ◄── evaluate(state, page) ◄───────────────────────────┘
-                          └── to_configs ──► LedWriter (one thread write at a time)
+                          └── to_configs ──► one DeviceOut per LED-capable VKB device
+                                                 (LedWriter, one thread write at a time each)
 
 A 0.2 s tick re-evaluates so latches expire and the no-link signature shows
 when no game is running. Nothing here blocks the loop: HID goes through
@@ -17,6 +18,7 @@ import contextlib
 import logging
 import time
 from collections.abc import Callable
+from dataclasses import dataclass, field
 
 from scfm.policy import POSITIONS, evaluate, to_configs
 from scfm.policy.led import off
@@ -26,8 +28,17 @@ from scfm.telemetry.client import TelemetryClient
 from scfm.telemetry.recording import replay
 from scfm.vkb.device import LedWriter, ScannedDevice, open_device
 from scfm.vkb.inventory import KNOWN_PIDS, SEM_LEDS
+from scfm.vkb.ledmap import EVO_SLOTS, SEM_SLOTS, LedMap, label as slot_label
+from scfm.vkb.protocol import Bicolor, ColorMode, LedConfig, Pattern, bicolor
 
 log = logging.getLogger(__name__)
+
+IDENTIFY_SECONDS = 3.0
+SEM_UNKNOWN_NAME = "EVO + SEM (PID unknown)"
+# Lights whatever channels the LED has (bicolour, mono or RGB), flashing from firmware.
+BLINK = dict(color1=(7, 7, 7), color2=(0, 0, 0), pattern=Pattern.FAST, color_mode=ColorMode.COLOR1)
+NOT_DRIVEN = ("off", "solid", "not driven by the app")
+POSITION_OF_SLOT = {slot: pos for pos, slot in POSITIONS.items()}   # GEAR_L -> G1
 
 WAITING_CLEAR_AFTER = 5.0   # s without frames before stale state stops showing as live
 # Bare EVO sticks never carry the SEM. The EVO+SEM composite PID is unknown (§2.7).
@@ -90,14 +101,53 @@ class ReplayClient:
             await asyncio.gather(task, return_exceptions=True)
 
 
+@dataclass(eq=False)
+class DeviceOut:
+    """One LED-capable VKB device: its handle, its single writer, what it should show."""
+    path: bytes
+    pid: int
+    key: str
+    has_sem: bool = False
+    dev: object = None
+    writer: object = None
+    error: str | None = None
+    configs: list | None = None      # what compose() last produced
+    desired: list | None = None      # next write; coalesced to the latest
+    task: asyncio.Task | None = None
+    touched: set = field(default_factory=set)       # every id the app has written here
+    identify: dict = field(default_factory=dict)    # led id -> clock time the blink ends
+
+    @property
+    def name(self) -> str:
+        if self.has_sem and self.pid not in KNOWN_PIDS:
+            return SEM_UNKNOWN_NAME
+        return KNOWN_PIDS.get(self.pid) or f"VKB 0x{self.pid:04X}"
+
+
+def device_keys(devices: list[ScannedDevice]) -> list[str]:
+    """`0x%04X` per device; `0x%04X#n` (n = 0-based, scan order) when pids repeat."""
+    counts: dict[int, int] = {}
+    for d in devices:
+        counts[d.info.pid] = counts.get(d.info.pid, 0) + 1
+    seen: dict[int, int] = {}
+    keys = []
+    for d in devices:
+        pid = d.info.pid
+        keys.append(f"0x{pid:04X}" + (f"#{seen.get(pid, 0)}" if counts[pid] > 1 else ""))
+        seen[pid] = seen.get(pid, 0) + 1
+    return keys
+
+
 class Core:
     def __init__(self, hub, *, clock: Callable[[], float] = time.monotonic,
                  client_factory=TelemetryClient, tick: float = 0.2,
                  writer_factory=LedWriter, open_device=open_device,
-                 sem_pid: int | None = None, tap: Callable | None = None) -> None:
+                 sem_pid: int | None = None, tap: Callable | None = None,
+                 ledmap: LedMap | None = None) -> None:
         self.hub, self._clock, self._factory, self._tick = hub, clock, client_factory, tick
         self._writer_factory, self._open, self._sem_pid, self._tap = (
             writer_factory, open_device, sem_pid, tap)
+        self.ledmap = ledmap if ledmap is not None else LedMap(None)
         self.store = StateStore()
         self.page = "combat"
         self._unsupported: set = set()
@@ -106,16 +156,13 @@ class Core:
         self._fingerprint: str | None = None
         self._client = None
         self._client_task: asyncio.Task | None = None
-        # LED output
-        self.writer = None
-        self._dev = None
-        self._dev_path: bytes | None = None
-        self._configs: list | None = None
-        self._desired: list | None = None
-        self._write_task: asyncio.Task | None = None
+        # LED output: one DeviceOut per LED-capable device, in scan order
+        self._outs: dict[bytes, DeviceOut] = {}
+        self._sem_path: bytes | None = None
+        self._leds: dict = {}
         self._published = None
+        self._hw_published = None
         self._sem_base: dict = {"pid": None, "reason": "no device scan yet"}
-        self._sem_error: str | None = None
         self._closed = False
         hub.publish(link=self._link)
         self._publish_sem()
@@ -193,17 +240,21 @@ class Core:
         if (self._link == "waiting" and self._waiting_since is not None
                 and now - self._waiting_since > WAITING_CLEAR_AFTER):
             self.store.clear()     # menus for too long: stale state must not look live
-        leds = evaluate(self.store.snapshot(now), self.page)
-        payload = {SEM_LEDS[POSITIONS[pos]]: {"color": led.color, "pattern": led.pattern,
-                                              "reason": led.reason, "position": pos}
-                   for pos, led in leds.items()}
+        self._leds = leds = evaluate(self.store.snapshot(now), self.page)
+        sem_ids = self._sem_ids()
+        payload = {sem_ids[POSITIONS[pos]]: {"color": led.color, "pattern": led.pattern,
+                                             "reason": led.reason, "position": pos}
+                   for pos, led in leds.items() if sem_ids[POSITIONS[pos]] is not None}
         if (payload, self.page) != self._published:
             self._published = (payload, self.page)
             self.hub.publish(leds=payload, page=self.page)
-        configs = to_configs(leds)
-        if configs != self._configs:
-            self._configs = configs
-            self._push()
+        for out in self._outs.values():
+            out.identify = {i: t for i, t in out.identify.items() if t > now}
+            configs = self._compose(out)
+            if configs != out.configs:
+                out.configs = configs
+                self._push(out)
+        self._publish_hardware()
 
     async def run_tick(self) -> None:
         while True:
@@ -213,6 +264,83 @@ class Core:
             except Exception:  # noqa: BLE001
                 log.exception("tick failed")
 
+    # ---- LED ids and what each device should show ----
+
+    def _sem_out(self) -> DeviceOut | None:
+        return self._outs.get(self._sem_path) if self._sem_path is not None else None
+
+    def _sem_ids(self) -> dict[str, int | None]:
+        """SEM LED name -> id: the SEM device's map, or MobiFlight's ids before one is known."""
+        out = self._sem_out()
+        if out is None:
+            return dict(SEM_LEDS)
+        full = self.ledmap.get(out.pid, True)
+        return {name: full[name] for name in SEM_SLOTS}
+
+    def _compose(self, out: DeviceOut) -> list[LedConfig]:
+        """Policy (SEM device only), then identify blinks over it, then dark for
+        every id the app wrote before and no longer drives (expired blink, moved LED)."""
+        want: dict[int, LedConfig] = {}
+        if out.has_sem:
+            for c in to_configs(self._leds, led_ids=self._sem_ids()):
+                want[c.led_id] = c
+        for led_id in out.identify:
+            want[led_id] = LedConfig(led_id, **BLINK)
+        out.touched |= want.keys()
+        for led_id in sorted(out.touched - want.keys()):
+            want[led_id] = bicolor(led_id, Bicolor.OFF)
+        return list(want.values())
+
+    def _hardware_leds(self, out: DeviceOut) -> list[dict]:
+        ids = self.ledmap.get(out.pid, out.has_sem)
+        rows = []
+        for slot, led_id in ids.items():
+            color, pattern, reason = NOT_DRIVEN
+            pos = POSITION_OF_SLOT.get(slot, slot if slot in SEM_SLOTS else None)
+            if out.has_sem and slot in SEM_SLOTS and pos in self._leds:
+                led = self._leds[pos]
+                color, pattern, reason = led.color, led.pattern, led.reason
+            rows.append({"slot": slot, "label": slot_label(slot), "id": led_id, "color": color,
+                         "pattern": pattern, "reason": reason,
+                         "identifying": led_id is not None and led_id in out.identify})
+        return rows
+
+    def _publish_hardware(self) -> None:
+        hardware = [{"key": o.key, "name": o.name, "has_sem": o.has_sem,
+                     "driving": o.writer is not None, "error": o.error,
+                     "leds": self._hardware_leds(o)} for o in self._outs.values()]
+        if hardware != self._hw_published:
+            self._hw_published = hardware
+            self.hub.publish(hardware=hardware)
+
+    # ---- identify / id map (called on the loop thread, from the status server) ----
+
+    def _out_for(self, device_key) -> DeviceOut:
+        for out in self._outs.values():
+            if out.key == device_key:
+                return out
+        raise ValueError(f"unknown device {device_key!r}")
+
+    def identify(self, device_key: str, led_id: int, seconds: float = IDENTIFY_SECONDS) -> None:
+        """Blink `led_id` on a device for `seconds`, then back to its policy state
+        (or dark if the policy does not drive it). A newer call restarts the timer."""
+        out = self._out_for(device_key)
+        if not isinstance(led_id, int) or isinstance(led_id, bool) or not 0 <= led_id <= 255:
+            raise ValueError(f"LED id must be 0..255, got {led_id!r}")
+        if self._closed:
+            raise ValueError("shutting down")
+        if out.writer is None:
+            raise ValueError(f"device {device_key} is not open ({out.error or 'waiting for the next scan'})")
+        out.identify[led_id] = self._clock() + seconds
+        self.refresh()
+
+    def set_led_id(self, device_key: str, slot: str, led_id: int | None) -> None:
+        out = self._out_for(device_key)
+        if slot not in EVO_SLOTS and not (out.has_sem and slot in SEM_SLOTS):
+            raise ValueError(f"device {device_key} has no LED slot {slot!r}")
+        self.ledmap.set(out.pid, slot, led_id)      # validates the id
+        self.refresh()       # recomposes: the old id goes dark, the new one takes over
+
     # ---- LED output ----
 
     async def on_devices(self, devices: list[ScannedDevice]) -> None:
@@ -221,99 +349,137 @@ class Core:
         chosen, reason = select_sem(devices, self._sem_pid)
         self._sem_base = {"pid": f"0x{chosen.info.pid:04X}" if chosen else None,
                           "reason": reason}
-        await self.set_device(chosen)
+        await self._sync([d for d in devices if d.led_interface], chosen)
 
     async def set_device(self, scanned: ScannedDevice | None) -> None:
-        """Drive `scanned` (None: nobody). Reopens only when the device changed
-        or its writer was dropped after a failure."""
-        path = scanned.info.path if scanned else None
-        if path == self._dev_path and (path is None or self.writer is not None):
-            self._publish_sem()
-            return
-        await self._close_device()
-        self._sem_error = None
-        if scanned is not None:
-            try:
-                dev = await asyncio.to_thread(self._open, path)
-            except Exception as e:  # noqa: BLE001 - retried on the next scan
-                log.warning("could not open LED device: %s", e)
-                self._sem_error = f"could not open device: {e}"
-            else:
-                writer = self._writer_factory(dev)
-                writer.reset()      # a fresh connection: resend every LED
-                self._dev, self.writer, self._dev_path = dev, writer, path
-                self._push()
-        self._publish_sem()
+        """Drive `scanned` as the SEM device (None: nobody, and nothing else is open)."""
+        await self._sync([scanned] if scanned is not None else [], scanned)
 
-    async def _close_device(self) -> None:
-        dev, task = self._dev, self._write_task
-        self.writer = self._dev = self._dev_path = None
-        self._desired = None
+    async def _sync(self, led_devices: list[ScannedDevice], sem: ScannedDevice | None) -> None:
+        """Make the open devices match the scan. Reopens only devices that are new
+        or whose writer was dropped after a failure."""
+        keys = device_keys(led_devices)
+        wanted = {d.info.path for d in led_devices}
+        for path in [p for p in self._outs if p not in wanted]:
+            await self._close_out(self._outs.pop(path))
+        self._sem_path = sem.info.path if sem is not None else None
+        ordered: dict[bytes, DeviceOut] = {}
+        for d, key in zip(led_devices, keys):
+            out = self._outs.get(d.info.path) or DeviceOut(d.info.path, d.info.pid, key)
+            out.pid, out.key, out.has_sem = d.info.pid, key, d.info.path == self._sem_path
+            ordered[out.path] = out
+        self._outs = ordered
+        for out in ordered.values():
+            if out.writer is None:
+                await self._open_out(out)
+        self._publish_sem()
+        self.refresh()
+
+    async def _open_out(self, out: DeviceOut) -> None:
+        out.error = None
+        try:
+            dev = await asyncio.to_thread(self._open, out.path)
+        except Exception as e:  # noqa: BLE001 - retried on the next scan
+            log.warning("could not open LED device %s: %s", out.key, e)
+            out.error = f"could not open device: {e}"
+            return
+        if self._closed or self._outs.get(out.path) is not out:   # shut down / vanished meanwhile
+            with contextlib.suppress(Exception):
+                await asyncio.to_thread(dev.close)
+            return
+        writer = self._writer_factory(dev)
+        writer.reset()      # a fresh connection: resend every LED
+        out.dev, out.writer = dev, writer
+        self._push(out)
+
+    async def _close_out(self, out: DeviceOut) -> None:
+        dev, task = out.dev, out.task
+        out.writer = out.dev = out.desired = None
         if task is not None:
             await asyncio.gather(task, return_exceptions=True)
         if dev is not None:
             with contextlib.suppress(Exception):
                 await asyncio.to_thread(dev.close)
 
-    def _push(self) -> None:
-        if self.writer is None or self._configs is None:
-            return
-        self._desired = self._configs
-        if self._write_task is None:
-            self._write_task = asyncio.get_running_loop().create_task(self._write_loop())
+    @property
+    def writer(self):
+        """The SEM device's writer (None: not driving)."""
+        out = self._sem_out()
+        return out.writer if out else None
 
-    async def _write_loop(self) -> None:
-        """The only writer: always applies the latest desired configs."""
+    def _push(self, out: DeviceOut) -> None:
+        if out.writer is None or not out.configs:     # nothing to say: no write
+            return
+        out.desired = out.configs
+        if out.task is None:
+            out.task = asyncio.get_running_loop().create_task(self._write_loop(out))
+
+    async def _write_loop(self, out: DeviceOut) -> None:
+        """This device's only writer: always applies the latest desired configs."""
         try:
-            while self._desired is not None:
-                configs, self._desired = self._desired, None
-                writer = self.writer
+            while out.desired is not None:
+                configs, out.desired = out.desired, None
+                writer = out.writer
                 if writer is None:
                     break
                 try:
                     ok = await asyncio.to_thread(writer.apply, configs)
                 except Exception:  # noqa: BLE001
-                    log.exception("LED write failed")
+                    log.exception("LED write to %s failed", out.key)
                     ok = False
-                if not ok and self.writer is writer:
-                    self._sem_error = "LED write failed; reopening on the next scan"
-                    await self._close_device_from_writer()
+                if not ok and out.writer is writer:
+                    out.error = "LED write failed; reopening on the next scan"
+                    await self._drop_writer(out)
         finally:
-            self._write_task = None
+            out.task = None
 
-    async def _close_device_from_writer(self) -> None:
-        dev = self._dev
-        self.writer = self._dev = self._dev_path = None
-        self._desired = None
+    async def _drop_writer(self, out: DeviceOut) -> None:
+        dev = out.dev
+        out.writer = out.dev = out.desired = None
         self._publish_sem()
+        self._publish_hardware()
         if dev is not None:
             with contextlib.suppress(Exception):
                 await asyncio.to_thread(dev.close)
 
     def _publish_sem(self) -> None:
-        self.hub.publish(sem={**self._sem_base, "error": self._sem_error,
-                              "driving": self.writer is not None})
+        out = self._sem_out()
+        self.hub.publish(sem={**self._sem_base, "error": out.error if out else None,
+                              "driving": out is not None and out.writer is not None})
+        self._publish_hardware()
 
     async def drain(self) -> None:
-        """Wait for the pending LED write, if any (tests, shutdown)."""
-        while self._write_task is not None:
-            await asyncio.gather(self._write_task, return_exceptions=True)
+        """Wait for pending LED writes, if any (tests, shutdown)."""
+        while True:
+            tasks = [o.task for o in self._outs.values() if o.task is not None]
+            if not tasks:
+                return
+            await asyncio.gather(*tasks, return_exceptions=True)
 
     async def shutdown(self) -> None:
-        """Quit: stop the stream, turn every LED dark, release the device.
+        """Quit: stop the stream, turn every LED dark, release the devices.
 
         Dark means "app not running" (design doc §6.6); leaving the last state
-        lit would show a frozen panel as if it were live. After this nothing
-        relights the LEDs or reopens the device. Safe to call twice.
+        lit would show a frozen panel as if it were live. Every id the app wrote
+        on any device goes dark, not only the SEM's. After this nothing relights
+        the LEDs or reopens a device. Safe to call twice.
         """
         if self._closed:
             return
         self._closed = True
         await self._stop_client()
-        self._configs = to_configs({pos: off("app stopped") for pos in POSITIONS})
-        self._push()
+        dark = to_configs({pos: off("app stopped") for pos in POSITIONS}, led_ids=self._sem_ids())
+        for out in self._outs.values():
+            out.identify.clear()
+            configs = dark if out.has_sem else []
+            have = {c.led_id for c in configs}
+            configs = configs + [bicolor(i, Bicolor.OFF) for i in sorted(out.touched - have)]
+            out.configs = configs
+            if configs:
+                self._push(out)
         await self.drain()
-        await self._close_device()
+        for out in list(self._outs.values()):
+            await self._close_out(out)
 
     async def aclose(self) -> None:
         await self.shutdown()

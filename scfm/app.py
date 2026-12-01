@@ -24,6 +24,7 @@ from scfm.telemetry.client import TelemetryClient
 from scfm.telemetry.recording import Recorder
 from scfm.ui import console
 from scfm.ui.server import StatusHub, serve
+from scfm.vkb.ledmap import LedMap
 
 
 def default_cache_dir() -> Path:
@@ -49,7 +50,8 @@ def main(argv=None) -> None:
     recorder = Recorder(args.record) if args.record else None
     factory = ((lambda pool, on_frame, on_link: ReplayClient(args.replay, pool, on_frame, on_link))
                if args.replay else TelemetryClient)
-    core = Core(hub, client_factory=factory, sem_pid=args.sem_pid, tap=recorder)
+    core = Core(hub, client_factory=factory, sem_pid=args.sem_pid, tap=recorder,
+                ledmap=LedMap(args.cache / "led_map.json"))
     sup = Supervisor(hub, args.cache, PHASE_A,
                      find_exe=(lambda: args.exe) if args.exe else running_exe,
                      on_level=lambda level: shell.set_level(level) if shell else None,
@@ -59,7 +61,8 @@ def main(argv=None) -> None:
     threading.Thread(target=loop.run_forever, name="scfm-core", daemon=True).start()
 
     async def start() -> int:
-        _runner, port = await serve(hub, args.port, on_page=core.set_page)
+        _runner, port = await serve(hub, args.port, on_page=core.set_page,
+                                  on_identify=core.identify, on_ledmap=core.set_led_id)
         loop.create_task(core.run_tick())
         loop.create_task(sup.run_forever())
         return port

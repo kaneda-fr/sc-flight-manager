@@ -49,9 +49,14 @@ Stop it with **Ctrl-C** in the terminal, **Quit** in the tray menu, or by closin
 terminal. Closing the window only hides it. On the way out the SEM LEDs are turned off,
 so a lit panel always means the app is running.
 
-The status page shows the virtual SEM (click an LED to see why), the telemetry link
-(down / waiting / live), the SEM chosen for output, and the page selector
-(Combat, Hauling; Salvage and Mining are not built yet).
+The status page shows every LED of every VKB device (each EVO's grip and base LEDs, plus
+the SEM's eight), the telemetry link (down / waiting / live), the SEM chosen for output,
+and the page selector (Combat, Hauling; Salvage and Mining are not built yet).
+
+Click an LED and it blinks on the hardware for a few seconds, then returns to its state.
+If the wrong LED blinked, type the right id, press Blink until the right one does, then
+Save id (Clear leaves a slot unassigned). Ids are stored per PID in `led_map.json` in the
+cache directory (`--cache`).
 
 Options:
 
