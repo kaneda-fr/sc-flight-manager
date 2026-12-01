@@ -125,8 +125,11 @@ function led(dev, l) {
   d.type = "button"; d.append(i, l.label); d.title = l.id == null ? "no id" : `LED id ${l.id}`;
   d.setAttribute("aria-label", `${dev.name} ${l.label}: ${l.id == null ? "no id" : "id " + l.id}`);
   d.onclick = () => {
-    selected = { device: dev.key, slot: l.slot }; message = ""; render(last);
+    selected = { device: dev.key, slot: l.slot };
+    message = l.id == null ? "no id yet: type a number (try 1, 2, 3…), press Blink, Save when the right LED blinks" : "";
+    render(last);
     if (l.id != null) identify(dev.key, l.id);
+    else D.input.focus();
   };
   return d;
 }
