@@ -26,3 +26,10 @@ def test_identify_known_and_unknown_pids():
     assert inv.identify(0x231D, 0x0201) == "Gladiator EVO L"
     assert inv.identify(0x231D, 0x9999) is None     # e.g. EVO + SEM: not shipped by MobiFlight
     assert inv.identify(0x1234, 0x0200) is None
+
+
+def test_evo_sem_pids_are_known_and_not_bare_evos():
+    from scfm.core import BARE_EVO_PIDS
+    from scfm.vkb.inventory import KNOWN_PIDS
+    assert "SEM" in KNOWN_PIDS[0x0204] and "SEM" in KNOWN_PIDS[0x0205]
+    assert not {0x0204, 0x0205} & BARE_EVO_PIDS

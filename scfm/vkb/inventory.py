@@ -13,6 +13,8 @@ KNOWN_PIDS = {
     0x0200: "Gladiator EVO R",
     0x0201: "Gladiator EVO L",
     0x0210: "Gladiator EVO R + THQ",
+    0x0204: "Gladiator EVO R + SEM",
+    0x0205: "Gladiator EVO L + SEM",
     0x2204: "Gladiator NXT + SEM",
     0x2214: "Gladiator NXT + SEM + THQ",
 }
@@ -25,7 +27,9 @@ SEM_LEDS = {
     "GEAR_L": 15, "GEAR_C": 16, "GEAR_R": 17,
 }
 
-# EVO stick: the SCG oval LED is true RGB.
+# EVO stick: the SCG oval LED is true RGB. Sys (id 0) is ONE LED id with two
+# channels that are two physical LEDs on the base: channel 1 blue (right),
+# channel 2 red (left) (MobiFlight Sys.Blue bit 0 / Sys.Red bit 1; VKB docs).
 EVO_LEDS = {"SYS": 0, "SCG_OVAL": 10, "SCG_ROUND": 11}
 
 SEM_BUTTONS = {

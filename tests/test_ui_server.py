@@ -167,7 +167,7 @@ def post_to(path, body, *, headers=None, raw=None, **callbacks):
 
 def identify(body, **kw):
     seen = []
-    status = post_to("/api/identify", body, on_identify=lambda d, l: seen.append((d, l)), **kw)
+    status = post_to("/api/identify", body, on_identify=lambda d, l, channel=1: seen.append((d, l)), **kw)
     return status, seen
 
 
@@ -218,7 +218,7 @@ def test_ledmap_bad_input_is_400():
 
 
 def test_callback_value_errors_become_400():
-    def refuse(*args):
+    def refuse(*args, **kw):
         raise ValueError("unknown device")
     assert post_to("/api/identify", {"device": "x", "led": 1}, on_identify=refuse) == 400
     assert post_to("/api/ledmap", {"device": "x", "slot": "s", "id": 1}, on_ledmap=refuse) == 400

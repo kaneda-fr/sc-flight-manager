@@ -130,11 +130,11 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
 
     async def identify(request):
         body = await _json_body(request, on_identify is not None)
-        device, led = body.get("device"), body.get("led")
+        device, led, channel = body.get("device"), body.get("led"), body.get("channel", 1)
         try:
-            if not isinstance(device, str) or not _is_int(led):
-                raise ValueError('expected {"device": "<key>", "led": <int>}')
-            on_identify(device, led)
+            if not isinstance(device, str) or not _is_int(led) or not _is_int(channel):
+                raise ValueError('expected {"device": "<key>", "led": <int>, "channel": 1|2}')
+            on_identify(device, led, channel=channel)
         except ValueError as e:
             raise web.HTTPBadRequest(text=str(e)) from None
         return web.json_response({"device": device, "led": led})

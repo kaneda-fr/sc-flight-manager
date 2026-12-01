@@ -18,21 +18,27 @@ log = logging.getLogger(__name__)
 
 # slot -> label. Order is display order.
 EVO_SLOTS = {"GRIP_OVAL": "Grip oval", "GRIP_ROUND": "Grip round",
-             "BASE_1": "Base 1", "BASE_2": "Base 2"}
+             "BASE_1": "Base right", "BASE_2": "Base left"}
+# Colour channel each slot drives. The two base LEDs are one LED id (Sys, 0) with
+# two channels: colour 1 blue (right), colour 2 red (left).
+SLOT_CHANNEL = {"BASE_2": 2}       # every other slot: channel 1
 SEM_SLOTS = {"A1": "A1", "A2": "A2", "B1": "B1", "B2": "B2", "B3": "B3",
              "GEAR_L": "Gear L", "GEAR_C": "Gear C", "GEAR_R": "Gear R"}
 assert list(SEM_SLOTS) == list(SEM_LEDS)
 
-# MobiFlight's EVO table: oval 10, round 11, Sys (base) 0. A second base LED is
-# reported by the user but undocumented, so BASE_2 starts unassigned.
-EVO_DEFAULTS: dict[str, int | None] = {"GRIP_OVAL": 10, "GRIP_ROUND": 11, "BASE_1": 0, "BASE_2": None}
+# MobiFlight's EVO table: oval 10, round 11, Sys (base) 0 on both channels.
+EVO_DEFAULTS: dict[str, int | None] = {"GRIP_OVAL": 10, "GRIP_ROUND": 11, "BASE_1": 0, "BASE_2": 0}
 
-# MobiFlight's SEM ids (10..17) come from NXT bases, PIDs 0x2204 / 0x2214.
+# MobiFlight's SEM ids: 10..17 on NXT bases (0x2204 / 0x2214); 12..19 on EVO bases
+# (vkbsim_gladiator_evo_{r,l}_sem: 0x0204 / 0x0205), because the EVO grip's own
+# LEDs take 10 and 11. The user's EVO + SEM agrees (id 15 lit B2). Other bases
+# carrying a SEM are assumed to be EVO-like.
 NXT_SEM_PIDS = frozenset({0x2204, 0x2214})
-# UNVERIFIED: on any other base the SEM ids are assumed shifted by +2, because the
-# EVO grip's own LEDs take 10 and 11. One observation supports a shift: the id the
-# app used for Gear L (15) lit the SEM's B2 button on the user's EVO + SEM.
 EVO_BASE_SEM_SHIFT = 2
+
+
+def channel(slot: str) -> int:
+    return SLOT_CHANNEL.get(slot, 1)
 
 
 def label(slot: str) -> str:

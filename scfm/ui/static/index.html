@@ -117,7 +117,7 @@ async function act(url, body, what) {
   catch (e) { message = `${what} failed: ${e.message}`; }
   renderDetail(last);
 }
-const identify = (device, led) => act("/api/identify", { device, led }, "blink");
+const identify = (device, led, channel) => act("/api/identify", { device, led, channel: channel || 1 }, "blink");
 function led(dev, l) {
   const d = el("button", "led" + (l.id == null ? " unassigned" : "") + (l.identifying ? " ident" : "")
     + (selected && selected.device === dev.key && selected.slot === l.slot ? " sel" : "")), i = el("i");
@@ -128,7 +128,7 @@ function led(dev, l) {
     selected = { device: dev.key, slot: l.slot };
     message = l.id == null ? "no id yet: type a number (try 1, 2, 3…), press Blink, Save when the right LED blinks" : "";
     render(last);
-    if (l.id != null) identify(dev.key, l.id);
+    if (l.id != null) identify(dev.key, l.id, l.channel);
     else D.input.focus();
   };
   return d;
@@ -159,11 +159,16 @@ const D = { box: document.getElementById("detail"), title: el("b"), state: el("s
             input: el("input"), msg: el("div", "msg"), hint: el("span", "empty") };
 D.input.type = "number"; D.input.min = 0; D.input.max = 255; D.input.setAttribute("aria-label", "LED id");
 const btn = (txt, fn) => { const b = el("button", null, txt); b.type = "button"; b.onclick = fn; return b; };
+const selectedChannel = () => {
+  const dev = (last.hardware || []).find(d => d.key === selected.device);
+  const l = dev && dev.leds.find(x => x.slot === selected.slot);
+  return (l && l.channel) || 1;
+};
 const typed = () => D.input.value === "" ? null : Number(D.input.value);
 const edit = el("div", "edit");
 edit.append(D.input,
   btn("Blink", () => { const v = typed(); if (v == null) { message = "type an id to blink"; renderDetail(last); }
-                       else identify(selected.device, v); }),
+                       else identify(selected.device, v, selectedChannel()); }),
   btn("Save id", () => { const v = typed(); if (v == null) { message = "type an id to save"; renderDetail(last); }
                          else act("/api/ledmap", { device: selected.device, slot: selected.slot, id: v }, "save"); }),
   btn("Clear", () => { D.input.value = ""; act("/api/ledmap", { device: selected.device, slot: selected.slot, id: null }, "clear"); }));

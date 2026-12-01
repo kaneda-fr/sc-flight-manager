@@ -315,11 +315,11 @@ def test_hardware_payload_shape():
     assert sem["name"] == "EVO + SEM (PID unknown)" and sem["has_sem"] is True
     assert evo["driving"] is True and evo["error"] is None
     assert [l["slot"] for l in evo["leds"]] == ["GRIP_OVAL", "GRIP_ROUND", "BASE_1", "BASE_2"]
-    assert [l["label"] for l in evo["leds"]] == ["Grip oval", "Grip round", "Base 1", "Base 2"]
-    assert [l["id"] for l in evo["leds"]] == [10, 11, 0, None]
+    assert [l["label"] for l in evo["leds"]] == ["Grip oval", "Grip round", "Base right", "Base left"]
+    assert [l["id"] for l in evo["leds"]] == [10, 11, 0, 0]
     oval, rnd = evo["leds"][:2]
     assert oval == {"slot": "GRIP_OVAL", "label": "Grip oval", "id": 10, "color": "off",
-                    "pattern": "solid", "reason": "not driven by the app", "identifying": False}
+                    "pattern": "solid", "reason": "not driven by the app", "channel": 1, "identifying": False}
     assert rnd["identifying"] is True
     assert [l["slot"] for l in sem["leds"]] == ["GRIP_OVAL", "GRIP_ROUND", "BASE_1", "BASE_2",
                                                 "A1", "A2", "B1", "B2", "B3", "GEAR_L", "GEAR_C", "GEAR_R"]
@@ -373,3 +373,34 @@ def test_unassigned_slot_is_skipped_by_to_configs():
     ids = {**SEM_IDS, "GEAR_L": None}
     configs = to_configs({"G1": Led("green", "solid", ""), "A1": Led("red", "solid", "")}, led_ids=ids)
     assert [c.led_id for c in configs] == [12]
+
+
+# ---- the base LED: one id, two channels (MobiFlight: Sys.Blue bit 0, Sys.Red bit 1) ----
+
+def test_both_base_leds_are_id_0_on_their_own_channel():
+    env = run(setup())
+    right, left = led(env, "0x0200", "BASE_1"), led(env, "0x0200", "BASE_2")
+    assert (right["id"], right["channel"]) == (0, 1) and (left["id"], left["channel"]) == (0, 2)
+
+
+@pytest.mark.parametrize("channels,expected", [
+    ((1,), LedConfig(0, (7, 7, 7), (0, 0, 0), Pattern.FAST, ColorMode.COLOR1)),
+    ((2,), LedConfig(0, (0, 0, 0), (7, 7, 7), Pattern.FAST, ColorMode.COLOR2)),
+    ((1, 2), LedConfig(0, (7, 7, 7), (7, 7, 7), Pattern.FAST, ColorMode.COLOR1_PLUS_2)),
+])
+def test_identify_blinks_only_the_requested_channel(channels, expected):
+    async def go():
+        env = await setup()
+        for ch in channels:
+            env.core.identify("0x0200", 0, channel=ch)
+        await env.core.drain()
+        return env
+    env = run(go())
+    assert writer(env, b"evo").applied[-1] == [expected]
+    assert led(env, "0x0200", "BASE_2")["identifying"] is (2 in channels)
+
+
+def test_identify_rejects_a_bad_channel():
+    env = run(setup())
+    with pytest.raises(ValueError):
+        env.core.identify("0x0200", 0, channel=3)

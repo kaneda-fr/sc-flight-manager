@@ -13,9 +13,9 @@ EVO_PID, NXT_PID, COMPOSITE = 0x0200, 0x2204, 0xBEEF
 
 def test_evo_defaults_for_a_device_without_sem(tmp_path):
     m = LedMap(tmp_path / "m.json")
-    assert m.get(EVO_PID, False) == {"GRIP_OVAL": 10, "GRIP_ROUND": 11, "BASE_1": 0, "BASE_2": None}
+    assert m.get(EVO_PID, False) == {"GRIP_OVAL": 10, "GRIP_ROUND": 11, "BASE_1": 0, "BASE_2": 0}
     assert list(EVO_SLOTS) == ["GRIP_OVAL", "GRIP_ROUND", "BASE_1", "BASE_2"]
-    assert EVO_SLOTS["BASE_2"] == "Base 2"
+    assert EVO_SLOTS["BASE_2"] == "Base left"
 
 
 def test_sem_slots_on_a_known_nxt_pid_use_the_inventory_ids(tmp_path):
@@ -45,7 +45,7 @@ def test_overrides_merge_over_defaults_and_persist(tmp_path):
     assert again["GEAR_L"] == 15 and again["BASE_2"] == 1 and again["BASE_1"] is None
     assert again["A1"] == 12                                  # untouched default
     assert json.loads(path.read_text())["0xBEEF"]["GEAR_L"] == 15
-    assert LedMap(path).get(EVO_PID, False)["BASE_2"] is None  # per PID
+    assert LedMap(path).get(EVO_PID, False)["BASE_2"] == 0  # per PID: the default
 
 
 def test_set_validates(tmp_path):
@@ -84,7 +84,7 @@ def test_corrupt_or_missing_file_gives_defaults(tmp_path, caplog):
         path.write_text(junk)
         with caplog.at_level(logging.WARNING):
             got = LedMap(path).get(EVO_PID, False)
-        assert got == {"GRIP_OVAL": 10, "GRIP_ROUND": 11, "BASE_1": 0, "BASE_2": None}, junk
+        assert got == {"GRIP_OVAL": 10, "GRIP_ROUND": 11, "BASE_1": 0, "BASE_2": 0}, junk
     assert caplog.records
 
 
@@ -99,3 +99,15 @@ def test_without_a_path_it_is_memory_only():
     m = LedMap(None)
     m.set(EVO_PID, "BASE_2", 1)
     assert m.get(EVO_PID, False)["BASE_2"] == 1
+
+
+@pytest.mark.parametrize("pid", [0x0204, 0x0205])
+def test_evo_sem_pids_use_mobiflights_evo_sem_ids(pid):
+    # MobiFlight vkbsim_gladiator_evo_{r,l}_sem.joystick.json: SEM A1..Gear R = 12..19
+    ids = LedMap(None).get(pid, True)
+    assert [ids[s] for s in ("A1", "A2", "B1", "B2", "B3", "GEAR_L", "GEAR_C", "GEAR_R")] == list(range(12, 20))
+
+
+def test_base_slots_share_id_0():
+    ids = LedMap(None).get(0x0200, False)
+    assert ids["BASE_1"] == 0 and ids["BASE_2"] == 0

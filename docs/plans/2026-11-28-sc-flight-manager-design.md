@@ -250,11 +250,14 @@ certain circumstances, e.g. identical module combos."*
 | Gladiator EVO R | `0x0200` |
 | Gladiator EVO L | `0x0201` |
 | Gladiator EVO R + THQ | `0x0210` |
+| Gladiator EVO R + SEM | `0x0204` |
+| Gladiator EVO L + SEM | `0x0205` |
 | NXT + SEM | `0x2204` |
 | NXT + SEM + THQ | `0x2214` |
 
-⚠ **EVO + SEM has no shipped definition**, so its PID is still unknown — but the pattern is
-base PID plus a module offset. Enumerate rather than hardcode.
+**EVO + SEM is now defined by MobiFlight** (`vkbsim_gladiator_evo_{r,l}_sem`): PIDs above, SEM LEDs at **12–19** (A1…Gear R), because the EVO grip's own LEDs take 10 and 11. The user's EVO + SEM agrees (id 15 lit B2).
+
+**Base LEDs:** "Sys" (id 0) is one LED id with two channels that are two physical LEDs: channel 1 blue (right), channel 2 red (left) — MobiFlight `Sys.Blue` bit 0 / `Sys.Red` bit 1; VKB documents red left, blue right. Identify must pick the channel.
 
 Firmware **2.08.5 or newer** is required for LED support, and on that firmware **no
 VKBDevCfg preparation is needed.**

@@ -28,7 +28,7 @@ from scfm.telemetry.client import TelemetryClient
 from scfm.telemetry.recording import replay
 from scfm.vkb.device import LedWriter, ScannedDevice, open_device
 from scfm.vkb.inventory import KNOWN_PIDS, SEM_LEDS
-from scfm.vkb.ledmap import EVO_SLOTS, SEM_SLOTS, LedMap, label as slot_label
+from scfm.vkb.ledmap import EVO_SLOTS, SEM_SLOTS, LedMap, channel as slot_channel, label as slot_label
 from scfm.vkb.protocol import Bicolor, ColorMode, LedConfig, Pattern, bicolor
 
 log = logging.getLogger(__name__)
@@ -36,7 +36,17 @@ log = logging.getLogger(__name__)
 IDENTIFY_SECONDS = 3.0
 SEM_UNKNOWN_NAME = "EVO + SEM (PID unknown)"
 # Lights whatever channels the LED has (bicolour, mono or RGB), flashing from firmware.
-BLINK = dict(color1=(7, 7, 7), color2=(0, 0, 0), pattern=Pattern.FAST, color_mode=ColorMode.COLOR1)
+_FULL, _NONE = (7, 7, 7), (0, 0, 0)
+
+
+def _blink(led_id: int, channels: set[int]) -> LedConfig:
+    """Fast blink on the given colour channels, full on every colour slot so it
+    lights whatever the LED is (RGB, mono, bicolour)."""
+    if channels == {2}:
+        return LedConfig(led_id, _NONE, _FULL, Pattern.FAST, ColorMode.COLOR2)
+    if channels == {1, 2}:
+        return LedConfig(led_id, _FULL, _FULL, Pattern.FAST, ColorMode.COLOR1_PLUS_2)
+    return LedConfig(led_id, _FULL, _NONE, Pattern.FAST, ColorMode.COLOR1)
 NOT_DRIVEN = ("off", "solid", "not driven by the app")
 POSITION_OF_SLOT = {slot: pos for pos, slot in POSITIONS.items()}   # GEAR_L -> G1
 
@@ -284,8 +294,11 @@ class Core:
         if out.has_sem:
             for c in to_configs(self._leds, led_ids=self._sem_ids()):
                 want[c.led_id] = c
-        for led_id in out.identify:
-            want[led_id] = LedConfig(led_id, **BLINK)
+        blinking: dict[int, set[int]] = {}
+        for led_id, ch in out.identify:
+            blinking.setdefault(led_id, set()).add(ch)
+        for led_id, channels in blinking.items():
+            want[led_id] = _blink(led_id, channels)
         out.touched |= want.keys()
         for led_id in sorted(out.touched - want.keys()):
             want[led_id] = bicolor(led_id, Bicolor.OFF)
@@ -302,7 +315,8 @@ class Core:
                 color, pattern, reason = led.color, led.pattern, led.reason
             rows.append({"slot": slot, "label": slot_label(slot), "id": led_id, "color": color,
                          "pattern": pattern, "reason": reason,
-                         "identifying": led_id is not None and led_id in out.identify})
+                         "channel": slot_channel(slot),
+                         "identifying": led_id is not None and (led_id, slot_channel(slot)) in out.identify})
         return rows
 
     def _publish_hardware(self) -> None:
@@ -321,17 +335,20 @@ class Core:
                 return out
         raise ValueError(f"unknown device {device_key!r}")
 
-    def identify(self, device_key: str, led_id: int, seconds: float = IDENTIFY_SECONDS) -> None:
+    def identify(self, device_key: str, led_id: int, seconds: float = IDENTIFY_SECONDS,
+                 channel: int = 1) -> None:
         """Blink `led_id` on a device for `seconds`, then back to its policy state
         (or dark if the policy does not drive it). A newer call restarts the timer."""
         out = self._out_for(device_key)
         if not isinstance(led_id, int) or isinstance(led_id, bool) or not 0 <= led_id <= 255:
             raise ValueError(f"LED id must be 0..255, got {led_id!r}")
+        if channel not in (1, 2):
+            raise ValueError(f"channel must be 1 or 2, got {channel!r}")
         if self._closed:
             raise ValueError("shutting down")
         if out.writer is None:
             raise ValueError(f"device {device_key} is not open ({out.error or 'waiting for the next scan'})")
-        out.identify[led_id] = self._clock() + seconds
+        out.identify[(led_id, channel)] = self._clock() + seconds
         self.refresh()
 
     def set_led_id(self, device_key: str, slot: str, led_id: int | None) -> None:
