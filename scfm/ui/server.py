@@ -17,6 +17,8 @@ from urllib.parse import urlsplit
 
 from aiohttp import web
 
+from scfm.cargo import CargoUnavailable
+from scfm.mission import MissionUnavailable
 from scfm.telemetry.actions import ActionUnavailable
 
 STATIC = Path(__file__).parent / "static"
@@ -100,7 +102,9 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
              on_ledmap: Callable[[str, str, int | None], None] | None = None,
              on_passphrase: Callable[[str], None] | None = None,
              on_action: Callable[[str], Awaitable[str]] | None = None,
-             on_check: Callable[[], int | None] | None = None) -> web.Application:
+             on_check: Callable[[], int | None] | None = None,
+             on_cargo: Callable[[str, object], Awaitable[dict]] | None = None,
+             on_mission: Callable[[str | None], Awaitable[dict]] | None = None) -> web.Application:
     async def page(_request):
         return web.FileResponse(STATIC / "index.html")
 
@@ -183,6 +187,31 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
             raise web.HTTPConflict(text=str(e)) from None
         return web.json_response({"result": result})
 
+    async def cargo(request):
+        body = await _json_body(request, on_cargo is not None)
+        op = body.get("op")
+        if not isinstance(op, str):
+            raise web.HTTPBadRequest(text='expected {"op": "<name>", "scu": <number>}')
+        try:
+            result = await on_cargo(op, body.get("scu"))
+        except ValueError as e:
+            raise web.HTTPBadRequest(text=str(e)) from None
+        except CargoUnavailable as e:
+            raise web.HTTPConflict(text=str(e)) from None
+        return web.json_response(result)
+
+    async def mission(request):
+        body = await _json_body(request, on_mission is not None)
+        if "type" not in body or not (body["type"] is None or isinstance(body["type"], str)):
+            raise web.HTTPBadRequest(text='expected {"type": "<mission type>" | null}')
+        try:
+            result = await on_mission(body["type"])
+        except ValueError as e:
+            raise web.HTTPBadRequest(text=str(e)) from None
+        except MissionUnavailable as e:
+            raise web.HTTPConflict(text=str(e)) from None
+        return web.json_response(result)
+
     async def check(request):
         await _json_body(request, on_check is not None)
         return web.json_response({"request": on_check()}, status=202)
@@ -194,6 +223,7 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
                     web.post("/api/identify", identify), web.post("/api/ledmap", set_ledmap),
                     web.post("/api/telemetry/passphrase", set_passphrase),
                     web.post("/api/action", trigger_action),
+                    web.post("/api/cargo", cargo), web.post("/api/mission", mission),
                     web.post("/api/check", check)])
     return app
 
@@ -204,10 +234,13 @@ async def serve(hub: StatusHub, port: int = 0,
                 on_ledmap: Callable[[str, str, int | None], None] | None = None,
                 on_passphrase: Callable[[str], None] | None = None,
                 on_action: Callable[[str], Awaitable[str]] | None = None,
-                on_check: Callable[[], int | None] | None = None
+                on_check: Callable[[], int | None] | None = None,
+                on_cargo: Callable[[str, object], Awaitable[dict]] | None = None,
+                on_mission: Callable[[str | None], Awaitable[dict]] | None = None
                 ) -> tuple[web.AppRunner, int]:
     """Start on 127.0.0.1; port 0 picks a free one. Returns (runner, port)."""
-    runner = web.AppRunner(make_app(hub, on_page, on_identify, on_ledmap, on_passphrase, on_action, on_check))
+    runner = web.AppRunner(make_app(hub, on_page, on_identify, on_ledmap, on_passphrase, on_action,
+                                 on_check, on_cargo, on_mission))
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", port)
     await site.start()

@@ -131,6 +131,17 @@ Buttons send the game actions listed above, only when pressed, and only when the
 them; highlights come from telemetry, never from the press. The pywebview window placement
 is untested off Windows.
 
+### Cargo and missions
+
+The telemetry carries no cargo data, so the hold is a manual log: tap load/unload on the
+cockpit screen. Hold capacities (SCU per ship class) come from
+[api.star-citizen.wiki](https://api.star-citizen.wiki), bundled in `scfm/data/ships.json`
+(regenerate with `uv run python tools/build_ship_table.py`); you can override a ship's
+capacity on screen. Both are saved in `<cache>/cargo.json`. The mission type (bounty, cargo,
+delivery, mining, salvage, rescue) is guessed from the contract's English text, since the
+game does not send one; override it on screen (saved in `<cache>/missions.json`). The
+stops list is a log of the objectives the HUD showed, not the contract's real route.
+
 ## Tests
 
 ```

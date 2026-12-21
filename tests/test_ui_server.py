@@ -364,3 +364,72 @@ def test_check_endpoint_uses_the_same_origin_and_json_guards():
     assert post_to("/api/check", {}, on_check=cb, headers={"Content-Type": "text/plain"}) == 415
     assert post_to("/api/check", {}) == 404
     assert seen == []
+
+
+# ---- /api/cargo and /api/mission ----
+
+def post_json(path, body, **app_kw):
+    async def go():
+        c = TestClient(TestServer(make_app(StatusHub(), **app_kw)))
+        await c.start_server()
+        try:
+            r = await c.post(path, json=body)
+            return r.status, (await r.json() if r.status == 200 else None)
+        finally:
+            await c.close()
+    return run(go())
+
+
+def test_cargo_endpoint_returns_the_new_cargo_and_maps_errors():
+    from scfm.cargo import CargoUnavailable
+    seen = []
+
+    async def ok(op, scu):
+        seen.append((op, scu))
+        return {"loaded_scu": 5}
+
+    async def bad(op, scu):
+        raise ValueError("scu")
+
+    async def none(op, scu):
+        raise CargoUnavailable("no ship")
+    assert post_json("/api/cargo", {"op": "load", "scu": 5}, on_cargo=ok) == (200, {"loaded_scu": 5})
+    assert post_json("/api/cargo", {"op": "clear_capacity"}, on_cargo=ok)[0] == 200
+    assert seen == [("load", 5), ("clear_capacity", None)]
+    assert post_json("/api/cargo", {"op": "load", "scu": -1}, on_cargo=bad)[0] == 400
+    for body in ({}, {"op": 3}, {"scu": 1}):
+        assert post_json("/api/cargo", body, on_cargo=ok)[0] == 400
+    assert post_json("/api/cargo", {"op": "load", "scu": 1}, on_cargo=none)[0] == 409
+    assert post_json("/api/cargo", {"op": "load", "scu": 1})[0] == 404
+
+
+def test_cargo_and_mission_endpoints_use_the_same_guards():
+    async def cb(*args):
+        return {}
+    for path in ("/api/cargo", "/api/mission"):
+        body = {"op": "load", "scu": 1} if path.endswith("cargo") else {"type": "cargo"}
+        kw = {"on_cargo": cb, "on_mission": cb}
+        assert post_to(path, body, headers={"Origin": "http://evil.example"}, **kw) == 403
+        assert post_to(path, body, headers={"Content-Type": "text/plain"}, **kw) == 415
+
+
+def test_mission_endpoint_maps_errors():
+    from scfm.mission import MissionUnavailable
+    seen = []
+
+    async def ok(kind):
+        seen.append(kind)
+        return {"type": kind or "other", "type_source": "override"}
+
+    async def bad(kind):
+        raise ValueError("type")
+
+    async def none(kind):
+        raise MissionUnavailable("none")
+    assert post_json("/api/mission", {"type": "mining"}, on_mission=ok)[0] == 200
+    assert post_json("/api/mission", {"type": None}, on_mission=ok)[0] == 200
+    assert seen == ["mining", None]
+    assert post_json("/api/mission", {"type": "x"}, on_mission=bad)[0] == 400
+    for body in ({}, {"type": 5}):
+        assert post_json("/api/mission", body, on_mission=ok)[0] == 400
+    assert post_json("/api/mission", {"type": "cargo"}, on_mission=none)[0] == 409

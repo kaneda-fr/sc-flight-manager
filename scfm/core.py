@@ -20,10 +20,14 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from scfm.cargo import CargoBook, load_book, load_table, save_book
+from scfm.mission import MissionOverrides, MissionUnavailable, contract_key, resolve
 from scfm.policy import POSITIONS, evaluate, to_configs
 from scfm.policy.led import off
 from scfm.policy.evaluate import PAGES
 from scfm.state import StateStore, translate, translate_cockpit
+from scfm.state.cockpit import ContractDetails
+from scfm.state.tri import Known
 from scfm.telemetry.actions import (ALLOWLIST, LOCAL_MIN_INTERVAL, ActionClient,
                                     ActionUnavailable)
 from scfm.telemetry.client import TelemetryClient
@@ -164,7 +168,8 @@ class Core:
                  sem_pid: int | None = None, tap: Callable | None = None,
                  ledmap: LedMap | None = None, passphrase: str = "",
                  profile_finder=find_profile, profile_stamper=profile_stamp,
-                 actions_factory=ActionClient.for_pool) -> None:
+                 actions_factory=ActionClient.for_pool,
+                 cargo_path=None, mission_path=None, cargo_table: dict | None = None) -> None:
         self.hub, self._clock, self._factory, self._tick = hub, clock, client_factory, tick
         self._writer_factory, self._open, self._sem_pid, self._tap = (
             writer_factory, open_device, sem_pid, tap)
@@ -184,6 +189,12 @@ class Core:
         self._frame_received_at: float | None = None
         self._quantum_published = None
         self._cockpit_published = None
+        self._cargo_path, self._mission_path, self._cargo_table = cargo_path, mission_path, cargo_table
+        self.cargo = CargoBook(cargo_table)
+        self.missions = MissionOverrides()
+        self._cargo_status = None
+        self._cargo_published = False       # nothing published yet (None is a value too)
+        self._cargo_lock = asyncio.Lock()
         self._client = None
         self._actions_factory = actions_factory
         self._actions = None             # ActionClient, None = unsupported / no exe schema yet
@@ -203,6 +214,7 @@ class Core:
         self._sem_base: dict = {"pid": None, "reason": "no device scan yet"}
         self._closed = False
         hub.publish(link=self._link, passphrase_source=self._source)
+        self._publish_cargo()
         self._publish_sem()
         self.refresh()
 
@@ -324,6 +336,74 @@ class Core:
             self._publish_actions("auth_required")
         return result
 
+    # ---- cargo and mission type (WP5) ----
+
+    async def load_state(self) -> None:
+        """Read the ship table, the saved hold and the mission overrides, off the loop."""
+        if self._cargo_table is None:
+            self._cargo_table = await load_table()
+        book = await load_book(self._cargo_path, self._cargo_table)
+        seen = self.cargo.status()
+        if seen is not None:                 # a frame arrived while the files were loading
+            book.follow(seen["class_name"], seen["ship_name"])
+        self.cargo = book
+        await self.missions.load(self._mission_path)
+        self._publish_cargo()
+        self.refresh()
+
+    def _publish_cargo(self) -> None:
+        status = self.cargo.status()
+        if not self._cargo_published or status != self._cargo_status:
+            self._cargo_published, self._cargo_status = True, status
+            self.hub.publish(cargo=status)
+
+    def _follow_ship(self, view) -> None:
+        """The hold follows the last ship the player was in; no ship in a frame keeps it."""
+        name, class_name = ((getattr(view, f, None) if view else None)
+                            for f in ("vehicle_name", "vehicle_class_name"))
+        if isinstance(class_name, Known):
+            self.cargo.follow(class_name.value, name.value if isinstance(name, Known) else "")
+            self._publish_cargo()
+
+    def _where(self, view) -> str | None:
+        names = view.location_hierarchy if view else None
+        return names.value[-1] if isinstance(names, Known) and names.value else None
+
+    async def cargo_op(self, op: str, scu) -> dict:
+        """ValueError on a bad op or amount, CargoUnavailable when no ship is known."""
+        view = self.store.cockpit_snapshot()
+        async with self._cargo_lock:
+            result = self.cargo.apply(op, scu, at=time.time(), where=self._where(view))
+            self._publish_cargo()
+            await save_book(self.cargo, self._cargo_path)
+        return result
+
+    def _tracked_contract(self):
+        view = self.store.cockpit_snapshot()
+        tracked = view.tracked_contract if view else None
+        return tracked.value if isinstance(tracked, Known) and isinstance(
+            tracked.value, ContractDetails) else None
+
+    def _mission_override(self) -> str | None:
+        details = self._tracked_contract()
+        return None if details is None else self.missions.get(
+            contract_key(details.contract_id, details.title))
+
+    async def set_mission_type(self, kind: str | None) -> dict:
+        """Set or clear the type override of the tracked contract. ValueError on a bad type,
+        MissionUnavailable when no contract is tracked."""
+        details = self._tracked_contract()
+        key = None if details is None else contract_key(details.contract_id, details.title)
+        if key is None:
+            raise MissionUnavailable("no contract is tracked")
+        self.missions.set(key, kind)
+        objective = details.objective.value if isinstance(details.objective, Known) else None
+        out = dict(zip(("type", "type_source"),
+                       resolve(details.title, objective, self.missions.get(key))))
+        self.refresh()
+        await self.missions.save(self._mission_path)
+        return out
+
     # ---- policy side ----
 
     def set_passphrase(self, passphrase: str) -> None:
@@ -418,8 +498,10 @@ class Core:
         if quantum != self._quantum_published:
             self._quantum_published = quantum
             self.hub.publish(quantum=quantum)
-        cockpit = cockpit_status(state, self.store.cockpit_snapshot(), self._link,
-                                 self._frame_received_at)
+        view = self.store.cockpit_snapshot()
+        self._follow_ship(view)
+        cockpit = cockpit_status(state, view, self._link, self._frame_received_at,
+                                 self._mission_override())
         if cockpit != self._cockpit_published:
             self._cockpit_published = cockpit
             self.hub.publish(cockpit=cockpit)

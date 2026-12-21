@@ -8,9 +8,10 @@ from __future__ import annotations
 
 from dataclasses import fields as dc_fields, is_dataclass
 
+from scfm.mission import resolve
 from scfm.state.cockpit import CockpitState
 from scfm.state.model import ShipState
-from scfm.state.tri import UNSUPPORTED, Known
+from scfm.state.tri import UNKNOWN, UNSUPPORTED, Known
 
 ANNUNCIATORS = ("pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl")
 _FROM_SHIP = ("is_landed", "gear", "transformation", "radar_altitude", "hydrogen_fuel",
@@ -24,6 +25,8 @@ def _plain(value):
     """JSON-safe form of a Known value."""
     if isinstance(value, Known):
         return _plain(value.value)
+    if value is UNKNOWN or value is UNSUPPORTED:     # a nested value that is not known
+        return None
     if is_dataclass(value):
         return {f.name: _plain(getattr(value, f.name)) for f in dc_fields(value)}
     if isinstance(value, (tuple, list)):
@@ -35,8 +38,28 @@ def _availability(value) -> str:
     return "known" if isinstance(value, Known) else "unsupported" if value is UNSUPPORTED else "unknown"
 
 
+def _view(view: CockpitState) -> str:
+    """"ship" when seated, "on_foot" when on foot or in EVA; with no locomotion, "ship" if a
+    vehicle name is known, else "on_foot"."""
+    locomotion = view.locomotion
+    if isinstance(locomotion, Known):
+        if locomotion.value == "SEATED":
+            return "ship"
+        if locomotion.value in ("ON_FOOT", "EVA"):
+            return "on_foot"
+    return "ship" if isinstance(view.vehicle_name, Known) else "on_foot"
+
+
+def _typed(contract, override: str | None):
+    """The tracked contract value plus its guessed (or overridden) mission type."""
+    if not isinstance(contract, dict):
+        return contract
+    kind, source = resolve(contract.get("title"), contract.get("objective"), override)
+    return {**contract, "type": kind, "type_source": source}
+
+
 def cockpit_status(ship: ShipState | None, cockpit: CockpitState | None, link: str,
-                   received_at: float | None = None) -> dict:
+                   received_at: float | None = None, mission_override: str | None = None) -> dict:
     ship, view = ship or ShipState(), cockpit or CockpitState()
     live = link == "live"
     raw = {**{k: getattr(ship, k) for k in _FROM_SHIP},
@@ -44,6 +67,8 @@ def cockpit_status(ship: ShipState | None, cockpit: CockpitState | None, link: s
     annunciators = {a: getattr(view, "ann_" + a) if hasattr(view, "ann_" + a) else getattr(ship, a)
                     for a in ANNUNCIATORS}
     values = {k: _plain(v) if live and isinstance(v, Known) else None for k, v in raw.items()}
+    values["tracked_contract"] = _typed(values["tracked_contract"], mission_override)
+    values["view"] = _view(view) if live and cockpit is not None else None
     values["annunciators"] = {a: v.value if live and isinstance(v, Known) else None
                               for a, v in annunciators.items()}
     availability = {k: _availability(v) for k, v in raw.items()}

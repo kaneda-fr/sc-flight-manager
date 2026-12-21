@@ -161,11 +161,35 @@ COCKPIT = (
     _msg("ActorState", "tracked_contract", "ActorContract"),
     _scalar("ActorContract", "revision", "uint32"),
     _msg("ActorContract", "details", "ContractDetails"),
+    _scalar("ContractDetails", "contract_id", "string"),
     _scalar("ContractDetails", "title", "string"),
+    _scalar("ContractDetails", "giver_name", "string"),
+    _scalar("ContractDetails", "ends_at_unix_ms", "int64", presence=True),
     _msg("ContractDetails", "current_objective", "ContractObjective"),
     _scalar("ContractDetails", "objectives_completed", "uint32"),
     _scalar("ContractDetails", "objectives_total", "uint32"),
     _scalar("ContractObjective", "text", "string"),
+)
+
+
+# ---- 5.0 on-foot state (WP5). Separate group: a field failing here makes only that actor
+# value Unsupported. The app verifies PHASE_A + COCKPIT + ACTOR + ACTIONS.
+ACTOR = (
+    _enum_field("ActorState", "locomotion", "ActorLocomotionState"),
+    _enum_field("ActorState", "crew_role", "ActorCrewRole"),
+    _scalar("ActorState", "seat_name", "string"),
+    _scalar("ActorState", "uec_balance", "int64"),
+    _msg("ActorFrame", "vitals", "ActorVitals"),
+    *(_msg("ActorVitals", f, "Gauge") for f in
+      ("health", "oxygen", "hunger", "thirst", "body_temperature")),
+    _scalar("ActorVitals", "heart_rate", "float"),
+    _scalar("ActorVitals", "gravity", "float"),
+    _scalar("ActorVitals", "pressure", "float"),
+    _scalar("ActorVitals", "intoxication_level", "int32"),
+    _msg("ActorFrame", "environment", "ActorEnvironment"),
+    _scalar("ActorEnvironment", "external_temperature", "float"),
+    _scalar("ActorEnvironment", "ambient_radiation_rate", "float"),
+    _scalar("ActorEnvironment", "breathable_atmosphere", "bool"),
 )
 
 

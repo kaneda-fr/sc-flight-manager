@@ -3,7 +3,7 @@ import pytest
 
 from phase_a_schema import PKG, frame, make_files, make_pool
 from scfm.schema.pool import load_pool
-from scfm.schema.requirements import COCKPIT, PHASE_A
+from scfm.schema.requirements import ACTOR, COCKPIT, PHASE_A
 from scfm.schema.verify import FieldReq, unsupported, verify
 from scfm.state import COCKPIT_READS, READS, StateStore, translate, translate_cockpit
 from scfm.state.cockpit import Availability, ContractDetails, ContractFrame, Gauge
@@ -31,7 +31,7 @@ def cockpit(msg, bad=frozenset()):
 # ---- requirements and gating ----
 
 def test_every_pair_the_cockpit_reads_is_a_requirement_somewhere():
-    required = {(r.message, r.field) for r in PHASE_A + COCKPIT if isinstance(r, FieldReq)}
+    required = {(r.message, r.field) for r in PHASE_A + COCKPIT + ACTOR if isinstance(r, FieldReq)}
     read = {pair for pairs in COCKPIT_READS.values() for pair in pairs}
     assert read - required == set()
 

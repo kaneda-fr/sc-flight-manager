@@ -24,7 +24,8 @@ CM = "COUNTERMEASURE_TYPE_"
 
 _KINDS = {"bool": F.TYPE_BOOL, "float": F.TYPE_FLOAT, "uint32": F.TYPE_UINT32,
           "string": F.TYPE_STRING, "enum": F.TYPE_ENUM, "message": F.TYPE_MESSAGE,
-          "double": F.TYPE_DOUBLE, "uint64": F.TYPE_UINT64}
+          "double": F.TYPE_DOUBLE, "uint64": F.TYPE_UINT64, "int32": F.TYPE_INT32,
+          "int64": F.TYPE_INT64}
 
 
 def _enum(container, name, prefix, values):
@@ -176,15 +177,32 @@ def make_files(*, legacy=False, cockpit=True):
         _message(types, "ContractDetails",
                  ("contract_id", 1, "string"), ("title", 2, "string"), ("giver_name", 3, "string"),
                  ("current_objective", 4, "message", "ContractObjective", "optional"),
-                 ("objectives_completed", 5, "uint32"), ("objectives_total", 6, "uint32"))
+                 ("objectives_completed", 5, "uint32"), ("objectives_total", 6, "uint32"),
+                 ("ends_at_unix_ms", 7, "int64", "optional"))
+        _enum(types, "ActorLocomotionState", "ACTOR_LOCOMOTION_STATE_", ("ON_FOOT", "EVA", "SEATED"))
+        _enum(types, "ActorCrewRole", "ACTOR_CREW_ROLE_", ("PILOT", "GUNNER", "CREW"))
+        _message(types, "ActorVitals",
+                 ("health", 1, "message", "Gauge"), ("oxygen", 2, "message", "Gauge"),
+                 ("hunger", 3, "message", "Gauge"), ("thirst", 4, "message", "Gauge"),
+                 ("body_temperature", 5, "message", "Gauge"), ("heart_rate", 7, "float"),
+                 ("gravity", 8, "float"), ("pressure", 9, "float"),
+                 ("intoxication_level", 10, "int32"))
+        _message(types, "ActorEnvironment",
+                 ("external_temperature", 1, "float"), ("ambient_radiation_rate", 2, "float"),
+                 ("breathable_atmosphere", 3, "bool"))
         _message(types, "ActorContract", ("revision", 1, "uint32"),
                  ("details", 2, "message", "ContractDetails", "optional"))
         _message(types, "ActorState",
+                 ("locomotion", 1, "enum", "ActorLocomotionState"),
+                 ("crew_role", 2, "enum", "ActorCrewRole"), ("seat_name", 3, "string"),
+                 ("uec_balance", 4, "int64"),
                  ("operator_mode", 5, "enum", "ActorOperatorMode", "optional"),
                  ("location", 6, "message", "ActorLocation", "optional"),
                  ("tracked_contract", 7, "message", "ActorContract", "optional"),
                  ("crime_stat", 8, "uint32"), ("player_name", 9, "string"))
-        _message(types, "ActorFrame", ("state", 2, "message", "ActorState"))
+        _message(types, "ActorFrame", ("vitals", 1, "message", "ActorVitals"),
+                 ("state", 2, "message", "ActorState"),
+                 ("environment", 3, "message", "ActorEnvironment"))
         response = next(m for m in api.message_type if m.name == "TelemetryStreamResponse")
         response.field.add(name="actor", number=6, type=F.TYPE_MESSAGE,
                            type_name=f".{PKG}.ActorFrame", label=F.LABEL_OPTIONAL)

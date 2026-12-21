@@ -67,8 +67,10 @@ def test_live_status_carries_every_value_json_safe():
     assert v["player_name"] == "Kaneda" and v["operator_mode"] == "FLIGHT"
     assert v["location_hierarchy"] == ["Stanton"] and v["jurisdiction"] == "UEE"
     assert v["armistice_zone"] is False and v["crime_stat"] == 1
-    assert v["tracked_contract"] == {"title": "Haul", "objective": "Go",
-                                     "completed": 1, "total": 3}
+    assert v["tracked_contract"] == {
+        "title": "Haul", "objective": "Go", "completed": 1, "total": 3, "contract_id": None,
+        "giver": None, "ends_at_unix_ms": None, "stops": [{"text": "Go", "done": False}],
+        "type": "cargo", "type_source": "title"}
     assert out["availability"]["speed"] == "known"
 
 
@@ -136,3 +138,66 @@ def test_core_marks_cockpit_unsupported_from_the_preflight_report():
     snap = hub.snapshot()["cockpit"]
     assert snap["availability"]["player_name"] == "unsupported"
     assert snap["values"]["speed"] == 210.5
+
+
+# ---- WP5: view and mission type ----
+
+def view_of(actor_state=None, vehicle_state=None):
+    data = {}
+    if actor_state is not None:
+        data["actor"] = {"state": actor_state}
+    if vehicle_state is not None:
+        data["vehicle"] = {"state": vehicle_state}
+    ship, cockpit = snapshot(data)
+    return cockpit_status(ship, cockpit, "live", 1.0)["values"]["view"]
+
+
+def test_view_follows_locomotion():
+    assert view_of({"locomotion": "ACTOR_LOCOMOTION_STATE_SEATED"}) == "ship"
+    assert view_of({"locomotion": "ACTOR_LOCOMOTION_STATE_ON_FOOT"}, {"name": "Aurora"}) == "on_foot"
+    assert view_of({"locomotion": "ACTOR_LOCOMOTION_STATE_EVA"}) == "on_foot"
+
+
+def test_view_without_locomotion_falls_back_to_the_vehicle_name():
+    assert view_of({"crime_stat": 0}, {"name": "Aurora"}) == "ship"
+    assert view_of({"crime_stat": 0}) == "on_foot"
+
+
+def test_view_is_null_unless_live():
+    ship, cockpit = snapshot(FULL)
+    assert cockpit_status(ship, cockpit, "down", 1.0)["values"]["view"] is None
+    assert cockpit_status(None, None, "live", None)["values"]["view"] is None
+
+
+def test_actor_values_are_published_with_json_safe_gauges():
+    ship, cockpit = snapshot({"actor": {
+        "vitals": {"health": {"current": 80, "max": 100}, "heart_rate": 70},
+        "environment": {"breathable_atmosphere": True},
+        "state": {"locomotion": "ACTOR_LOCOMOTION_STATE_ON_FOOT", "uec_balance": "500"}}})
+    v = cockpit_status(ship, cockpit, "live", 1.0)["values"]
+    json.dumps(v, allow_nan=False)
+    assert v["vital_health"] == {"current": 80.0, "max": 100.0} and v["heart_rate"] == 70.0
+    assert v["locomotion"] == "ON_FOOT" and v["uec_balance"] == 500
+    assert v["breathable_atmosphere"] is True and v["seat_name"] is None
+
+
+def test_mission_type_comes_from_the_text_unless_overridden():
+    ship, cockpit = snapshot(FULL)
+    tc = cockpit_status(ship, cockpit, "live", 1.0)["values"]["tracked_contract"]
+    assert (tc["type"], tc["type_source"]) == ("cargo", "title")
+    tc = cockpit_status(ship, cockpit, "live", 1.0, mission_override="mining")["values"]["tracked_contract"]
+    assert (tc["type"], tc["type_source"]) == ("mining", "override")
+    other = {**FULL, "actor": {"state": {"tracked_contract": {"revision": 1, "details": {
+        "title": "Mission X", "current_objective": {"text": "Go"}}}}}}
+    ship, cockpit = snapshot(other)
+    tc = cockpit_status(ship, cockpit, "live", 1.0)["values"]["tracked_contract"]
+    assert (tc["type"], tc["type_source"]) == ("other", "default")
+    assert cockpit_status(ship, cockpit, "live", 1.0)["values"]["locomotion"] is None
+
+
+def test_contract_without_objective_has_a_null_objective_and_stays_json_safe():
+    ship, cockpit = snapshot({"actor": {"state": {"tracked_contract": {
+        "revision": 1, "details": {"title": "Salvage the wreck"}}}}})
+    tc = cockpit_status(ship, cockpit, "live", 1.0)["values"]["tracked_contract"]
+    json.dumps(tc, allow_nan=False)
+    assert tc["objective"] is None and tc["type"] == "salvage" and tc["stops"] == []

@@ -30,11 +30,22 @@ class Gauge:
 
 
 @dataclass(frozen=True)
+class Stop:
+    """One objective the HUD showed for the tracked contract (StateStore keeps the log)."""
+    text: str
+    done: bool
+
+
+@dataclass(frozen=True)
 class ContractDetails:
     title: str
     objective: Tri          # Known(text) or UNKNOWN when no objective is visible
     completed: int
     total: int
+    contract_id: str | None = None
+    giver: str | None = None
+    ends_at_unix_ms: int | None = None      # UTC ms since the epoch; None = no time limit
+    stops: tuple[Stop, ...] = ()            # filled by StateStore.cockpit_snapshot
 
 
 @dataclass(frozen=True)
@@ -53,6 +64,9 @@ _BOOST = _INSTRUMENTS.then("VehicleFlightInstruments", "boost")
 _ACTOR = _Path((("TelemetryStreamResponse", "actor"),)).then("ActorFrame", "state")
 _LOCATION = _ACTOR.then("ActorState", "location")
 _CONTRACT = _ACTOR.then("ActorState", "tracked_contract")
+_ACTOR_FRAME = _Path((("TelemetryStreamResponse", "actor"),))
+_VITALS = _ACTOR_FRAME.then("ActorFrame", "vitals")
+_ENVIRONMENT = _ACTOR_FRAME.then("ActorFrame", "environment")
 
 
 # ---- conversions ----
@@ -81,6 +95,10 @@ def _heading(parent, name) -> Tri:
 
 
 def _count(parent, name) -> Tri:
+    return Known(int(getattr(parent, name)))
+
+
+def _integer(parent, name) -> Tri:
     return Known(int(getattr(parent, name)))
 
 
@@ -132,8 +150,10 @@ def _contract(msg) -> Tri:
         objective = UNKNOWN
         if d.HasField("current_objective") and d.current_objective.text.strip():
             objective = Known(d.current_objective.text.strip())
-        details = ContractDetails(d.title.strip(), objective,
-                                  int(d.objectives_completed), int(d.objectives_total))
+        details = ContractDetails(
+            d.title.strip(), objective, int(d.objectives_completed), int(d.objectives_total),
+            contract_id=d.contract_id.strip() or None, giver=d.giver_name.strip() or None,
+            ends_at_unix_ms=int(d.ends_at_unix_ms) if d.HasField("ends_at_unix_ms") else None)
     return Known(ContractFrame(int(contract.revision), details))
 
 
@@ -141,6 +161,8 @@ _LOC_NAME = ((P + "LocationName", "display_name"), (P + "LocationName", "id"))
 _CONTRACT_READS = _CONTRACT.pairs + tuple((P + m, f) for m, f in (
     ("ActorContract", "revision"), ("ActorContract", "details"),
     ("ContractDetails", "title"), ("ContractDetails", "current_objective"),
+    ("ContractDetails", "contract_id"), ("ContractDetails", "giver_name"),
+    ("ContractDetails", "ends_at_unix_ms"),
     ("ContractDetails", "objectives_completed"), ("ContractDetails", "objectives_total"),
     ("ContractObjective", "text")))
 
@@ -182,6 +204,21 @@ _SPECS: dict[str, _Spec] = {
     "armistice_zone": _leaf(_LOCATION, "ActorLocation", "armistice_zone", _bool),
     "jurisdiction": _spec(_LOCATION, "ActorLocation", "jurisdiction", _destination, *_LOC_NAME),
     "tracked_contract": _Spec(_CONTRACT_READS, _contract),
+    # on foot (requirements.ACTOR)
+    "locomotion": _leaf(_ACTOR, "ActorState", "locomotion", _enum),
+    "crew_role": _leaf(_ACTOR, "ActorState", "crew_role", _enum),
+    "seat_name": _leaf(_ACTOR, "ActorState", "seat_name", _text),
+    "uec_balance": _leaf(_ACTOR, "ActorState", "uec_balance", _integer),
+    **{"vital_" + f: _spec(_VITALS, "ActorVitals", f, _gauge,
+                           (P + "Gauge", "current"), (P + "Gauge", "max"))
+       for f in ("health", "oxygen", "hunger", "thirst", "body_temperature")},
+    "heart_rate": _leaf(_VITALS, "ActorVitals", "heart_rate", _finite),
+    "gravity": _leaf(_VITALS, "ActorVitals", "gravity", _finite),
+    "pressure": _leaf(_VITALS, "ActorVitals", "pressure", _finite),
+    "intoxication_level": _leaf(_VITALS, "ActorVitals", "intoxication_level", _integer),
+    "external_temperature": _leaf(_ENVIRONMENT, "ActorEnvironment", "external_temperature", _finite),
+    "ambient_radiation_rate": _leaf(_ENVIRONMENT, "ActorEnvironment", "ambient_radiation_rate", _finite),
+    "breathable_atmosphere": _leaf(_ENVIRONMENT, "ActorEnvironment", "breathable_atmosphere", _bool),
 }
 
 
@@ -232,6 +269,23 @@ class CockpitState:
     location_hierarchy: Tri = UNKNOWN      # tuple of names, outermost first
     armistice_zone: Tri = UNKNOWN
     jurisdiction: Tri = UNKNOWN
+    # on foot / seated
+    locomotion: Tri = UNKNOWN              # "ON_FOOT" | "EVA" | "SEATED"
+    crew_role: Tri = UNKNOWN               # "PILOT" | "GUNNER" | "CREW"
+    seat_name: Tri = UNKNOWN
+    uec_balance: Tri = UNKNOWN             # int
+    vital_health: Tri = UNKNOWN            # Known(Gauge(current, max))
+    vital_oxygen: Tri = UNKNOWN
+    vital_hunger: Tri = UNKNOWN
+    vital_thirst: Tri = UNKNOWN
+    vital_body_temperature: Tri = UNKNOWN  # Gauge in degrees Celsius
+    heart_rate: Tri = UNKNOWN              # bpm
+    gravity: Tri = UNKNOWN                 # G
+    pressure: Tri = UNKNOWN                # atmospheres
+    intoxication_level: Tri = UNKNOWN      # 0 sober .. 3 overdosed
+    external_temperature: Tri = UNKNOWN    # degrees Celsius outside the suit
+    ambient_radiation_rate: Tri = UNKNOWN
+    breathable_atmosphere: Tri = UNKNOWN
     # translate_cockpit: Known(ContractFrame); StateStore.cockpit_snapshot: Known(ContractDetails)
     tracked_contract: Tri = UNKNOWN
 
