@@ -50,7 +50,10 @@ def _message(container, name, *fields):
     return m
 
 
-def make_files(*, legacy=False):
+def make_files(*, legacy=False, cockpit=True):
+    """`legacy` drops the 5.0 quantum contract; `cockpit=False` drops the 5.0 cockpit
+    groups (shields, master mode, settings, actor, ...) and leaves altitude non-optional."""
+    cockpit = cockpit and not legacy
     types = FDP(name=TYPES, package=PKG, syntax="proto3")
     _enum(types, "VehicleComponentDeploymentState", DEP,
           ("RETRACTED", "DEPLOYING", "DEPLOYED", "RETRACTING"))
@@ -61,13 +64,32 @@ def make_files(*, legacy=False):
              ("gear", 2, "enum", dep, "optional"),
              ("vtol", 3, "enum", dep, "optional"),
              ("transformation", 4, "enum", dep, "optional"))
+    extra_instruments = ()
+    extra_flight = ()
+    if cockpit:
+        _message(types, "Availability", ("enabled", 1, "bool"), ("active", 2, "bool"))
+        _message(types, "Gauge", ("current", 1, "float"), ("max", 2, "float"))
+        _message(types, "VehicleThrusterBoost", ("engaged", 1, "bool"), ("output", 2, "float"),
+                 ("reserves", 3, "float"), ("critical", 4, "bool"))
+        _message(types, "VehicleFlightSettings",
+                 *((n, i, "message", "Availability") for i, n in enumerate(
+                     ("ifcs_coupled", "ifcs_esp", "ifcs_gravity_compensation", "ifcs_g_safe",
+                      "ifcs_cruise_mode"), 1)),
+                 ("ifcs_spacebreak_enables_boost", 6, "bool"),
+                 ("ifcs_speed_limiter", 7, "message", "Availability"),
+                 ("ifcs_proximity_assist", 8, "message", "Availability"))
+        extra_instruments = (("g_meter", 4, "message", "Gauge", "optional"),
+                             ("boost", 5, "message", "VehicleThrusterBoost"),
+                             ("vertical_speed_indicator", 8, "float"), ("heading", 10, "float"))
+        extra_flight = (("settings", 2, "message", "VehicleFlightSettings"),)
     _message(types, "VehicleFlightInstruments",
              ("speed", 1, "float"), ("hydrogen_fuel", 2, "float"),
              (("quantum_fuel", 3, "float") if legacy else ("quantum_fuel", 3, "float", "optional")),
-             ("altitude", 6, "float"), ("radar_altitude", 7, "float"))
+             (("altitude", 6, "float", "optional") if cockpit else ("altitude", 6, "float")),
+             ("radar_altitude", 7, "float"), *extra_instruments)
     _message(types, "VehicleFlight",
              ("state", 1, "message", "VehicleFlightState"),
-             ("instruments", 3, "message", "VehicleFlightInstruments"))
+             ("instruments", 3, "message", "VehicleFlightInstruments"), *extra_flight)
     _message(types, "VehiclePowerState",
              *((n, i, "bool") for i, n in enumerate(
                  ("powerplants", "engines", "weapons", "coolers", "life_support",
@@ -84,7 +106,20 @@ def make_files(*, legacy=False):
     _enum(door, "DoorOpenState", OPEN, ("OPENED", "CLOSED"))
     _enum(door, "DoorLockState", LOCK, ("UNLOCKED", "LOCKED"))
 
-    _message(types, "VehicleState",
+    extra_state = ()
+    if cockpit:
+        _enum(types, "VehicleType", "VEHICLE_TYPE_", ("SPACESHIP", "GROUND", "GRAVLEV", "BOAT"))
+        _enum(types, "VehicleMasterMode", "VEHICLE_MASTER_MODE_", ("NAVIGATION", "SCM", "STEALTH"))
+        _message(types, "VehicleShields", ("level", 1, "float"), ("faces", 2, "float", "repeated"))
+        _message(types, "VehicleMasterModeState",
+                 ("mode", 1, "enum", "VehicleMasterMode"), ("spooled", 2, "bool"))
+        extra_state = (("name", 1, "string"), ("class_name", 2, "string"),
+                       ("manufacturer", 3, "string"), ("type", 4, "enum", "VehicleType"),
+                       ("lights_enabled", 5, "bool"),
+                       ("shields", 10, "message", "VehicleShields", "optional"),
+                       ("health", 11, "float", "optional"),
+                       ("master_mode", 12, "message", "VehicleMasterModeState", "optional"))
+    _message(types, "VehicleState", *extra_state,
              ("doors", 6, "message", "VehicleDoorState", "optional"),
              ("annunciators", 7, "message", "VehicleAnnunciator", "optional"),
              ("flight", 8, "message", "VehicleFlight", "optional"),
@@ -129,6 +164,30 @@ def make_files(*, legacy=False):
         response = next(m for m in api.message_type if m.name == "TelemetryStreamResponse")
         response.field.add(name="header", number=1, type=F.TYPE_MESSAGE,
                            type_name=f".{PKG}.FrameHeader", label=F.LABEL_OPTIONAL)
+    if cockpit:
+        _enum(types, "ActorOperatorMode", "ACTOR_OPERATOR_MODE_",
+              ("INACTIVE", "FLIGHT", "COMBAT", "TURRET", "MISSILE", "SCANNING", "MINING",
+               "QUANTUM_NAVIGATION", "REFUEL"))
+        _message(types, "ActorLocation",
+                 ("hierarchy", 1, "message", "LocationName", "repeated"),
+                 ("jurisdiction", 2, "message", "LocationName", "optional"),
+                 ("armistice_zone", 3, "bool"))
+        _message(types, "ContractObjective", ("text", 1, "string"))
+        _message(types, "ContractDetails",
+                 ("contract_id", 1, "string"), ("title", 2, "string"), ("giver_name", 3, "string"),
+                 ("current_objective", 4, "message", "ContractObjective", "optional"),
+                 ("objectives_completed", 5, "uint32"), ("objectives_total", 6, "uint32"))
+        _message(types, "ActorContract", ("revision", 1, "uint32"),
+                 ("details", 2, "message", "ContractDetails", "optional"))
+        _message(types, "ActorState",
+                 ("operator_mode", 5, "enum", "ActorOperatorMode", "optional"),
+                 ("location", 6, "message", "ActorLocation", "optional"),
+                 ("tracked_contract", 7, "message", "ActorContract", "optional"),
+                 ("crime_stat", 8, "uint32"), ("player_name", 9, "string"))
+        _message(types, "ActorFrame", ("state", 2, "message", "ActorState"))
+        response = next(m for m in api.message_type if m.name == "TelemetryStreamResponse")
+        response.field.add(name="actor", number=6, type=F.TYPE_MESSAGE,
+                           type_name=f".{PKG}.ActorFrame", label=F.LABEL_OPTIONAL)
     svc = api.service.add(name="GameTelemetryService")
     svc.method.add(name="TelemetryStream", input_type=f".{PKG}.TelemetryStreamRequest",
                    output_type=f".{PKG}.TelemetryStreamResponse", server_streaming=True)

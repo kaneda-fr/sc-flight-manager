@@ -18,7 +18,7 @@ from pathlib import Path
 
 from scfm.core import Core, ReplayClient
 from scfm.schema.locate import running_exe
-from scfm.schema.requirements import PHASE_A
+from scfm.schema.requirements import COCKPIT, PHASE_A
 from scfm.supervisor import Supervisor
 from scfm.telemetry.client import TelemetryClient
 from scfm.telemetry.recording import Recorder
@@ -53,7 +53,7 @@ def main(argv=None) -> None:
     core = Core(hub, client_factory=factory, sem_pid=args.sem_pid, tap=recorder,
                 ledmap=LedMap(args.cache / "led_map.json"),
                 passphrase=os.environ.get("SCFM_TELEMETRY_PASSPHRASE", ""))
-    sup = Supervisor(hub, args.cache, PHASE_A,
+    sup = Supervisor(hub, args.cache, PHASE_A + COCKPIT,
                      find_exe=(lambda: args.exe) if args.exe else running_exe,
                      on_level=lambda level: shell.set_level(level) if shell else None,
                      on_report=core.on_report, on_devices=core.on_devices)

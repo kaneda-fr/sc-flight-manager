@@ -1,0 +1,55 @@
+"""Read-only cockpit presentation: one JSON-safe dict with every cockpit value.
+
+Known -> the value, Unknown -> None, Unsupported -> None with "unsupported" in the
+per-field availability map (same convention as `quantum_status`). Nothing is shown unless
+the link is live, and nothing is invented: a missing value stays None.
+"""
+from __future__ import annotations
+
+from dataclasses import fields as dc_fields, is_dataclass
+
+from scfm.state.cockpit import CockpitState
+from scfm.state.model import ShipState
+from scfm.state.tri import UNSUPPORTED, Known
+
+ANNUNCIATORS = ("pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl")
+_FROM_SHIP = ("is_landed", "gear", "transformation", "radar_altitude", "hydrogen_fuel",
+              "quantum_fuel")
+# CockpitState fields shown as-is; annunciators are assembled separately
+_FROM_COCKPIT = tuple(f.name for f in dc_fields(CockpitState) if not f.name.startswith("ann_"))
+VALUE_KEYS = _FROM_SHIP + _FROM_COCKPIT
+
+
+def _plain(value):
+    """JSON-safe form of a Known value."""
+    if isinstance(value, Known):
+        return _plain(value.value)
+    if is_dataclass(value):
+        return {f.name: _plain(getattr(value, f.name)) for f in dc_fields(value)}
+    if isinstance(value, (tuple, list)):
+        return [_plain(v) for v in value]
+    return value
+
+
+def _availability(value) -> str:
+    return "known" if isinstance(value, Known) else "unsupported" if value is UNSUPPORTED else "unknown"
+
+
+def cockpit_status(ship: ShipState | None, cockpit: CockpitState | None, link: str,
+                   received_at: float | None = None) -> dict:
+    ship, view = ship or ShipState(), cockpit or CockpitState()
+    live = link == "live"
+    raw = {**{k: getattr(ship, k) for k in _FROM_SHIP},
+           **{k: getattr(view, k) for k in _FROM_COCKPIT}}
+    annunciators = {a: getattr(view, "ann_" + a) if hasattr(view, "ann_" + a) else getattr(ship, a)
+                    for a in ANNUNCIATORS}
+    values = {k: _plain(v) if live and isinstance(v, Known) else None for k, v in raw.items()}
+    values["annunciators"] = {a: v.value if live and isinstance(v, Known) else None
+                              for a, v in annunciators.items()}
+    availability = {k: _availability(v) for k, v in raw.items()}
+    availability["annunciators"] = {a: _availability(v) for a, v in annunciators.items()}
+    status = ("auth_required" if link == "auth_required" else
+              "stale" if link == "waiting" else "disconnected" if not live else
+              "unavailable" if cockpit is None else "live")
+    return {"status": status, "values": values, "availability": availability,
+            "received_at": received_at if live else None}

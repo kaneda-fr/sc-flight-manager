@@ -8,7 +8,7 @@ from scfm.state.model import ShipState
 from scfm.state.translate import READS, translate
 from scfm.state.tri import UNKNOWN, UNSUPPORTED, Known
 
-FIELDS = [f.name for f in dataclasses.fields(ShipState)]
+FIELDS = [f.name for f in dataclasses.fields(ShipState) if f.name != "quantum_progress"]  # derived by the store
 OPEN, LOCK, CM = "DOOR_OPEN_STATE_", "DOOR_LOCK_STATE_", "COUNTERMEASURE_TYPE_"
 
 

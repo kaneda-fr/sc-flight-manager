@@ -23,10 +23,11 @@ from dataclasses import dataclass, field
 from scfm.policy import POSITIONS, evaluate, to_configs
 from scfm.policy.led import off
 from scfm.policy.evaluate import PAGES
-from scfm.state import StateStore, translate
+from scfm.state import StateStore, translate, translate_cockpit
 from scfm.telemetry.client import TelemetryClient
 from scfm.telemetry.profile import channel_name, find_profile, profile_stamp, valid_passphrase
 from scfm.telemetry.recording import replay
+from scfm.ui.cockpit import cockpit_status
 from scfm.ui.quantum import quantum_status
 from scfm.vkb.device import LedWriter, ScannedDevice, open_device
 from scfm.vkb.inventory import KNOWN_PIDS, SEM_LEDS
@@ -179,6 +180,7 @@ class Core:
         self._profile_checked = float("-inf")
         self._frame_received_at: float | None = None
         self._quantum_published = None
+        self._cockpit_published = None
         self._client = None
         if passphrase:
             self._apply_passphrase(passphrase, "env")
@@ -239,7 +241,7 @@ class Core:
                     log.exception("frame tap failed")
             state = translate(msg, self._unsupported)
             self._frame_received_at = time.time()
-            self.store.update(state, self._clock())
+            self.store.update(state, self._clock(), translate_cockpit(msg, self._unsupported))
             self.refresh()
         except Exception:  # noqa: BLE001
             log.exception("frame handling failed")
@@ -333,6 +335,11 @@ class Core:
         if quantum != self._quantum_published:
             self._quantum_published = quantum
             self.hub.publish(quantum=quantum)
+        cockpit = cockpit_status(state, self.store.cockpit_snapshot(), self._link,
+                                 self._frame_received_at)
+        if cockpit != self._cockpit_published:
+            self._cockpit_published = cockpit
+            self.hub.publish(cockpit=cockpit)
         self._leds = leds = evaluate(state, self.page)
         sem_ids = self._sem_ids()
         payload = {sem_ids[POSITIONS[pos]]: {"color": led.color, "pattern": led.pattern,

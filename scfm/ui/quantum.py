@@ -25,7 +25,7 @@ def distance(metres: float) -> str:
 def quantum_status(state: ShipState | None, link: str, received_at: float | None = None) -> dict:
     state = state or ShipState()
     names = ("state", "destination", "eta_seconds", "remaining_distance_m",
-             "spool_ratio", "calibration_ratio", "fuel")
+             "spool_ratio", "calibration_ratio", "fuel", "progress")
     fields = {name: getattr(state, "quantum_" + name) for name in names}
     availability = {name: "known" if isinstance(v, Known) else
                     "unsupported" if v is UNSUPPORTED else "unknown" for name, v in fields.items()}
@@ -36,6 +36,8 @@ def quantum_status(state: ShipState | None, link: str, received_at: float | None
         values["eta_seconds"] = values["remaining_distance_m"] = None
     if phase not in ("ALIGNING", "TRAVELING"):
         values["destination"] = None
+    if phase != "TRAVELING":
+        values["progress"] = None
     if phase not in ("OFF", "IDLE", "ALIGNING", "TRAVELING", "COOLDOWN"):
         values["spool_ratio"] = values["calibration_ratio"] = None
     status = ("auth_required" if link == "auth_required" else
@@ -50,5 +52,6 @@ def quantum_status(state: ShipState | None, link: str, received_at: float | None
         "distance_remaining": distance(metres) if metres is not None else None,
         "spool_percent": round(values["spool_ratio"] * 100) if values["spool_ratio"] is not None else None,
         "calibration_percent": round(values["calibration_ratio"] * 100) if values["calibration_ratio"] is not None else None,
+        "progress_percent": round(values["progress"] * 100) if values["progress"] is not None else None,
         "fuel_percent": round(values["fuel"] * 100) if values["fuel"] is not None else None,
     }

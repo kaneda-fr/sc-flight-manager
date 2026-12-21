@@ -95,3 +95,75 @@ PHASE_A = (
              enum_values=("COUNTERMEASURE_TYPE_DECOY", "COUNTERMEASURE_TYPE_NOISE")),
     FieldReq(P + "Countermeasures", "amount", "uint32"),
 )
+
+
+# ---- 5.0 cockpit state (WP1). Kept apart from PHASE_A: a field failing here makes only
+# the cockpit value Unsupported (verify gates per (message, field) pair); the stream RPC and
+# every phase-A field are unaffected. The app verifies PHASE_A + COCKPIT.
+
+def _scalar(message, field, kind, **kw):
+    return FieldReq(P + message, field, kind, **kw)
+
+
+def _enum_field(message, field, type_name, presence=False):
+    return FieldReq(P + message, field, "enum", presence=presence, type_name=P + type_name)
+
+
+_AVAILABILITY = ("ifcs_coupled", "ifcs_cruise_mode", "ifcs_speed_limiter", "ifcs_esp",
+                 "ifcs_g_safe", "ifcs_proximity_assist")
+
+COCKPIT = (
+    # vehicle identity and status
+    _scalar("VehicleState", "name", "string"),
+    _scalar("VehicleState", "class_name", "string"),
+    _scalar("VehicleState", "manufacturer", "string"),
+    _enum_field("VehicleState", "type", "VehicleType"),
+    _scalar("VehicleState", "lights_enabled", "bool"),
+    _msg("VehicleState", "shields", "VehicleShields"),
+    _scalar("VehicleShields", "level", "float"),
+    _scalar("VehicleShields", "faces", "float", repeated=True),
+    _scalar("VehicleState", "health", "float", presence=True),
+    _msg("VehicleState", "master_mode", "VehicleMasterModeState"),
+    _enum_field("VehicleMasterModeState", "mode", "VehicleMasterMode"),
+    _scalar("VehicleMasterModeState", "spooled", "bool"),
+    # flight state, settings, instruments
+    _deploy("vtol"),
+    _msg("VehicleFlight", "settings", "VehicleFlightSettings"),
+    *(_msg("VehicleFlightSettings", f, "Availability") for f in _AVAILABILITY),
+    _scalar("Availability", "enabled", "bool"),
+    _scalar("Availability", "active", "bool"),
+    _scalar("VehicleFlightInstruments", "speed", "float"),
+    _scalar("VehicleFlightInstruments", "altitude", "float", presence=True),
+    _scalar("VehicleFlightInstruments", "vertical_speed_indicator", "float"),
+    _scalar("VehicleFlightInstruments", "heading", "float"),
+    _msg("VehicleFlightInstruments", "g_meter", "Gauge"),
+    _scalar("Gauge", "current", "float"),
+    _scalar("Gauge", "max", "float"),
+    _msg("VehicleFlightInstruments", "boost", "VehicleThrusterBoost"),
+    _scalar("VehicleThrusterBoost", "engaged", "bool"),
+    _scalar("VehicleThrusterBoost", "reserves", "float"),
+    # power: every system group
+    *(_scalar("VehiclePowerState", f, "bool") for f in
+      ("powerplants", "engines", "weapons", "coolers", "life_support", "gravity_generators",
+       "sensors", "shield_generators", "shield_emitters")),
+    # the four annunciators phase A does not read
+    *(_annunciator(f) for f in ("pwr", "thr", "cool", "radr")),
+    # actor
+    _msg("TelemetryStreamResponse", "actor", "ActorFrame"),
+    _msg("ActorFrame", "state", "ActorState"),
+    _scalar("ActorState", "player_name", "string"),
+    _scalar("ActorState", "crime_stat", "uint32"),
+    _enum_field("ActorState", "operator_mode", "ActorOperatorMode", presence=True),
+    _msg("ActorState", "location", "ActorLocation"),
+    _repeated("ActorLocation", "hierarchy", "LocationName"),
+    _scalar("ActorLocation", "armistice_zone", "bool"),
+    _msg("ActorLocation", "jurisdiction", "LocationName"),
+    _msg("ActorState", "tracked_contract", "ActorContract"),
+    _scalar("ActorContract", "revision", "uint32"),
+    _msg("ActorContract", "details", "ContractDetails"),
+    _scalar("ContractDetails", "title", "string"),
+    _msg("ContractDetails", "current_objective", "ContractObjective"),
+    _scalar("ContractDetails", "objectives_completed", "uint32"),
+    _scalar("ContractDetails", "objectives_total", "uint32"),
+    _scalar("ContractObjective", "text", "string"),
+)

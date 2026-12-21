@@ -35,6 +35,8 @@ class ShipState:
     quantum_remaining_distance_m: Tri = UNKNOWN
     quantum_spool_ratio: Tri = UNKNOWN
     quantum_calibration_ratio: Tri = UNKNOWN
+    # derived by StateStore, not read from the frame: 0..1 along the current leg
+    quantum_progress: Tri = UNKNOWN
     # power
     engines: Tri = UNKNOWN
     shield_emitters: Tri = UNKNOWN

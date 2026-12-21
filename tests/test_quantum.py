@@ -112,3 +112,23 @@ def test_eta_not_displayed_outside_travel_even_if_field_is_present():
     q = hub.snapshot()["quantum"]
     assert q["eta_seconds"] is None and q["remaining_distance_m"] is None
     assert q["spool_percent"] == 50 and q["calibration_percent"] == 0
+
+
+def test_progress_is_published_for_the_current_leg_and_null_when_not_live():
+    hub = StatusHub()
+    core = Core(hub)
+    core.on_link("live")
+    core.on_frame(travel(destination={"display_name": "Crusader"}, remaining_distance_m=1000))
+    q = hub.snapshot()["quantum"]
+    assert q["progress"] == 0 and q["progress_percent"] == 0
+    core.on_frame(travel(destination={"display_name": "Crusader"}, remaining_distance_m=250))
+    q = hub.snapshot()["quantum"]
+    assert q["progress"] == 0.75 and q["progress_percent"] == 75
+    assert q["availability"]["progress"] == "known"
+    core.on_frame(travel("COOLDOWN"))
+    q = hub.snapshot()["quantum"]
+    assert q["progress"] is None and q["progress_percent"] is None
+    core.on_frame(travel(remaining_distance_m=100))
+    core.on_link("waiting")
+    assert hub.snapshot()["quantum"]["progress"] is None
+    json.dumps(hub.snapshot()["quantum"], allow_nan=False)
