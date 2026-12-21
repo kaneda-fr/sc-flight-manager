@@ -630,7 +630,16 @@ const LOG_MSG = { not_found: "Game.log not found", unreadable: "Game.log unreada
     try { await postJson("/api/missions/reset", {}); selLeg = null; toast("Mission tracking reset"); render(); } catch (e) { toast(`Reset failed: ${e.message}`, true); }
   };
   H.status = el("div"); H.status.style.cssText = "margin-top:6px;font-size:15px;letter-spacing:.08em;color:var(--amber);min-height:20px";
-  cap.append(H.capLbl, H.free, H.freeNote, H.bar, H.legend, rows, H.reset, H.status); m1.sec.append(cap);
+  H.rows = rows;
+  H.tog = el("div"); H.tog.style.cssText = "display:flex;gap:6px;flex:none"; H.tog.setAttribute("role", "group"); H.tog.setAttribute("aria-label", "Capacity layout");
+  H.togB = [["contracts", "CONTRACTS"], ["destinations", "DESTINATIONS"]].map(([id, l]) => {
+    const b = el("button", "btn chf", l); b.type = "button"; b.dataset.mode = id; b.style.cssText = "flex:1;font-size:13px";
+    b.onclick = () => { haulMode = id; try { localStorage.setItem("scfm.haulMode", id); } catch (e) { /* storage blocked: screen-only */ } render(); }; H.tog.append(b); return b;
+  });
+  H.dBig = el("div", "num"); H.dBig.style.cssText = "font-size:30px;line-height:1.1;color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none";
+  H.dBar = el("div"); H.dBar.style.cssText = "display:flex;height:28px;flex:none;background:#1B4256;position:relative;box-shadow:inset 0 0 0 1px var(--line)";
+  H.dList = el("div"); H.dList.style.cssText = "display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow:hidden";
+  cap.append(H.tog, H.capLbl, H.free, H.freeNote, H.bar, H.legend, H.dBig, H.dBar, H.dList, rows, H.reset, H.status); m1.sec.append(cap);
   H.m2 = mfd(root, "flex", "ACTIVE CONTRACTS", ""); H.m3 = mfd(root, "flex", "CONTRACTS", "");
   H.b2 = el("div"); H.b3 = el("div");
   [H.b2, H.b3].forEach(b => { b.style.cssText = "display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow:hidden"; });
@@ -644,6 +653,8 @@ function disarmReset() { clearTimeout(resetTimer); H.reset.dataset.arm = ""; H.r
 const ellip = n => { n.style.cssText += ";min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"; return n; };
 const MAX_LEGS = 6, CARD_BASE = 76, ROW_H = 30, BODY_H = 590;
 const PALETTE = ["#5FF3FF", "#FFB23F", "#C8A6FF", "#3BE07F", "#FF7AB6", "#6FA8FF", "#E8E35F", "#FF8A5F"];   // one per contract, same everywhere
+let haulMode = (() => { try { return localStorage.getItem("scfm.haulMode") === "destinations" ? "destinations" : "contracts"; } catch (e) { return "contracts"; } })();
+const sameName = (a, b) => { const n = x => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, ""), x = n(a), y = n(b); return !!x && !!y && (x === y || x.includes(y) || y.includes(x)); };
 let selLeg = null, resetTimer = 0;                                            // selected leg id (screen-only)
 const selectLeg = id => { selLeg = selLeg === id ? null : id; render(); };
 const colorOf = (g, ci) => PALETTE[(num(g && g.color) ? g.color : ci || 0) % PALETTE.length];
@@ -678,6 +689,62 @@ function contractCard(c, ci, cap) {
   });
   if (legs.length > MAX_LEGS) list.append(el("div", "more", `+${legs.length - MAX_LEGS} more`));
   card.append(r1, r2, list); return card;
+}
+function renderHaulDest(okLog, lg, capN, over, remN, mi) {
+  const dm = haulMode === "destinations";
+  H.togB.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === haulMode)));
+  [H.capLbl, H.free, H.freeNote, H.bar, H.legend].forEach(n => { n.hidden = dm; });
+  [H.dBig, H.dBar, H.dList].forEach(n => { n.hidden = !dm; });
+  H.rows.hidden = dm;
+  if (!dm) return;
+  const used = remN != null ? remN : lg.reduce((x, y) => x + y.rem, 0), freeN = capN == null ? null : capN - used;
+  const fr = el("span", null, !okLog ? "FREE —" : freeN != null && freeN < 0 ? `OVER BY ${fmtScu(-freeN)}` : `FREE ${freeN == null ? "—" : fmtScu(freeN)}`); fr.style.cssText = "display:block;font-size:20px;letter-spacing:.08em;color:" + (freeN != null && freeN < 0 ? "var(--red)" : "var(--dim)");
+  H.dBig.replaceChildren(document.createTextNode(!okLog ? "USED — / CAP — SCU" : `USED ${fmtScu(used)} / CAP ${capN == null ? "—" : fmtScu(capN)} SCU`), fr);
+  H.dBig.style.color = over || (freeN != null && freeN < 0) ? "var(--red)" : "";
+  H.dBar.replaceChildren();
+  if (capN != null && capN > 0) {
+    const inCap = Math.min(used, capN), out = Math.max(0, used - capN), basis = Math.max(capN, used);
+    const seg = (w, bg) => { const d = el("div"); d.style.cssText = `flex:${w} 1 0;background:${bg}`; H.dBar.append(d); };
+    if (inCap > 0) seg(inCap, "var(--cyan)");
+    if (out > 0) seg(out, "repeating-linear-gradient(45deg, var(--red) 0 6px, #7A1E1E 6px 12px)");
+    if (basis > used) seg(basis - used, "transparent");
+    if (out > 0) { const mk = el("div"); mk.style.cssText = `position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--hi);left:${capN / basis * 100}%;pointer-events:none`; H.dBar.append(mk); }
+  }
+  H.dList.replaceChildren();
+  const groups = [], gi = {};
+  lg.forEach(x => { const k = x.g.place || "—"; if (!(k in gi)) { gi[k] = groups.length; groups.push({ place: k, scu: 0, mats: [] }); } const gr = groups[gi[k]]; gr.scu += x.rem; gr.mats.push(x); });
+  groups.forEach(gr => { const m = {}; gr.mats.forEach(x => { const k = x.g.commodity || "—"; (m[k] = m[k] || { name: k, scu: 0, legs: [], cols: [] }); m[k].scu += x.rem; m[k].legs.push(x); if (!m[k].cols.includes(x.col)) m[k].cols.push(x.col); }); gr.items = Object.values(m).sort((a, b) => b.scu - a.scu); });
+  groups.sort((x, y) => y.scu - x.scu);
+  if (!okLog) { H.dList.append(emptyNote("Mission data unavailable", "var(--amber)")); return; }
+  if (!groups.length) { H.dList.append(emptyNote("Nothing left to deliver")); return; }
+  const dname = mi && mi.destination && typeof mi.destination === "object" ? mi.destination.name : null;
+  let shown = 0;
+  const moreNote = () => { const n = el("div", "more", `+${groups.length - shown} more destinations`); n.style.cssText = "color:var(--amber);font-size:14px;padding:2px"; return n; };
+  for (const gr of groups) {
+    const hit = dname && sameName(dname, gr.place), sec = el("div", "ct");
+    if (hit) sec.style.cssText += ";border-color:var(--green);border-left-color:var(--green);background:#0A1F17";
+    const t = ellip(el("span", "disp", gr.place)); t.style.cssText += ";font-size:17px;letter-spacing:.05em;color:var(--hi);flex:1";
+    const q = el("span", "num", `${fmtScu(gr.scu)} SCU` + (capN ? ` · ${pctTxt(gr.scu / capN)}` : "")); q.style.cssText = "flex:none;font-size:16px;color:" + (hit ? "var(--green)" : "var(--cyan)");
+    const hd = el("div", "row2"); hd.append(t, q); sec.append(hd);
+    if (hit) { const l = el("div", null, "DELIVER AT"); l.style.cssText = "font-size:12px;letter-spacing:.2em;color:var(--green)"; sec.insertBefore(l, hd); }
+    const pb = el("div"); pb.style.cssText = "height:5px;background:#10283A;flex:none"; const pf = el("div"); pf.style.cssText = `height:100%;width:${capN ? Math.min(100, gr.scu / capN * 100) : 0}%;background:${hit ? "var(--green)" : "var(--cyan)"}`; pb.append(pf); sec.append(pb);
+    gr.items.forEach(it => {
+      const sel = it.legs.some(x => x.g.id === selLeg), r = el("div", "lg" + (sel ? " sel" : "")), dots = el("span"); dots.style.cssText = "flex:none;display:flex;gap:3px";
+      it.cols.forEach(c => { const d = el("i"); d.style.cssText = `width:10px;height:10px;background:${c};display:block`; dots.append(d); });
+      const n = ellip(el("span", null, it.name + (it.legs.length > 1 ? ` ×${it.legs.length}` : ""))); n.style.flex = "1";
+      const sc = el("span", "num", `${fmtScu(it.scu)} SCU`); sc.style.cssText = "flex:none;color:var(--cyan)";
+      r.style.cssText += ";display:flex;gap:8px;align-items:center;font-size:14px;min-height:22px"; r.append(dots, n, sc);
+      r.onclick = () => { const ids = it.legs.map(x => x.g.id); selLeg = ids.includes(selLeg) ? null : ids[0]; render(); }; sec.append(r);
+    });
+    H.dList.append(sec); shown++;
+  }
+  // fit: drop trailing sections until the list (plus the "+N more" note) no longer overflows its box
+  const fits = () => H.dList.scrollHeight <= H.dList.clientHeight + 1;
+  let note = null;
+  while (shown > 1 && (!fits() || (note && !fits()))) {
+    if (note) note.remove(); H.dList.children[shown - 1].remove(); shown--; note = moreNote(); H.dList.append(note);
+  }
+  if (!note && shown < groups.length) H.dList.append(moreNote());
 }
 function emptyNote(text, color) { const n = el("div", null, text); n.style.cssText = `font-size:16px;letter-spacing:.06em;color:${color || "var(--dim)"};padding:6px 2px`; return n; }
 function renderHaul(linkTxt, linkCol) {
@@ -718,6 +785,7 @@ function renderHaul(linkTxt, linkCol) {
     r.append(el("i"), t, sh); r.onclick = () => selectLeg(x.g.id); H.legend.append(r);
   });
   if (lg.length > 6) H.legend.append(el("div", "more", `+${lg.length - 6} more`));
+  renderHaulDest(okLog, lg, capN, over, remN, mi);
   H.reset.disabled = !connected;
   H.shipV.textContent = cp ? (cp.ship_name || cp.class_name || "—") : "—";
   H.capV.textContent = capN == null ? "—" : `${fmtScu(capN)} SCU`;
