@@ -12,6 +12,7 @@ as Known: proto3 cannot tell us more.
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from typing import Callable
@@ -51,6 +52,7 @@ _INSTRUMENTS = _FLIGHT.then("VehicleFlight", "instruments")
 _POWER = _VEHICLE.then("VehicleState", "power")
 _ANNUNCIATORS = _VEHICLE.then("VehicleState", "annunciators")
 _DOORS = _VEHICLE.then("VehicleState", "doors")
+_QUANTUM = _VEHICLE.then("VehicleState", "quantum_travel")
 _WEAPONS = _Path((("TelemetryStreamResponse", "weapons"),))
 
 
@@ -98,6 +100,30 @@ def _fuel(parent, name) -> Tri:
     return UNKNOWN if v == 0.0 else Known(v)
 
 
+def _optional_nonnegative(parent, name) -> Tri:
+    if not parent.HasField(name):
+        return UNKNOWN
+    value = getattr(parent, name)
+    return Known(value) if math.isfinite(value) and value >= 0 else UNKNOWN
+
+
+def _ratio(parent, name) -> Tri:
+    value = getattr(parent, name)
+    return Known(value) if math.isfinite(value) and 0 <= value <= 1 else UNKNOWN
+
+
+def _quantum_fuel(parent, name) -> Tri:
+    return _ratio(parent, name) if parent.HasField(name) else UNKNOWN
+
+
+def _destination(parent, name) -> Tri:
+    if not parent.HasField(name):
+        return UNKNOWN
+    location = getattr(parent, name)
+    text = location.display_name.strip() or location.id.strip()
+    return Known(text) if text else UNKNOWN
+
+
 # ---- specs ----
 
 @dataclass(frozen=True)
@@ -141,7 +167,16 @@ _SPECS: dict[str, _Spec] = {
     "transformation": _leaf(_FLIGHT_STATE, "VehicleFlightState", "transformation", _optional_enum),
     "radar_altitude": _leaf(_INSTRUMENTS, "VehicleFlightInstruments", "radar_altitude", _radar_altitude),
     "hydrogen_fuel": _leaf(_INSTRUMENTS, "VehicleFlightInstruments", "hydrogen_fuel", _fuel),
-    "quantum_fuel": _leaf(_INSTRUMENTS, "VehicleFlightInstruments", "quantum_fuel", _fuel),
+    "quantum_fuel": _leaf(_INSTRUMENTS, "VehicleFlightInstruments", "quantum_fuel", _quantum_fuel),
+    "quantum_state": _leaf(_QUANTUM, "VehicleQuantumTravel", "state", _enum),
+    "quantum_destination": _Spec(
+        _QUANTUM.pairs + ((P + "VehicleQuantumTravel", "destination"),
+                          (P + "LocationName", "display_name"), (P + "LocationName", "id")),
+        _leaf(_QUANTUM, "VehicleQuantumTravel", "destination", _destination).read),
+    "quantum_eta_seconds": _leaf(_QUANTUM, "VehicleQuantumTravel", "eta_seconds", _optional_nonnegative),
+    "quantum_remaining_distance_m": _leaf(_QUANTUM, "VehicleQuantumTravel", "remaining_distance_m", _optional_nonnegative),
+    "quantum_spool_ratio": _leaf(_QUANTUM, "VehicleQuantumTravel", "spool_ratio", _ratio),
+    "quantum_calibration_ratio": _leaf(_QUANTUM, "VehicleQuantumTravel", "calibration_ratio", _ratio),
     "engines": _leaf(_POWER, "VehiclePowerState", "engines", _bool),
     "shield_emitters": _leaf(_POWER, "VehiclePowerState", "shield_emitters", _bool),
     "weapons_powered": _leaf(_POWER, "VehiclePowerState", "weapons", _bool),

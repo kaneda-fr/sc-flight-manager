@@ -3,8 +3,9 @@
 Star Citizen telemetry → VKB SEM LEDs, with job-aware controls.
 Design: [docs/plans/2026-11-28-sc-flight-manager-design.md](docs/plans/2026-11-28-sc-flight-manager-design.md).
 
-Status: **phase 0 scaffold.** Schema probe and checks, LED encoder, device layer, discovery
-tool, status app. Telemetry → LED policy (phase A) is next.
+Status: **phase A + 5.0 PU compatibility.** Runtime schema checks, Combat/Hauling LED
+policies, hardware discovery/mapping and a quantum travel display are implemented.
+See the [5.0 review](docs/plans/2026-12-21-5.0-pu-review.md) for the contract and live checks.
 
 ## Setup (Windows)
 
@@ -50,8 +51,25 @@ terminal. Closing the window only hides it. On the way out the SEM LEDs are turn
 so a lit panel always means the app is running.
 
 The status page shows every LED of every VKB device (each EVO's grip and base LEDs, plus
-the SEM's eight), the telemetry link (down / waiting / live), the SEM chosen for output,
+the SEM's eight), the telemetry link (down / waiting / live / passphrase required), the SEM chosen for output,
 and the page selector (Combat, Hauling; Salvage and Mining are not built yet).
+
+**Telemetry passphrase.** The app reads it automatically from the game profile, `<channel>\USER\Client\0\Profiles\default\attributes.xml` (`GameTelemetryPassphrase`, the same place CIG's StarDeck plugin uses). Enable telemetry in game (Options > Comms, FOIP, VR & Head Tracking) or with `server.game.telemetry.enabled=1` in `user.cfg`. Otherwise paste the passphrase in the app, or set `SCFM_TELEMETRY_PASSPHRASE`. Precedence: entry in the app, then the environment variable, then the profile file. The status page shows only the source, never the value.
+
+For **5.0 PU**, enable **Game Telemetry** in the game's Comms settings. In the app, open
+**Telemetry connection · passphrase**, paste the game's passphrase and press **Connect**.
+It is kept only for this app session. For headless startup, the optional environment
+variable `SCFM_TELEMETRY_PASSPHRASE` supplies the same value. Game Telemetry Actions is
+not needed. If the game regenerates the passphrase, the app re-reads the profile file and
+reconnects by itself; a passphrase you typed in the app is never replaced automatically.
+
+The **Quantum travel** card shows the current leg's destination, remaining distance/time,
+estimated local arrival, spool/calibration progress and quantum fuel. These are game
+readings, not a route planner. Missing values show “—”; incompatible fields show
+“Unsupported”. Travel estimates clear on interruption, seat exit or stale/disconnected
+telemetry. Present zero fuel means empty; an absent fuel field means unavailable.
+Older schemas still drive compatible LED rules, but their incompatible quantum fields
+are disabled independently.
 
 Click an LED and it blinks on the hardware for a few seconds, then returns to its state.
 If the wrong LED blinked, type the right id, press Blink until the right one does, then

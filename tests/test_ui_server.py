@@ -227,3 +227,37 @@ def test_callback_value_errors_become_400():
 def test_led_posts_are_404_when_not_wired():
     assert post_to("/api/identify", {"device": "x", "led": 1}) == 404
     assert post_to("/api/ledmap", {"device": "x", "slot": "s", "id": 1}) == 404
+
+
+def test_passphrase_endpoint_updates_core_without_exposing_credentials():
+    from scfm.core import Core
+
+    async def go():
+        hub = StatusHub()
+        core = Core(hub)
+        c = TestClient(TestServer(make_app(hub, on_passphrase=core.set_passphrase)))
+        await c.start_server()
+        try:
+            secret = "test-session-only-passphrase"
+            r = await c.post("/api/telemetry/passphrase", json={"passphrase": secret})
+            assert r.status == 200 and await r.json() == {"configured": True}
+            assert core._passphrase == secret
+            status = await c.get("/api/status")
+            assert secret not in await status.text()
+            for value in ("", "non-ascii-é", "bad\nmetadata", "x" * 129, None, 123):
+                r = await c.post("/api/telemetry/passphrase", json={"passphrase": value})
+                assert r.status == 400
+                assert core._passphrase == secret
+        finally:
+            await c.close()
+    run(go())
+
+
+def test_passphrase_endpoint_uses_the_same_origin_and_json_guards():
+    seen = []
+    body = {"passphrase": "test-passphrase"}
+    path = "/api/telemetry/passphrase"
+    assert post_to(path, body, on_passphrase=seen.append, headers={"Origin": "http://evil.example"}) == 403
+    assert post_to(path, body, on_passphrase=seen.append, headers={"Content-Type": "text/plain"}) == 415
+    assert post_to(path, body) == 404
+    assert seen == []

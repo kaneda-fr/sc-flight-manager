@@ -1,6 +1,6 @@
 """A hand-built, phase-A-shaped telemetry schema, in code. No third-party .proto.
 
-Same layout facts as the real 4.10.3 schema (design doc §2.3): proto3
+Same layout facts as the 5.0 schema (design doc §2.3): proto3
 `optional` parents and enums, nested enums with long prefixes, repeated weapons
 and countermeasures, non-optional scalars, and the GameTelemetryService stream.
 Fields phase A never reads are mostly left out; a few are kept so the messages
@@ -23,7 +23,8 @@ LOCK = "DOOR_LOCK_STATE_"
 CM = "COUNTERMEASURE_TYPE_"
 
 _KINDS = {"bool": F.TYPE_BOOL, "float": F.TYPE_FLOAT, "uint32": F.TYPE_UINT32,
-          "string": F.TYPE_STRING, "enum": F.TYPE_ENUM, "message": F.TYPE_MESSAGE}
+          "string": F.TYPE_STRING, "enum": F.TYPE_ENUM, "message": F.TYPE_MESSAGE,
+          "double": F.TYPE_DOUBLE, "uint64": F.TYPE_UINT64}
 
 
 def _enum(container, name, prefix, values):
@@ -49,7 +50,7 @@ def _message(container, name, *fields):
     return m
 
 
-def make_files():
+def make_files(*, legacy=False):
     types = FDP(name=TYPES, package=PKG, syntax="proto3")
     _enum(types, "VehicleComponentDeploymentState", DEP,
           ("RETRACTED", "DEPLOYING", "DEPLOYED", "RETRACTING"))
@@ -61,7 +62,8 @@ def make_files():
              ("vtol", 3, "enum", dep, "optional"),
              ("transformation", 4, "enum", dep, "optional"))
     _message(types, "VehicleFlightInstruments",
-             ("speed", 1, "float"), ("hydrogen_fuel", 2, "float"), ("quantum_fuel", 3, "float"),
+             ("speed", 1, "float"), ("hydrogen_fuel", 2, "float"),
+             (("quantum_fuel", 3, "float") if legacy else ("quantum_fuel", 3, "float", "optional")),
              ("altitude", 6, "float"), ("radar_altitude", 7, "float"))
     _message(types, "VehicleFlight",
              ("state", 1, "message", "VehicleFlightState"),
@@ -89,6 +91,20 @@ def make_files():
              ("power", 9, "message", "VehiclePowerState", "optional"))
     _message(types, "VehicleFrame", ("state", 2, "message", "VehicleState", "optional"))
 
+    if not legacy:
+        _enum(types, "QuantumTravelState", "QUANTUM_TRAVEL_STATE_",
+              ("OFF", "IDLE", "ALIGNING", "TRAVELING", "COOLDOWN"))
+        _message(types, "LocationName", ("id", 1, "string"), ("display_name", 2, "string"))
+        _message(types, "VehicleQuantumTravel",
+                 ("state", 1, "enum", "QuantumTravelState"),
+                 ("spool_ratio", 2, "float"), ("calibration_ratio", 3, "float"),
+                 ("destination", 4, "message", "LocationName", "optional"),
+                 ("eta_seconds", 5, "float", "optional"),
+                 ("remaining_distance_m", 6, "double", "optional"))
+        state = next(m for m in types.message_type if m.name == "VehicleState")
+        state.field.add(name="quantum_travel", number=13, type=F.TYPE_MESSAGE,
+                        type_name=f".{PKG}.VehicleQuantumTravel", label=F.LABEL_OPTIONAL)
+
     _message(types, "WeaponsSettings", ("gimbals_locked", 1, "bool"))
     _message(types, "WeaponState",
              ("name", 1, "string"), ("is_powered", 2, "bool"),
@@ -108,6 +124,11 @@ def make_files():
     _message(api, "TelemetryStreamResponse",
              ("vehicle", 3, "message", "VehicleFrame"),
              ("weapons", 4, "message", "WeaponsFrame"))
+    if not legacy:
+        _message(types, "FrameHeader", ("sequence", 1, "uint64"))
+        response = next(m for m in api.message_type if m.name == "TelemetryStreamResponse")
+        response.field.add(name="header", number=1, type=F.TYPE_MESSAGE,
+                           type_name=f".{PKG}.FrameHeader", label=F.LABEL_OPTIONAL)
     svc = api.service.add(name="GameTelemetryService")
     svc.method.add(name="TelemetryStream", input_type=f".{PKG}.TelemetryStreamRequest",
                    output_type=f".{PKG}.TelemetryStreamResponse", server_streaming=True)

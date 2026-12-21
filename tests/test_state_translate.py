@@ -135,7 +135,7 @@ def test_radar_altitude_absent_with_instruments_present_is_unknown(pool):
     assert run(pool, instruments(speed=100.0)).radar_altitude is UNKNOWN
 
 
-@pytest.mark.parametrize("field", ["hydrogen_fuel", "quantum_fuel"])
+@pytest.mark.parametrize("field", ["hydrogen_fuel"])
 @pytest.mark.parametrize("value,expected", [
     (0.0, UNKNOWN), (0.05, Known(pytest.approx(0.05))), (1.0, Known(1.0)),
     (5000.0, Known(5000.0)),   # scale oddity is policy's call, not translate's

@@ -35,9 +35,16 @@ def _annunciator(field):
                                                          "MINOR_ON", "MAJOR_FLASHING", "MAJOR_ON")))
 
 
+FRAME_SEQUENCE = (
+    _msg("TelemetryStreamResponse", "header", "FrameHeader"),
+    FieldReq(P + "FrameHeader", "sequence", "uint64"),
+)
+
+
 PHASE_A = (
     RpcReq(P + "GameTelemetryService", "TelemetryStream",
            P + "TelemetryStreamRequest", P + "TelemetryStreamResponse", server_streaming=True),
+    *FRAME_SEQUENCE,
     # the path down to the fields
     _msg("TelemetryStreamResponse", "vehicle", "VehicleFrame"),
     _msg("VehicleFrame", "state", "VehicleState"),
@@ -55,7 +62,20 @@ PHASE_A = (
     # implicit presence: 0.0 means "no reading" as much as "zero" (§2.6)
     FieldReq(P + "VehicleFlightInstruments", "radar_altitude", "float"),
     FieldReq(P + "VehicleFlightInstruments", "hydrogen_fuel", "float"),
-    FieldReq(P + "VehicleFlightInstruments", "quantum_fuel", "float"),
+    FieldReq(P + "VehicleFlightInstruments", "quantum_fuel", "float", presence=True),
+    # Official 5.0 PU quantum travel contract (optional values must keep presence).
+    _msg("VehicleState", "quantum_travel", "VehicleQuantumTravel"),
+    FieldReq(P + "VehicleQuantumTravel", "state", "enum",
+             type_name=P + "QuantumTravelState",
+             enum_values=tuple("QUANTUM_TRAVEL_STATE_" + v for v in
+                               ("OFF", "IDLE", "ALIGNING", "TRAVELING", "COOLDOWN"))),
+    FieldReq(P + "VehicleQuantumTravel", "spool_ratio", "float"),
+    FieldReq(P + "VehicleQuantumTravel", "calibration_ratio", "float"),
+    _msg("VehicleQuantumTravel", "destination", "LocationName"),
+    FieldReq(P + "LocationName", "display_name", "string"),
+    FieldReq(P + "LocationName", "id", "string"),
+    FieldReq(P + "VehicleQuantumTravel", "eta_seconds", "float", presence=True),
+    FieldReq(P + "VehicleQuantumTravel", "remaining_distance_m", "double", presence=True),
     FieldReq(P + "VehiclePowerState", "engines", "bool"),
     FieldReq(P + "VehiclePowerState", "shield_emitters", "bool"),
     FieldReq(P + "VehiclePowerState", "weapons", "bool"),

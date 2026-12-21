@@ -25,7 +25,9 @@ from scfm.policy.led import off
 from scfm.policy.evaluate import PAGES
 from scfm.state import StateStore, translate
 from scfm.telemetry.client import TelemetryClient
+from scfm.telemetry.profile import channel_name, find_profile, profile_stamp, valid_passphrase
 from scfm.telemetry.recording import replay
+from scfm.ui.quantum import quantum_status
 from scfm.vkb.device import LedWriter, ScannedDevice, open_device
 from scfm.vkb.inventory import KNOWN_PIDS, SEM_LEDS
 from scfm.vkb.ledmap import EVO_SLOTS, SEM_SLOTS, LedMap, channel as slot_channel, label as slot_label
@@ -50,6 +52,7 @@ def _blink(led_id: int, channels: set[int]) -> LedConfig:
 NOT_DRIVEN = ("off", "solid", "not driven by the app")
 POSITION_OF_SLOT = {slot: pos for pos, slot in POSITIONS.items()}   # GEAR_L -> G1
 
+PROFILE_RECHECK = 5.0       # s between profile-file stamp checks while the link wants credentials
 WAITING_CLEAR_AFTER = 5.0   # s without frames before stale state stops showing as live
 # Bare EVO sticks never carry the SEM. The EVO+SEM composite PID is unknown (§2.7).
 BARE_EVO_PIDS = frozenset(pid for pid, name in KNOWN_PIDS.items()
@@ -87,6 +90,9 @@ class ReplayClient:
     def __init__(self, path, pool, on_frame, on_link) -> None:
         self._path, self._pool, self._on_frame, self._on_link = path, pool, on_frame, on_link
         self._task: asyncio.Task | None = None
+
+    def set_passphrase(self, passphrase: str) -> None:
+        """Replay has no remote connection to authenticate."""
 
     async def run(self) -> None:
         self._task = asyncio.current_task()
@@ -153,7 +159,8 @@ class Core:
                  client_factory=TelemetryClient, tick: float = 0.2,
                  writer_factory=LedWriter, open_device=open_device,
                  sem_pid: int | None = None, tap: Callable | None = None,
-                 ledmap: LedMap | None = None) -> None:
+                 ledmap: LedMap | None = None, passphrase: str = "",
+                 profile_finder=find_profile, profile_stamper=profile_stamp) -> None:
         self.hub, self._clock, self._factory, self._tick = hub, clock, client_factory, tick
         self._writer_factory, self._open, self._sem_pid, self._tap = (
             writer_factory, open_device, sem_pid, tap)
@@ -164,7 +171,17 @@ class Core:
         self._link = "down"
         self._waiting_since: float | None = None
         self._fingerprint: str | None = None
+        self._passphrase = ""
+        self._source = "none"            # none | env | manual | profile: <channel>
+        self._exe = None
+        self._profile_finder, self._profile_stamper = profile_finder, profile_stamper
+        self._profile_stamp: tuple | None = None
+        self._profile_checked = float("-inf")
+        self._frame_received_at: float | None = None
+        self._quantum_published = None
         self._client = None
+        if passphrase:
+            self._apply_passphrase(passphrase, "env")
         self._client_task: asyncio.Task | None = None
         # LED output: one DeviceOut per LED-capable device, in scan order
         self._outs: dict[bytes, DeviceOut] = {}
@@ -174,7 +191,7 @@ class Core:
         self._hw_published = None
         self._sem_base: dict = {"pid": None, "reason": "no device scan yet"}
         self._closed = False
-        hub.publish(link=self._link)
+        hub.publish(link=self._link, passphrase_source=self._source)
         self._publish_sem()
         self.refresh()
 
@@ -184,14 +201,20 @@ class Core:
         if self._closed:
             return
         self._unsupported = set(report.unsupported)
+        self._exe = getattr(report, "exe", None)
+        if self._source in ("none", "profile"):
+            await self._load_profile()
         if not report.telemetry_ok:
             await self._stop_client()
             self._fingerprint = None
             self._set_link("down")
         elif report.fingerprint != self._fingerprint or self._client is None:
             await self._stop_client()
+            self._set_link("down")
             self._fingerprint = report.fingerprint
             self._client = self._factory(report.pool, self.on_frame, self.on_link)
+            if self._passphrase:
+                self._client.set_passphrase(self._passphrase)
             self._client_task = asyncio.get_running_loop().create_task(self._client.run())
         self.refresh()
 
@@ -215,6 +238,7 @@ class Core:
                 except Exception:  # noqa: BLE001 - a recorder failure must not cost the LEDs
                     log.exception("frame tap failed")
             state = translate(msg, self._unsupported)
+            self._frame_received_at = time.time()
             self.store.update(state, self._clock())
             self.refresh()
         except Exception:  # noqa: BLE001
@@ -231,11 +255,65 @@ class Core:
         if state != self._link:
             self._waiting_since = self._clock() if state == "waiting" else None
         self._link = state
-        if state == "down":
+        if state in ("down", "auth_required"):
             self.store.clear()
         self.hub.publish(link=state)
 
     # ---- policy side ----
+
+    def set_passphrase(self, passphrase: str) -> None:
+        """An explicit entry (the UI). Beats the env var and the profile file for this session."""
+        self._apply_passphrase(passphrase, "manual")
+
+    def _apply_passphrase(self, passphrase: str, source: str) -> None:
+        if not valid_passphrase(passphrase):
+            raise ValueError("Passphrase must contain 1–128 printable ASCII characters.")
+        changed = passphrase != self._passphrase
+        self._passphrase = passphrase
+        if source != self._source:
+            self._source = source
+            self.hub.publish(passphrase_source=source)
+        if self._client is not None and (changed or source == "manual"):
+            self._client.set_passphrase(passphrase)   # a manual entry always retries
+
+    async def _load_profile(self) -> None:
+        """Look for the passphrase in the game profile (off the loop). Never overrides a
+        manual entry; an env value is only replaced by `_recheck_profile` after a rejection."""
+        exe = self._exe
+        if exe is None or self._source == "manual":
+            return
+        try:
+            found = await asyncio.to_thread(self._profile_finder, exe)
+        except Exception:  # noqa: BLE001 - a broken profile must not stop telemetry
+            log.exception("reading the telemetry profile failed")
+            return
+        self._profile_stamp = found.stamp
+        if self._source == "manual" or not found.passphrase:
+            return
+        if self._source == "env" and self._passphrase:
+            return
+        self._apply_passphrase(found.passphrase, f"profile: {channel_name(found.path)}")
+
+    async def _recheck_profile(self) -> None:
+        """While the game rejects our credentials, pick up a regenerated passphrase."""
+        if self._link != "auth_required" or self._source == "manual" or self._exe is None:
+            return
+        now = self._clock()
+        if now - self._profile_checked < PROFILE_RECHECK:
+            return
+        self._profile_checked = now
+        try:
+            stamp = await asyncio.to_thread(self._profile_stamper, self._exe)
+            if stamp == self._profile_stamp:
+                return
+            found = await asyncio.to_thread(self._profile_finder, self._exe)
+        except Exception:  # noqa: BLE001
+            log.exception("re-reading the telemetry profile failed")
+            return
+        self._profile_stamp = found.stamp
+        if (found.passphrase and found.passphrase != self._passphrase
+                and self._source != "manual"):
+            self._apply_passphrase(found.passphrase, f"profile: {channel_name(found.path)}")
 
     def set_page(self, page: str) -> None:
         if page not in PAGES:
@@ -250,7 +328,12 @@ class Core:
         if (self._link == "waiting" and self._waiting_since is not None
                 and now - self._waiting_since > WAITING_CLEAR_AFTER):
             self.store.clear()     # menus for too long: stale state must not look live
-        self._leds = leds = evaluate(self.store.snapshot(now), self.page)
+        state = self.store.snapshot(now)
+        quantum = quantum_status(state, self._link, self._frame_received_at)
+        if quantum != self._quantum_published:
+            self._quantum_published = quantum
+            self.hub.publish(quantum=quantum)
+        self._leds = leds = evaluate(state, self.page)
         sem_ids = self._sem_ids()
         payload = {sem_ids[POSITIONS[pos]]: {"color": led.color, "pattern": led.pattern,
                                              "reason": led.reason, "position": pos}
@@ -269,6 +352,7 @@ class Core:
     async def run_tick(self) -> None:
         while True:
             await asyncio.sleep(self._tick)
+            await self._recheck_profile()
             try:
                 self.refresh()
             except Exception:  # noqa: BLE001

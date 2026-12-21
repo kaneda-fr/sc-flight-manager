@@ -28,6 +28,13 @@ class ShipState:
     radar_altitude: Tri = UNKNOWN
     hydrogen_fuel: Tri = UNKNOWN
     quantum_fuel: Tri = UNKNOWN
+    # 5.0 PU quantum drive; distances are metres, ETA is seconds, ratios 0..1.
+    quantum_state: Tri = UNKNOWN
+    quantum_destination: Tri = UNKNOWN
+    quantum_eta_seconds: Tri = UNKNOWN
+    quantum_remaining_distance_m: Tri = UNKNOWN
+    quantum_spool_ratio: Tri = UNKNOWN
+    quantum_calibration_ratio: Tri = UNKNOWN
     # power
     engines: Tri = UNKNOWN
     shield_emitters: Tri = UNKNOWN

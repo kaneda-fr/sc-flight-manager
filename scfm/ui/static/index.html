@@ -2,11 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SC Flight Manager</title>
 <style>
   :root { --bg:#101418; --panel:#182028; --ink:#d8e0e8; --dim:#6c7a88; --ok:#3ecf6e;
           --bad:#ff5c5c; --warn:#ffb340; --line:#26313c; }
   * { box-sizing: border-box; }
+  [hidden] { display:none !important; }
   body { margin:0; font:14px/1.45 system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
   header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; }
   header h1 { font-size:16px; margin:0; font-weight:600; }
@@ -58,6 +60,35 @@
   #detail input { width:5em; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 6px; font:inherit; }
   #detail button { background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 10px; font:inherit; cursor:pointer; }
   #detail .msg { color:var(--warn); margin-top:6px; }
+  .travel-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+  .travel-heading h2 { margin:0; }
+  #destination { font-size:24px; font-weight:600; overflow-wrap:anywhere; margin:4px 0 16px; }
+  .metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+  .metric small, .progress label { display:block; color:var(--dim); font-size:12px; }
+  .metric strong { display:block; font-size:22px; font-weight:500; font-variant-numeric:tabular-nums; }
+  .progress { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:20px 0 12px; }
+  .progress label { display:flex; justify-content:space-between; gap:4px; }
+  .progress meter { display:block; width:100%; height:12px; accent-color:var(--ok); }
+  .progress meter[data-empty="true"] { visibility:hidden; }
+  #travel-note { margin-bottom:0; }
+  #credentials { margin-top:16px; border-top:1px solid var(--line); padding-top:12px; }
+  #credentials summary { cursor:pointer; font-size:12px; }
+  #credentials label { display:block; margin:10px 0 6px; font-size:12px; }
+  #credentials form > div { display:flex; gap:8px; flex-wrap:wrap; }
+  #credentials input, #credentials button { font:inherit; border:1px solid var(--line); border-radius:6px; padding:7px 10px; background:var(--bg); color:var(--ink); }
+  #credentials input { flex:1; min-width:140px; }
+  #credentials button { cursor:pointer; }
+  #auth-message { margin:8px 0 0; }
+  @media (max-width:760px) {
+    main { grid-template-columns:1fr; padding:12px; }
+    main > div:last-child { grid-row:1; }
+    header { flex-wrap:wrap; gap:8px; padding:12px; }
+    .metrics { grid-template-columns:1fr 1fr; }
+    .metric strong { font-size:20px; }
+    .progress { gap:8px; }
+    .progress label { min-height:2.9em; }
+  }
+  @media (prefers-reduced-motion:reduce) { .led i { animation:none !important; } }
   @keyframes blink { 50% { opacity:.15; } }
   @keyframes alt { 0% { background:var(--ok); } 50% { background:var(--bad); } }
 </style>
@@ -86,6 +117,32 @@
     </section>
   </div>
   <div style="display:grid; gap:16px; align-content:start">
+    <section aria-labelledby="travel-title">
+      <div class="travel-heading"><h2 id="travel-title">Quantum travel</h2><span id="travel-state" class="pill">Waiting for telemetry</span></div>
+      <small class="hint">Destination · current quantum leg</small>
+      <div id="destination">—</div>
+      <div class="metrics">
+        <div class="metric"><small>Distance remaining</small><strong id="travel-distance">—</strong></div>
+        <div class="metric"><small>Time remaining</small><strong id="travel-time">—</strong></div>
+        <div class="metric"><small>Arrival · local time</small><strong id="travel-arrival">—</strong></div>
+      </div>
+      <div class="progress">
+        <div><label for="spool-meter">Spool <span id="spool-value">—</span></label><meter id="spool-meter" min="0" max="100" value="0" data-empty="true"></meter></div>
+        <div><label for="calibration-meter">Calibration <span id="calibration-value">—</span></label><meter id="calibration-meter" min="0" max="100" value="0" data-empty="true"></meter></div>
+        <div><label for="fuel-meter">Quantum fuel <span id="fuel-value">—</span></label><meter id="fuel-meter" min="0" max="100" value="0" data-empty="true"></meter></div>
+      </div>
+      <p class="hint" id="travel-note">Waiting for game telemetry.</p>
+      <details id="credentials">
+        <summary>Telemetry connection · passphrase</summary>
+        <form id="auth-form">
+          <label for="passphrase">Copy the telemetry passphrase from the game's Comms settings.</label>
+          <div><input id="passphrase" type="password" required maxlength="128" autocomplete="off" spellcheck="false" aria-describedby="auth-note"><button type="submit">Connect</button></div>
+          <p class="hint" id="auth-note" style="margin-top:8px">Kept in memory for this app session. Enable Game Telemetry in Star Citizen.</p>
+          <p class="hint" id="auth-source" role="status">Passphrase source: none</p>
+          <p class="hint" id="auth-message" role="status"></p>
+        </form>
+      </details>
+    </section>
     <section>
       <h2>Game schema</h2>
       <dl id="schema"><dt>status</dt><dd>—</dd></dl>
@@ -106,6 +163,7 @@ const EVO_ROWS = [["Grip", ["GRIP_OVAL", "GRIP_ROUND"]], ["Base", ["BASE_1", "BA
 const SEM_ROWS = [["A1", "A2"], ["B1", "B2", "B3"], ["GEAR_L", "GEAR_C", "GEAR_R"]];
 const PAGES = [["combat","Combat"], ["hauling","Hauling"], ["salvage","Salvage",true], ["mining","Mining",true]];
 let selected = null, last = {}, message = "", editFor = null, renderedHw = null;   // selected {device, slot}; latest snapshot
+let travelReceipt = null, travelSeenAt = 0, appConnected = false;
 const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 async function post(url, body) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
@@ -193,8 +251,65 @@ function renderDetail(s) {
 function list(node, items, render) {
   node.replaceChildren(...(items.length ? items.map(render) : [el("li", "empty", "none")]));
 }
+function renderQuantum(q = {}) {
+  // An open SSE connection can freeze without firing onerror (e.g. suspended app).
+  if (q.status === "live" && !appConnected) q = {status:"disconnected"};
+  if (q.status === "live" && performance.now() - travelSeenAt > 2000) {
+    q = {status:"stale"};
+    const telemetry = document.getElementById("tlm");
+    telemetry.textContent = "telemetry stale"; telemetry.className = "pill warn";
+  }
+  const live = q.status === "live";
+  const phase = { OFF:"Drive off", IDLE:"Idle", ALIGNING:"Aligning", TRAVELING:"In quantum", COOLDOWN:"Cooldown" };
+  const statuses = { auth_required:"Passphrase required", stale:"Telemetry stale", disconnected:"Disconnected", unsupported:"Unsupported", unavailable:"No quantum data" };
+  const badge = document.getElementById("travel-state");
+  badge.textContent = live ? (phase[q.state] || "No quantum data") : (statuses[q.status] || "Waiting for telemetry");
+  badge.className = "pill " + (live && q.state === "TRAVELING" ? "ok" : ["stale", "auth_required"].includes(q.status) ? "warn" : "");
+  const missing = key => live && q.availability?.[key] === "unsupported" ? "Unsupported" : "—";
+  document.getElementById("destination").textContent = live ? (q.destination ?? missing("destination")) : "—";
+  document.getElementById("travel-distance").textContent = live ? (q.distance_remaining ?? missing("remaining_distance_m")) : "—";
+  document.getElementById("travel-time").textContent = live ? (q.time_remaining ?? missing("eta_seconds")) : "—";
+  const arrival = live && q.eta_seconds != null && q.received_at != null
+    ? new Date((q.received_at + q.eta_seconds) * 1000) : null;
+  document.getElementById("travel-arrival").textContent = arrival && Number.isFinite(arrival.getTime())
+    ? arrival.toLocaleTimeString([], { hour:"2-digit", minute:"2-digit", second:"2-digit" }) : "—";
+  for (const [id, key, field] of [["spool", "spool_percent", "spool_ratio"], ["calibration", "calibration_percent", "calibration_ratio"], ["fuel", "fuel_percent", "fuel"]]) {
+    const value = live ? q[key] : null;
+    const meter = document.getElementById(`${id}-meter`);
+    meter.value = value ?? 0; meter.dataset.empty = String(value == null);
+    document.getElementById(`${id}-value`).textContent = value == null ? missing(field) : `${value}%`;
+  }
+  const notes = {
+    auth_required:"Enter the current game telemetry passphrase below to connect.",
+    stale:"No fresh telemetry. Travel values are hidden until updates resume.",
+    disconnected:"Waiting for the game telemetry connection.",
+    unsupported:"This game schema does not expose compatible quantum travel fields.",
+    unavailable:"No quantum travel data in this frame. Enter a supported vehicle seat."
+  };
+  document.getElementById("travel-note").textContent = live
+    ? q.state === "TRAVELING" ? "Game estimate for this quantum leg. Unreported values appear as —."
+    : q.state === "ALIGNING" ? "Spooling and calibrating. Distance and time appear when quantum travel begins."
+    : "No active quantum leg. Destination and travel estimates clear when travel ends or is interrupted."
+    : notes[q.status] || "Waiting for game telemetry.";
+  if (q.status === "auth_required") document.getElementById("credentials").open = true;
+}
+document.getElementById("auth-form").onsubmit = async ev => {
+  ev.preventDefault();
+  const input = document.getElementById("passphrase"), note = document.getElementById("auth-message");
+  const button = ev.currentTarget.querySelector("button");
+  button.disabled = true;
+  try {
+    await post("/api/telemetry/passphrase", { passphrase:input.value });
+    input.value = ""; note.textContent = "Passphrase updated. Connecting…";
+  } catch (e) { note.textContent = `Connection setup failed: ${e.message}`; }
+  finally { button.disabled = false; }
+};
 function render(s) {
   last = s;
+  if (s.quantum?.received_at !== travelReceipt) {
+    travelReceipt = s.quantum?.received_at;
+    travelSeenAt = performance.now();
+  }
   document.getElementById("pages").replaceChildren(...PAGES.map(([id, label, unbuilt]) => {
     const b = el("button", s.page === id ? "on" : "", label);
     if (unbuilt) b.append(el("small", null, "not built"));
@@ -206,8 +321,10 @@ function render(s) {
   document.getElementById("hw-note").hidden = hardware.length > 0;
   renderDetail(s);
   const tl = document.getElementById("tlm");
-  tl.className = "pill " + ({ live: "ok", waiting: "warn", down: "bad" }[s.link] || "");
+  tl.className = "pill " + ({ live: "ok", waiting: "warn", down: "bad", auth_required: "warn" }[s.link] || "");
   tl.textContent = s.link ? `telemetry ${s.link}` : "telemetry —";
+  renderQuantum(s.quantum);
+  document.getElementById("auth-source").textContent = `Passphrase source: ${s.passphrase_source || "none"}`;
   const info = s.sem || {};
   document.getElementById("sem-reason").textContent =
     [info.reason, info.error, info.reason ? (info.driving ? "driving LEDs" : "not driving LEDs") : null]
@@ -234,9 +351,13 @@ function render(s) {
 }
 const link = document.getElementById("link");
 const es = new EventSource("/api/events");
-es.onopen = () => { link.className = "pill ok"; link.textContent = "app connected"; };
-es.onerror = () => { link.className = "pill bad"; link.textContent = "app not reachable"; };
+es.onopen = () => { appConnected = true; link.className = "pill ok"; link.textContent = "app connected"; };
+es.onerror = () => { appConnected = false; link.className = "pill bad"; link.textContent = "app not reachable"; renderQuantum({status:"disconnected"}); };
 es.onmessage = ev => render(JSON.parse(ev.data));
+setInterval(() => {
+  if (appConnected && last.quantum?.status === "live" && performance.now() - travelSeenAt > 2000)
+    renderQuantum(last.quantum);
+}, 250);
 </script>
 </body>
 </html>

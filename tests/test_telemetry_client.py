@@ -19,12 +19,12 @@ def frame(landed=True):
     return r
 
 
-async def start_server(script, port=0):
+async def start_server(script, port=0, response_type=Resp):
     """script(request, context) is an async generator of responses."""
     handler = grpc.method_handlers_generic_handler(METHOD, {
         "TelemetryStream": grpc.unary_stream_rpc_method_handler(
             script, request_deserializer=Req.FromString,
-            response_serializer=Resp.SerializeToString)})
+            response_serializer=response_type.SerializeToString)})
     server = grpc.aio.server()
     server.add_generic_rpc_handlers((handler,))
     port = server.add_insecure_port(f"127.0.0.1:{port}")
@@ -136,3 +136,81 @@ def test_backoff_grows_caps_and_resets_after_frame():
     assert delays[:8] == [0.5, 1, 2, 4, 8, 10, 10, 10]
     # the server came up: each stream yields a frame, so the delay resets
     assert delays[8:] == [0.5, 0.5]
+
+
+def test_passphrase_sent_and_auth_failure_waits_for_new_passphrase():
+    async def main():
+        attempts, frames, states = [], [], []
+        async def script(request, context):
+            auth = dict(context.invocation_metadata()).get("authorization")
+            attempts.append(auth)
+            if auth != "Bearer correct-test-passphrase":
+                await context.abort(grpc.StatusCode.UNAUTHENTICATED, "wrong passphrase")
+            yield frame()
+            await asyncio.sleep(10)
+        server, port = await start_server(script)
+        client = TelemetryClient(POOL, frames.append, states.append, f"127.0.0.1:{port}",
+                                 passphrase="incorrect-test-passphrase")
+        task = asyncio.create_task(client.run())
+        try:
+            await until(lambda: states and states[-1] == "auth_required")
+            await asyncio.sleep(0.7)
+            assert attempts == ["Bearer incorrect-test-passphrase"]
+            client.set_passphrase("correct-test-passphrase")
+            await until(lambda: len(frames) == 1)
+            assert attempts[-1] == "Bearer correct-test-passphrase"
+            assert states[-1] == "live"
+        finally:
+            await client.stop()
+            await server.stop(None)
+    asyncio.run(main())
+
+
+def test_repeated_sequence_becomes_stale_then_recovers_on_a_new_frame():
+    from phase_a_schema import make_pool, frame as make_frame
+
+    async def main():
+        pool = make_pool()
+        response = message_class(pool, "sc.game.telemetry.v1.TelemetryStreamResponse")
+        resume = asyncio.Event()
+        async def script(request, context):
+            while not resume.is_set():
+                yield make_frame(pool, {"header": {"sequence": 7}})
+                await asyncio.sleep(0.01)
+            yield make_frame(pool, {"header": {"sequence": 8}})
+            await asyncio.sleep(10)
+        server, port = await start_server(script, response_type=response)
+        frames, states = [], []
+        client = TelemetryClient(pool, frames.append, states.append, f"127.0.0.1:{port}", stale_after=0.1)
+        task = asyncio.create_task(client.run())
+        try:
+            await until(lambda: states[-2:] == ["live", "waiting"])
+            assert len(frames) == 1
+            resume.set()
+            await until(lambda: len(frames) == 2)
+            assert states[-1] == "live"
+        finally:
+            await client.stop()
+            await server.stop(None)
+    asyncio.run(main())
+
+
+def test_updating_passphrase_reconnects_an_active_stream():
+    async def main():
+        attempts, frames = [], []
+        async def script(request, context):
+            attempts.append(dict(context.invocation_metadata()).get("authorization"))
+            yield frame()
+            await asyncio.sleep(10)
+        server, port = await start_server(script)
+        client = TelemetryClient(POOL, frames.append, lambda _: None, f"127.0.0.1:{port}", passphrase="first")
+        task = asyncio.create_task(client.run())
+        try:
+            await until(lambda: len(frames) == 1)
+            client.set_passphrase("second")
+            await until(lambda: len(frames) == 2)
+            assert attempts == ["Bearer first", "Bearer second"]
+        finally:
+            await client.stop()
+            await server.stop(None)
+    asyncio.run(main())
