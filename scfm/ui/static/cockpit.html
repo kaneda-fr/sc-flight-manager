@@ -25,7 +25,7 @@
   #scan { position:absolute; inset:0; pointer-events:none; z-index:5; background:repeating-linear-gradient(0deg, #00000000 0 2px, #0000002E 2px 3px); }
   .view { position:relative; height:100%; display:flex; gap:14px; }
   #stage.dim .mfd { filter:grayscale(1) brightness(.5); }
-  #stage.dim .view button:not(.tab) { pointer-events:none; }
+  #stage.dim .view button:not(.tab):not(.keep) { pointer-events:none; }
   #stage.dim .view input { pointer-events:none; }
 
   .mfd { position:relative; flex:none; min-width:0; padding:14px 18px 16px; display:flex; flex-direction:column; gap:10px;
@@ -106,7 +106,7 @@
   .stops .cur { color:var(--hi); } .stops .cur b { color:var(--cyan); }
   .stops .more { color:var(--mute); font-size:12px; }
   /* HAUL: body >= 16px, values >= 22px, touch rows >= 56px; contract colour = 6px edge + dot (--lc) */
-  #view-haul .lbl, #view-haul .mh .sub { font-size:16px; }
+  #details .lbl, #details .mh .sub { font-size:16px; }
   .hcol { display:flex; flex-direction:column; gap:8px; flex:1; min-width:0; min-height:0; overflow:hidden; }
   .hcol > * { flex:none; }
   .ct { padding:8px 10px; background:#08141C; border:1px solid var(--line); border-left:6px solid var(--lc, var(--cyan)); display:flex; flex-direction:column; gap:4px; min-width:0; }
@@ -127,7 +127,7 @@
   .lg.sel, .seg.sel { box-shadow:inset 0 0 0 2px var(--hi); }
   .lg.sel { background:#153F4A; }
   .dim-others .lg:not(.sel) { opacity:.45; }
-  #view-haul .more { font-size:16px; color:var(--amber); line-height:22px; }
+  #details .more, .hp .more { font-size:16px; color:var(--amber); line-height:22px; }
   .note { font-size:16px; letter-spacing:.06em; color:var(--dim); padding:6px 2px; }
   .seg { height:100%; border:none; padding:0; margin:0; cursor:pointer; background:var(--lc); border-right:2px solid #02050A; min-width:0; }
   .dim-others .seg:not(.sel) { opacity:.35; }
@@ -147,6 +147,77 @@
   #toast { position:absolute; right:40px; bottom:30px; z-index:7; padding:10px 18px; font-size:18px;
            background:#0F2A31; border:1px solid var(--cyan); color:var(--cyan); }
   #toast.err { background:#2A1210; border-color:var(--red); color:var(--red); }
+  #details { position:absolute; inset:22px; z-index:4; height:auto; background:#02050AF2; }
+  /* HAUL panel (WP10): no unit text, load/unload icons, rows >= 56px, numbers >= 22px, body >= 16px */
+  .ico { flex:none; display:block; }
+  .hp { gap:8px; }
+  .hp .mh { padding-bottom:6px; gap:8px; }
+  .tgl { display:flex; gap:4px; flex:none; }
+  .tgl .btn { padding:0 10px; font-family:var(--disp); font-size:16px; letter-spacing:.05em; }
+  .hcnt { display:flex; align-items:baseline; gap:6px; flex:none; margin-left:auto; }
+  .hcnt .num { font-size:28px; color:var(--hi); }
+  .hcnt .lbl { font-size:16px; letter-spacing:.08em; }
+  .btn.det { padding:0 10px; font-family:var(--disp); font-size:16px; letter-spacing:.05em; }
+  .hhero { display:flex; align-items:baseline; gap:12px; flex:none; }
+  .hhero .lbl { font-size:18px; }
+  .hfree { font-size:60px; line-height:60px; color:var(--hi); text-shadow:0 0 14px #5FF3FF55; }
+  .hused { margin-left:auto; font-size:28px; color:var(--ink); }
+  .hbar { position:relative; display:flex; height:24px; flex:none; background:#10283A; }
+  .hbar i { display:block; height:100%; min-width:0; background:var(--lc); border-right:2px solid #02050A; }
+  .hbar i.red { background:repeating-linear-gradient(45deg, var(--red) 0 6px, #7A1E1E 6px 12px); }
+  .hbar.hl i:not(.on) { opacity:.25; }
+  .hbar b { position:absolute; top:-4px; bottom:-4px; width:3px; background:var(--hi); }
+  .hbody { flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column; gap:6px; }
+  .hbody > * { flex:none; }
+  .hbody.scroll { overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
+  .fc { background:#08141C; border:1px solid var(--line); border-left:6px solid var(--cyan); }
+  .fc.qt { border-color:var(--violet); background:#0F0B20; } .fc.here { border-color:var(--green); background:#0A1A15; }
+  .fch { height:56px; display:flex; align-items:center; gap:10px; padding:0 10px; border-bottom:1px solid var(--line); }
+  .sname { font-size:20px; letter-spacing:.04em; color:var(--hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fch .sname { font-size:24px; }
+  .schip { flex:none; font-family:var(--disp); font-size:16px; font-weight:700; letter-spacing:.1em; padding:2px 8px; }
+  .schip.qt { color:#E6DAFF; background:#2A1C4A; box-shadow:inset 0 0 0 1px var(--violet); }
+  .schip.here { color:#05030A; background:var(--green); }
+  .sides { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .side { display:flex; flex-direction:column; min-width:0; padding:0 8px 4px; }
+  .side + .side { border-left:1px solid var(--line); }
+  .sideh { height:40px; display:flex; align-items:center; gap:8px; }
+  .sideh .lbl { font-size:16px; }
+  .sidet { margin-left:auto; font-size:26px; color:var(--hi); }
+  .side.load .sidet { color:#FFD08A; } .side.unload .sidet { color:#9CF0C3; }
+  .side .none { height:56px; display:flex; align-items:center; font-size:22px; color:var(--mute); padding-left:4px; }
+  .mline { height:56px; display:flex; align-items:center; gap:8px; border-top:1px solid #10283A; min-width:0; }
+  .mline.faded, .cc.faded { opacity:.4; }
+  .mname { flex:1; min-width:0; font-size:17px; line-height:20px; color:var(--ink); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .unk { color:var(--dim); font-style:italic; }
+  .mamt { flex:none; font-size:24px; color:var(--hi); }
+  .fch .fcback { margin-right:-6px; padding:0 16px; font-size:18px; }
+  .srow { flex:none; height:56px; display:flex; align-items:center; gap:10px; padding:0 10px; border:none; font:inherit; color:var(--ink); text-align:left;
+          cursor:pointer; background:#0C1F2B; box-shadow:inset 0 0 0 1px var(--line); }
+  .srow:focus-visible, .lrow:focus-visible, .cch:focus-visible { outline:2px solid var(--cyan); outline-offset:-2px; }
+  .tots { flex:none; display:flex; gap:14px; }
+  .tot { display:flex; align-items:center; gap:5px; }
+  .tot .num { font-size:24px; color:var(--hi); }
+  .unpl { flex:none; height:56px; display:flex; align-items:center; gap:10px; padding:0 10px; background:#1A1408; box-shadow:inset 0 0 0 1px #8A5E1C; }
+  .unpl.faded { opacity:.4; }
+  .unpl .lmat { color:#FFD08A; letter-spacing:.04em; }
+  .cc { flex:none; background:#08141C; border:1px solid var(--line); border-left:6px solid var(--lc); }
+  .cc.hl { box-shadow:inset 0 0 0 2px var(--lc); }
+  .cch, .lrow { width:100%; display:flex; align-items:center; gap:10px; border:none; font:inherit; color:var(--ink); text-align:left; background:none; cursor:pointer; }
+  .cch { min-height:64px; padding:4px 10px; }
+  .lrow { height:56px; padding:0 10px; border-top:1px solid #10283A; }
+  .lrow:disabled { cursor:default; } .lrow.done { opacity:.5; }
+  .lt { display:flex; flex-direction:column; min-width:0; gap:1px; }
+  .lt > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cti { font-size:19px; color:var(--hi); letter-spacing:.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lplace { font-size:18px; color:var(--hi); }
+  .lmat { font-size:16px; color:var(--dim); }
+  .lamt { flex:none; font-size:22px; color:var(--hi); }
+  .ccr { flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:2px; }
+  .rew { font-size:22px; color:var(--green); white-space:nowrap; }
+  .endl { padding-top:6px; font-size:16px; }
+  .ec { flex:none; height:56px; display:flex; align-items:center; gap:10px; padding:0 10px; background:#0A1822; border:1px solid var(--line); }
+  .ec b { flex:none; width:22px; font-size:22px; font-family:var(--mono); }
   @media (prefers-reduced-motion:reduce) { .flash, .sweep, .leds i { animation:none !important; } }
 </style>
 </head>
@@ -158,7 +229,7 @@
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <div id="view-ship" class="view"></div>
   <div id="view-foot" class="view" hidden></div>
-  <div id="view-haul" class="view" hidden></div>
+  <div id="details" class="view" hidden></div>
 </div>
 
 <script>
@@ -562,6 +633,7 @@ const S = {};
   S.mission = mkMission(m5, true);
   S.cargoLabel = el("div", "sect"); S.cargoLabel.append(el("span", null, "CARGO HOLD"));
   S.cargo = mkCargo(m5.sec); m5.sec.insertBefore(S.cargoLabel, S.cargo.box);
+  S.haul = mkHaulPanel(root);   // replaces MFD-05 while a cargo contract is active
 })();
 
 function idBlock() {   // pilot / location line, shared by the ship view
@@ -584,7 +656,7 @@ function mkQuantum() {
     '<circle cx="14" cy="74" r="5" fill="#6FA4B3"/><circle cx="602" cy="74" r="7" fill="none" stroke="#C8A6FF" stroke-width="2"/><circle cx="602" cy="74" r="2.5" fill="#C8A6FF"/>' +
     '<circle class="qship" cx="14" cy="74" r="6" fill="#fff" style="filter:drop-shadow(0 0 8px #C8A6FF)" visibility="hidden"/>';
   const dest = el("div", "kv"), dl = el("span", null, "DESTINATION"), dv = el("span", "disp"); dl.className = "lbl"; dv.style.cssText = "font-size:16px;color:#E6DAFF;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"; dest.append(dl, dv);
-  const unl = el("div"); unl.style.cssText = "flex:none;font-size:14px;letter-spacing:.06em;color:var(--green);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"; unl.hidden = true;
+  const unl = el("div"); unl.style.cssText = "flex:none;display:flex;align-items:center;gap:8px;font-size:16px;letter-spacing:.06em;color:var(--green);white-space:nowrap;overflow:hidden"; unl.hidden = true;
   const st = el("div"); st.style.cssText = "display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:10px;align-items:end";
   const cell = (l, big) => { const c = el("div"), v = el("span", "num"); c.style.cssText = "display:flex;flex-direction:column;gap:2px"; v.style.cssText = big ? "font-size:38px;line-height:1;color:#E6DAFF;text-shadow:0 0 12px #C8A6FF88" : "font-size:19px;color:#E6DAFF;white-space:nowrap";
     c.append(el("span", "lbl", l), v); st.append(c); return v; };
@@ -620,19 +692,281 @@ const F = {};
 
   const m4 = mfd(root, "480px", "MISSION", ""); F.m4 = m4; F.mission = mkMission(m4, false);
   const m5 = mfd(root, "flex", "CARGO · LAST SHIP", ""); F.m5 = m5; F.cargo = mkCargo(m5.sec);
+  F.haul = mkHaulPanel(root);   // replaces "Cargo · last ship" while a cargo contract is active
 })();
 
 
-/* ---------- HAUL view (mission tracker from Game.log; snap.missions) ---------- */
-// Three zones: A hold + session, B active contracts (two columns), C destinations. Overflow is measured, never estimated.
-const H = {};
-const fmtAuec = x => num(x) ? Math.round(x).toLocaleString("en-US") + " aUEC" : "—";
+/* ---------- load / unload icons (crate + arrow in = load, arrow out = unload) ---------- */
+const ICO = { load: ["M12 1.5V16", "M7.5 11.5L12 16L16.5 11.5", "#FFB23F", "Load"], unload: ["M12 17V2.5", "M7.5 7L12 2.5L16.5 7", "#3BE07F", "Unload"] };
+function ico(kind, size = 22) {
+  const [shaft, head, col, name] = ICO[kind];
+  const s = sv("svg", { width: size, height: size, viewBox: "0 0 24 24", class: "ico", role: "img", "aria-label": name });
+  s.style.color = col;
+  s.innerHTML = '<path d="M3.5 9.5V21H20.5V9.5" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="2"/>' +
+    '<path d="M3.5 15.5H7.5M16.5 15.5H20.5" stroke="currentColor" stroke-width="1.6"/>' +
+    `<path d="${shaft}" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>` +
+    `<path d="${head}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return s;
+}
+
+/* ---------- HAUL data (snap.missions; stations from the backend, else derived from the legs) ---------- */
+const PALETTE = ["#5FF3FF", "#FFB23F", "#C8A6FF", "#3BE07F", "#FF7AB6", "#6FA8FF", "#E8E35F", "#FF8A5F"];   // one per contract, same everywhere
 const LOG_MSG = { not_found: "Game.log not found", unreadable: "Game.log unreadable", no_game: "Game not detected" };
-(function buildHaul() {
-  const root = $("view-haul");
-  const m1 = mfd(root, "560px", "HAUL", "", "h1");
-  H.slot1 = el("div"); m1.head.replaceChild(H.slot1, m1.sub);
-  H.capLbl = el("div", "lbl", "FREE SCU");
+const fmtAuec = x => num(x) ? Math.round(x).toLocaleString("en-US") + " aUEC" : "—";
+const arr = x => Array.isArray(x) ? x : [];
+const normName = x => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+const sameName = (a, b) => { const x = normName(a), y = normName(b); return !!x && !!y && (x === y || x.includes(y) || y.includes(x)); };
+const colorOf = (g, ci) => PALETTE[(num(g && g.color) ? g.color : ci || 0) % PALETTE.length];
+const remOf = g => Math.max(0, (num(g.scu_total) ? g.scu_total : 0) - (num(g.scu_done) ? g.scu_done : 0));
+function haulData() {
+  const mi = snap.missions || null, ok = !!mi && mi.status === "ok";
+  const active = ok ? arr(mi.active).filter(Boolean) : [];
+  const idx = new Map(active.map((c, i) => [c.id, i]));
+  const item = x => { const i = idx.get(x.mission_id);
+    return { mid: x.mission_id, col: colorOf(x, i), commodity: x.commodity || null, scu: num(x.scu) ? x.scu : null, title: i == null ? null : active[i].title }; };
+  const legs = [];                                   // undelivered drop-off legs, in contract order (the hold bar)
+  active.forEach((c, ci) => arr(c.legs).forEach(g => { if (g && g.action === "dropoff" && !g.done && remOf(g) > 0) legs.push({ g, mid: c.id, col: colorOf(c, ci), rem: remOf(g) }); }));
+  let stations, unplaced;
+  if (ok && Array.isArray(mi.stations)) {
+    stations = mi.stations.filter(s => s && s.place).map(s => ({ place: String(s.place), load: s.load, unload: s.unload,
+      pickups: arr(s.pickups).filter(Boolean).map(item), deliveries: arr(s.deliveries).filter(Boolean).map(item) }));
+    unplaced = arr(mi.pickups_unplaced).filter(Boolean).map(item);
+  } else {                                           // backend without stations: drop-offs from the legs, pickups with an unknown amount
+    const m = new Map(), at = p => { let s = m.get(p); if (!s) m.set(p, s = { place: p, pickups: [], deliveries: [] }); return s; };
+    unplaced = [];
+    legs.forEach(x => at(x.g.place || "Unknown").deliveries.push({ mid: x.mid, col: x.col, commodity: x.g.commodity || null, scu: x.rem, title: null }));
+    active.forEach((c, ci) => arr(c.legs).forEach(g => { if (!g || g.action !== "pickup" || g.done) return;
+      const it = { mid: c.id, col: colorOf(c, ci), commodity: g.commodity || null, scu: null, title: c.title };
+      if (g.place) at(g.place).pickups.push(it); else unplaced.push(it); }));
+    stations = [...m.values()];
+  }
+  stations.forEach(s => {                            // load is null with no pickups or only unknown amounts: pickups.length tells
+    const known = s.pickups.filter(p => p.scu != null);
+    s.loadN = num(s.load) ? s.load : known.length ? known.reduce((a, p) => a + p.scu, 0) : null;
+    s.loadQ = s.pickups.some(p => p.scu == null);
+    s.unloadN = num(s.unload) ? s.unload : s.deliveries.reduce((a, d) => a + (d.scu || 0), 0);
+    s.move = (s.loadN || 0) + s.unloadN;
+    s.mids = [...s.pickups, ...s.deliveries].map(x => x.mid);
+  });
+  stations.sort((a, b) => b.move - a.move);
+  const cp = ok && mi.capacity && typeof mi.capacity === "object" ? mi.capacity : null, tot = (ok && mi.totals) || {};
+  const capN = cp && num(cp.capacity_scu) ? cp.capacity_scu : null;
+  const used = num(tot.scu_remaining) ? tot.scu_remaining : legs.reduce((a, x) => a + x.rem, 0);
+  const free = cp && num(cp.free_scu) ? cp.free_scu : capN != null ? capN - used : null;
+  return { mi, ok, status: mi ? mi.status : null, active, legs, stations, unplaced, capN, used, free, over: free != null && free < 0, tot, cp };
+}
+const haulActive = () => haulData().active.some(c => c.kind === "cargo");
+const loadTxt = s => !s.pickups.length ? null : s.loadN == null ? "?" : fmtScu(s.loadN) + (s.loadQ ? "+?" : "");
+function qtName() {                                  // quantum target: the tracker's destination, else the drive's live one
+  const mi = snap.missions, d = mi && mi.status === "ok" && mi.destination;
+  if (d && d.name) return String(d.name);
+  const q = snap.quantum || {};
+  return live() && q.status === "live" && (q.state === "ALIGNING" || q.state === "TRAVELING") && q.destination ? String(q.destination) : null;
+}
+function isHere(place) {                             // a location name of the player is this station
+  const p = normName(place);
+  return !!p && (vals().location_hierarchy || []).some(h => { const n = normName(h); return n === p || n.includes(p); });
+}
+
+/* ---------- HAUL panel: 5th panel of both views while a cargo contract is active ---------- */
+let haulMode = (() => { try { return localStorage.getItem("scfm.haul.mode") === "contracts" ? "contracts" : "haul"; } catch (e) { return "haul"; } })();
+let focusManual = null, lastQt = null, hlC = null;   // screen-only state
+function setHaulMode(m) { haulMode = m; try { localStorage.setItem("scfm.haul.mode", m); } catch (e) { /* storage off */ } render(); }
+function mkHaulPanel(root) {
+  const p = mfd(root, "flex", "HAUL", ""); p.sec.classList.add("hp"); p.sec.hidden = true;
+  p.title.remove(); p.sub.remove();
+  const tg = el("div", "tgl"), bH = el("button", "btn chf", "HAUL"), bC = el("button", "btn chf", "CONTRACTS");
+  [bH, bC].forEach(b => { b.type = "button"; tg.append(b); });
+  bH.onclick = () => setHaulMode("haul"); bC.onclick = () => setHaulMode("contracts");
+  const cnt = el("div", "hcnt"), cn = el("span", "num"); cnt.append(cn, el("span", "lbl", "ACTIVE"));
+  const det = el("button", "btn chf det", "DETAILS"); det.type = "button"; det.onclick = openDetails;
+  p.head.append(tg, cnt, det);
+  const hero = el("div", "hhero"), lbl = el("span", "lbl", "FREE"), free = el("span", "num hfree"), used = el("span", "num hused");
+  hero.append(lbl, free, used);
+  const bar = el("div", "hbar"), msg = el("div", "note"), body = el("div", "hbody");
+  msg.style.color = "var(--amber)";
+  p.sec.append(hero, bar, msg, body);
+  return { ...p, bH, bC, cn, lbl, free, used, bar, msg, body, sig: "" };
+}
+function chips(s, qn) {
+  const out = [];
+  if (qn && sameName(s.place, qn)) out.push(el("span", "schip qt", "⌖ QT"));
+  if (isHere(s.place)) out.push(el("span", "schip here", "HERE"));
+  return out;
+}
+function totals(s) {
+  const t = el("span", "tots"), l = loadTxt(s);
+  if (l != null) { const w = el("span", "tot"); w.append(ico("load"), el("span", "num", l)); t.append(w); }
+  if (s.unloadN > 0) { const w = el("span", "tot"); w.append(ico("unload"), el("span", "num", fmtScu(s.unloadN))); t.append(w); }
+  return t;
+}
+function matLine(x) {                                // contract dot, commodity, amount ("?" when unknown)
+  const r = el("div", "mline" + (hlC && x.mid !== hlC ? " faded" : ""));
+  const d = el("i", "dot"); d.style.setProperty("--lc", x.col);
+  const name = el("span", "mname", x.commodity || "—");
+  if (!x.commodity) name.classList.add("unk");
+  r.append(d, name, el("span", "num mamt", x.scu == null ? "?" : fmtScu(x.scu)));
+  return r;
+}
+function sideCol(kind, items, total, shown) {        // LOAD (left) or UNLOAD (right) sub-column of the focused card
+  const c = el("div", "side " + kind), h = el("div", "sideh");
+  h.append(ico(kind), el("span", "lbl", kind === "load" ? "LOAD" : "UNLOAD"));
+  if (total != null) h.append(el("span", "num sidet", total));
+  c.append(h);
+  if (!items.length) { c.append(el("div", "none", "—")); return c; }
+  items.slice(0, shown).forEach(x => c.append(matLine(x)));
+  if (items.length > shown) c.append(el("div", "more", `+${items.length - shown} more`));
+  return c;
+}
+function focusCard(s, qn, manual, nRows, autoS) {
+  const qt = qn && sameName(s.place, qn), here = isHere(s.place);
+  const card = el("div", "fc" + (qt ? " qt" : here ? " here" : ""));
+  const h = el("div", "fch");
+  h.append(...chips(s, qn), el("span", "disp sname grow", s.place));
+  const sides = el("div", "sides");
+  sides.append(sideCol("load", s.pickups, loadTxt(s), nRows), sideCol("unload", s.deliveries, s.unloadN > 0 ? fmtScu(s.unloadN) : null, nRows));
+  if (manual) {                                      // back to the automatic focus (the quantum target when one is set)
+    const b = el("button", "btn chf qtb fcback", qn ? "⌖ QT" : "⌖ AUTO"); b.type = "button";
+    b.setAttribute("aria-label", autoS ? `Focus ${qn ? "the quantum target" : "automatically"}: ${autoS.place}` : "Back to automatic focus");
+    b.onclick = () => { focusManual = null; render(); };
+    h.append(b);
+  }
+  card.append(h, sides);
+  return card;
+}
+function stationRow(s, qn, autoS, D) {
+  const r = el("button", "srow"); r.type = "button";
+  r.append(...chips(s, qn), el("span", "sname grow", s.place), totals(s));
+  if (hlC && s.mids.includes(hlC)) { const i = D.active.findIndex(c => c.id === hlC); r.style.boxShadow = `inset 0 0 0 2px ${colorOf(D.active[i], i)}`; }
+  r.onclick = () => { focusManual = autoS && s.place === autoS.place ? null : s.place; render(); };
+  return r;
+}
+function autoFocus(st, qn) {                         // quantum target, else the station the player is at, else the most to move
+  if (qn) { const s = st.find(s => sameName(s.place, qn)); if (s) return s; }
+  return st.find(s => isHere(s.place)) || st[0] || null;
+}
+function haulBody(P, D, qn) {
+  const st = D.stations, un = D.unplaced, body = P.body;
+  body.className = "hbody";
+  if (!st.length && !un.length) { body.replaceChildren(el("div", "note", "Nothing left to load or unload")); return; }
+  const autoS = autoFocus(st, qn), man = focusManual ? st.find(s => s.place === focusManual) : null;
+  if (focusManual && !man) focusManual = null;
+  const f = man || autoS, others = st.filter(s => s !== f);
+  const L = { f: f ? Math.max(f.pickups.length, f.deliveries.length) : 0, o: others.length, u: un.length };
+  const draw = () => {
+    const nodes = [];
+    if (f) nodes.push(focusCard(f, qn, !!man && man !== autoS, L.f, autoS));
+    others.slice(0, L.o).forEach(s => nodes.push(stationRow(s, qn, autoS, D)));
+    if (others.length > L.o) nodes.push(el("div", "more", `+${others.length - L.o} more station${others.length - L.o > 1 ? "s" : ""}`));
+    un.slice(0, L.u).forEach(x => {                // one row per pickup whose station the game does not give
+      const r = el("div", "unpl" + (hlC && x.mid !== hlC ? " faded" : "")), t = el("span", "lt grow");
+      t.append(el("span", "lplace" + (x.commodity ? "" : " unk"), x.commodity || "—"), el("span", "lmat", "LOAD · station not given by the game"));
+      r.append(ico("load"), dot(x.col), t, el("span", "num mamt", x.scu == null ? "?" : fmtScu(x.scu)));
+      nodes.push(r);
+    });
+    if (un.length > L.u) nodes.push(el("div", "more", `+${un.length - L.u} more to load · station not given`));
+    body.replaceChildren(...nodes);
+  };
+  const steps = [() => L.o > 2 && L.o--, () => L.u > 1 && L.u--, () => L.f > 3 && L.f--, () => L.o > 0 && L.o--, () => L.u > 0 && L.u--, () => L.f > 1 && L.f--];
+  draw();
+  while (overflows(body) && steps.find(fn => fn())) draw();
+}
+function legLine(g, c, D) {                          // CONTRACTS view leg: icon · station / material · done/total
+  const pick = g.action === "pickup";
+  let place = g.place || null, comm = g.commodity || null, amt;
+  if (pick) {
+    const mine = [...D.stations.flatMap(s => s.pickups.filter(p => p.mid === c.id).map(p => ({ ...p, place: s.place }))), ...D.unplaced.filter(p => p.mid === c.id)];
+    const open = arr(c.legs).filter(x => x && x.action === "pickup" && !x.done).length;
+    if (!g.done && open === 1 && mine.length) {
+      const at = mine.find(p => p.place);
+      if (!place && at) place = at.place;
+      if (!comm) comm = [...new Set(mine.map(p => p.commodity).filter(Boolean))].join(", ") || null;
+      amt = mine.every(p => p.scu != null) ? fmtScu(mine.reduce((a, p) => a + p.scu, 0)) : "?";
+    } else amt = g.done ? "✓" : "?";
+  } else amt = num(g.scu_total) ? `${fmtScu(g.scu_done || 0)}/${fmtScu(g.scu_total)}` : "?";
+  const r = el("button", "lrow" + (g.done ? " done" : "")); r.type = "button";
+  const t = el("span", "lt grow"), a = el("span", "lplace", place || "Station not given"), b = el("span", "lmat", comm || "—");
+  if (!place) a.classList.add("unk");
+  t.append(a, b); r.append(ico(pick ? "load" : "unload"), t, el("span", "num lamt", amt));
+  if (place) r.onclick = () => { const st = D.stations.find(s => sameName(s.place, place)), autoS = autoFocus(D.stations, qtName());
+    focusManual = st && st !== autoS ? st.place : null; setHaulMode("haul"); };
+  else r.disabled = true;
+  return r;
+}
+function endedGlyph(e) { return e.status === "complete" ? ["✓", "var(--green)"] : e.status === "failed" ? ["✕", "var(--red)"] : ["⊘", "var(--amber)"]; }
+function contractsBody(P, D) {
+  const body = P.body, top = body.classList.contains("scroll") ? body.scrollTop : 0;
+  body.className = "hbody scroll";
+  const nodes = D.active.map((c, ci) => {
+    const col = colorOf(c, ci), card = el("div", "cc" + (hlC === c.id ? " hl" : hlC ? " faded" : ""));
+    card.style.setProperty("--lc", col);
+    const h = el("button", "cch"); h.type = "button";
+    const t = el("span", "lt grow"), gv = el("span", "lmat");
+    gv.append(c.giver || "—");
+    if (c.source === "telemetry") gv.append(" ", el("span", "tag", "via telemetry"));
+    t.append(el("span", "disp cti", c.title || "—"), gv);
+    const right = el("span", "ccr"), rem = el("span", "tot");
+    rem.append(ico("unload"), el("span", "num", num(c.scu_remaining) ? fmtScu(c.scu_remaining) : "—"));
+    const rw = el("span", "num rew", num(c.reward_auec) ? fmtAuec(c.reward_auec) : "— aUEC");   // reward: only logged at the end today
+    if (!num(c.reward_auec)) rw.classList.add("na");
+    right.append(rem, rw); h.append(t, right);
+    h.setAttribute("aria-pressed", String(hlC === c.id));
+    h.onclick = () => { hlC = hlC === c.id ? null : c.id; render(); };
+    card.append(h, ...arr(c.legs).filter(Boolean).map(g => legLine(g, c, D)));
+    return card;
+  });
+  if (!nodes.length) nodes.push(el("div", "note", "No active contracts"));
+  const recent = (D.ok ? arr(D.mi.ended) : []).filter(e => e && Date.now() - Date.parse(e.ended_at) < 600000);   // ended in the last 10 min
+  if (recent.length) nodes.push(el("div", "lbl endl", "ENDED · LAST 10 MIN"), ...recent.map(e => {
+    const [gl, gc] = endedGlyph(e), r = el("div", "ec"), g = el("b", null, gl); g.style.color = gc; g.setAttribute("aria-label", e.status || "");
+    const w = el("span", "num rew", num(e.reward_auec) ? fmtAuec(e.reward_auec) : "— aUEC");
+    if (num(e.reward_auec) && e.reward_auec > 0) w.style.color = "var(--green)"; else w.classList.add("na");
+    r.append(g, el("span", "grow cti", e.title || "—"), w); return r;
+  }));
+  body.replaceChildren(...nodes);
+  body.scrollTop = top;
+}
+function renderHaulPanel(P) {
+  const D = haulData(), qn = qtName();
+  if (hlC && !D.active.some(c => c.id === hlC)) hlC = null;
+  const sig = JSON.stringify([D.mi, vals().location_hierarchy, qn, focusManual, haulMode, hlC, connected, P.sec.clientWidth,
+    haulMode === "contracts" ? Math.floor(Date.now() / 30000) : 0]);
+  if (sig === P.sig) return;                         // telemetry frames must not rebuild rows under a finger
+  P.sig = sig;
+  P.bH.setAttribute("aria-pressed", String(haulMode === "haul")); P.bC.setAttribute("aria-pressed", String(haulMode === "contracts"));
+  P.cn.textContent = String(num(D.tot.contracts) ? D.tot.contracts : D.active.length);
+  P.lbl.textContent = D.over ? "OVER" : "FREE";
+  P.free.textContent = D.free == null ? "—" : fmtScu(Math.abs(D.free));
+  P.lbl.style.color = P.free.style.color = D.over ? "var(--red)" : "";
+  P.used.textContent = `${fmtScu(D.used)} / ${D.capN == null ? "—" : fmtScu(D.capN)}`;
+  P.used.style.color = D.over ? "var(--red)" : "";
+  P.msg.textContent = D.capN == null ? "Hold size unknown · set it in DETAILS" : ""; P.msg.hidden = D.capN != null;
+  // hold bar: one segment per undelivered drop-off, coloured by contract; overflow striped red past a capacity marker
+  P.bar.replaceChildren(); P.bar.classList.toggle("hl", !!hlC);
+  let acc = 0; const capN = D.capN;
+  D.legs.forEach(x => {
+    const inCap = capN == null ? x.rem : Math.max(0, Math.min(x.rem, capN - acc)), out = x.rem - inCap; acc += x.rem;
+    [[inCap, false], [out, true]].forEach(([w, red]) => { if (w <= 0) return;
+      const sg = el("i", (red ? "red" : "") + (hlC === x.mid ? " on" : "")); sg.style.flex = `${w} 1 0`; sg.style.setProperty("--lc", x.col); P.bar.append(sg); });
+  });
+  if (capN != null && acc < capN) { const sp = el("span"); sp.style.flex = `${capN - acc} 1 0`; P.bar.append(sp); }
+  if (D.over && capN != null && acc > 0) { const mk = el("b"); mk.style.left = `${capN / acc * 100}%`; P.bar.append(mk); }
+  if (haulMode === "contracts") contractsBody(P, D); else haulBody(P, D, qn);
+}
+
+/* ---------- DETAILS overlay (the WP9 page): hold + session + RESET, contracts, manual cargo log ---------- */
+const H = { sig: "" };
+let detailsTimer = 0, selIds = [], resetTimer = 0;   // selected leg ids (screen-only)
+function openDetails() { $("details").hidden = false; H.sig = ""; armDetails(); render(); }
+function closeDetails() { clearTimeout(detailsTimer); $("details").hidden = true; disarmReset(); selIds = []; render(); }
+function armDetails() { clearTimeout(detailsTimer); detailsTimer = setTimeout(closeDetails, 30000); }
+(function buildDetails() {
+  const root = $("details");
+  root.addEventListener("pointerdown", armDetails, true);
+  const m1 = mfd(root, "560px", "HAUL · DETAILS", "", "h1");
+  H.close = el("button", "btn chf keep", "✕ CLOSE"); H.close.type = "button"; H.close.style.padding = "0 18px"; H.close.onclick = closeDetails;
+  m1.head.replaceChild(H.close, m1.sub);
+  H.capLbl = el("div", "lbl", "FREE");
   H.free = el("div", "num"); H.free.style.cssText = "font-size:72px;line-height:76px;color:var(--hi);text-shadow:0 0 14px #5FF3FF55;white-space:nowrap";
   H.bar = el("div"); H.bar.style.cssText = "display:flex;height:56px;flex:none;background:#10283A;position:relative;margin:4px 0";
   H.line = el("div", "meta grow"); H.line.style.flex = "none";
@@ -646,23 +980,18 @@ const LOG_MSG = { not_found: "Game.log not found", unreadable: "Game.log unreada
     if (H.reset.dataset.arm !== "1") { H.reset.dataset.arm = "1"; H.reset.textContent = "CONFIRM RESET"; H.reset.style.cssText += ";background:#33230A;color:#FFD08A;box-shadow:inset 0 0 0 1px var(--amber)";
       resetTimer = setTimeout(disarmReset, 5000); return; }
     disarmReset();
-    try { await postJson("/api/missions/reset", {}); selIds = []; toast("Mission tracking reset"); render(); } catch (e) { toast(`Reset failed: ${e.message}`, true); }
+    try { await postJson("/api/missions/reset", {}); selIds = []; focusManual = null; hlC = null; toast("Mission tracking reset"); render(); } catch (e) { toast(`Reset failed: ${e.message}`, true); }
   };
   m1.sec.append(H.capLbl, H.free, H.bar, H.line, H.status, sh, H.ended, H.reset);
   H.m2 = mfd(root, "flex", "CONTRACTS", "");
   const two = el("div"); two.style.cssText = "display:flex;gap:12px;flex:1;min-height:0";
   H.cols = [el("div", "hcol"), el("div", "hcol")]; two.append(...H.cols); H.m2.sec.append(two);
-  H.m3 = mfd(root, "620px", "DESTINATIONS", "");
-  H.dests = el("div", "hcol"); H.m3.sec.append(H.dests);
+  H.m3 = mfd(root, "620px", "CARGO LOG · MANUAL", "");
+  H.cargo = mkCargo(H.m3.sec);
 })();
 function disarmReset() { clearTimeout(resetTimer); H.reset.dataset.arm = ""; H.reset.textContent = "RESET"; H.reset.style.background = H.reset.style.color = H.reset.style.boxShadow = ""; }
-const PALETTE = ["#5FF3FF", "#FFB23F", "#C8A6FF", "#3BE07F", "#FF7AB6", "#6FA8FF", "#E8E35F", "#FF8A5F"];   // one per contract, same everywhere
-const sameName = (a, b) => { const n = x => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, ""), x = n(a), y = n(b); return !!x && !!y && (x === y || x.includes(y) || y.includes(x)); };
-let selIds = [], resetTimer = 0, haulSig = "";                                // selected leg ids (screen-only)
 const isSel = ids => ids.some(id => selIds.includes(id));
 function selectLegs(ids) { selIds = ids.length === selIds.length && ids.every(id => selIds.includes(id)) ? [] : ids; render(); }
-const colorOf = (g, ci) => PALETTE[(num(g && g.color) ? g.color : ci || 0) % PALETTE.length];
-const remOf = g => Math.max(0, (num(g.scu_total) ? g.scu_total : 0) - (num(g.scu_done) ? g.scu_done : 0));
 const legShare = (g, cap) => num(g.share) ? g.share : num(cap) && cap > 0 ? remOf(g) / cap : null;
 const pctTxt = r => r == null ? "" : Math.round(r * 100) + "%";
 const dot = color => { const d = el("i", "dot"); d.style.setProperty("--lc", color); return d; };
@@ -697,86 +1026,43 @@ function pack(cols, items, noun) {
 function legRow(g, color, cap) {
   const pick = g.action === "pickup", id = g.id != null;
   const d = el("div", "lg" + (g.done ? " done" : "") + (id && isSel([g.id]) ? " sel" : ""));
-  d.append(el("b", pick && !g.done ? "pk" : null, g.done ? "✓" : pick ? "↑" : "▸"),
-    el("span", "grow", [pick ? "PICK UP" : null, g.commodity, g.place].filter(Boolean).join(" · ") || "—"));
+  const i = ico(pick ? "load" : "unload"); if (g.done) i.style.opacity = ".45";
+  d.append(i, el("span", "grow", [g.commodity, g.place].filter(Boolean).join(" · ") || (pick ? "Station not given" : "—")));
   if (!pick && num(g.scu_total)) {
     const q = el("span", "num val fix", `${fmtScu(g.scu_done || 0)}/${fmtScu(g.scu_total)}`); if (g.done) q.style.color = "var(--dim)";
     d.append(q);
     const sh = g.done ? "" : pctTxt(legShare(g, cap));
     if (cap) { const p = el("span", "num meta fix", sh); p.style.cssText = "width:44px;text-align:right"; d.append(p); }
-  }
+  } else if (pick && g.done) { const q = el("span", "fix", "✓"); q.style.cssText = "font-size:22px;color:var(--green)"; d.append(q); }
   if (id) d.onclick = () => selectLegs([g.id]);
   return d;
 }
 function contractCard(c, ci, cap, shown) {
-  const color = colorOf(c, ci), legs = Array.isArray(c.legs) ? c.legs : [];
+  const color = colorOf(c, ci), legs = arr(c.legs);
   const card = el("div", "ct"); card.style.setProperty("--lc", color);
-  const r1 = el("div", "hrow");
-  r1.append(dot(color), el("span", "disp ttl grow", c.title || "—"), el("span", "num val fix", num(c.scu_remaining) ? `${fmtScu(c.scu_remaining)} SCU left` : ""));
+  const r1 = el("div", "hrow"), left = el("span", "num val fix");
+  if (num(c.scu_remaining)) { left.style.cssText = "display:flex;align-items:center;gap:6px"; left.append(ico("unload"), fmtScu(c.scu_remaining)); }
+  r1.append(dot(color), el("span", "disp ttl grow", c.title || "—"), left);
   const r2 = el("div", "hrow meta");
   r2.append(el("span", "grow", [c.giver, c.kind && String(c.kind).replaceAll("_", " ")].filter(Boolean).join(" · ")));
   if (c.source === "telemetry") r2.append(el("span", "tag", "via telemetry"));
-  if (num(c.scu_total) && c.scu_total > 0) r2.append(el("span", "num fix", `${fmtScu(c.scu_done || 0)}/${fmtScu(c.scu_total)} SCU`));
+  if (num(c.scu_total) && c.scu_total > 0) r2.append(el("span", "num fix", `${fmtScu(c.scu_done || 0)}/${fmtScu(c.scu_total)}`));
   card.append(r1, r2, ...legs.slice(0, shown).map(g => legRow(g, color, cap)));
   if (legs.length > shown) card.append(el("div", "more legs-cut", `+${legs.length - shown} more legs`));
   return card;
 }
-function materialRow(m) {                     // {name, scu, n, cols, ids}
-  const r = el("div", "lg mat" + (isSel(m.ids) ? " sel" : "")); r.style.setProperty("--lc", m.cols[0]);
-  r.append(...m.cols.map(dot), el("span", "grow", m.name + (m.n > 1 ? ` ×${m.n}` : "")), el("span", "num val fix", `${fmtScu(m.scu)} SCU`));
-  if (m.ids.length) r.onclick = () => selectLegs(m.ids);
-  return r;
-}
-function materials(entries) {                 // entries {name, scu, col, id} grouped by material, largest first
-  const by = new Map();
-  entries.forEach(e => {
-    const m = by.get(e.name) || { name: e.name, scu: 0, n: 0, cols: [], ids: [] }; by.set(e.name, m);
-    m.scu += e.scu; m.n++; if (!m.cols.includes(e.col)) m.cols.push(e.col); if (e.id != null) m.ids.push(e.id);
-  });
-  return [...by.values()].sort((a, b) => b.scu - a.scu);
-}
-const addRows = (box, mats, shown) => { box.append(...mats.slice(0, shown).map(materialRow)); if (mats.length > shown) box.append(el("div", "more legs-cut", `+${mats.length - shown} more materials`)); };
-function deliverCard(dest, shown, mats) {
-  const box = el("div", "ct deliver");
-  const lbl = el("div", "lbl", "DELIVER AT"); lbl.style.color = "var(--green)";
-  const hd = el("div", "hrow"), place = el("span", "disp ttl grow", dest.name || "—"); place.style.fontSize = "24px";
-  const hero = el("span", "num fix", fmtScu(num(dest.scu) ? dest.scu : 0)); hero.style.cssText = "font-size:64px;line-height:64px;color:var(--green)";
-  const unit = el("span", "fix", "SCU"); unit.style.cssText = "font-size:22px;color:var(--green);align-self:flex-end";
-  hd.append(place, hero, unit); box.append(lbl, hd); addRows(box, mats, shown);
-  return box;
-}
-function destSection(d, capN, here, shown) {
-  const box = el("div", "ct" + (here ? " here" : "")), share = capN ? d.scu / capN : null;
-  const hd = el("div"); hd.style.cssText = "height:56px;display:flex;flex-direction:column;justify-content:center;gap:6px";
-  const r = el("div", "hrow");
-  r.append(el("span", "disp ttl grow", d.place));
-  if (here) { const h = el("span", "meta fix", "◂ YOU ARE HERE"); h.style.color = "var(--green)"; r.append(h); }
-  r.append(el("span", "num val fix", `${fmtScu(d.scu)} SCU`));
-  if (share != null) { const p = el("span", "num meta fix", pctTxt(share)); p.style.cssText = "width:48px;text-align:right"; r.append(p); }
-  const track = el("div"); track.style.cssText = "height:5px;background:#10283A";
-  const fill = el("div"); fill.style.cssText = `height:100%;width:${share == null ? 0 : Math.min(100, share * 100)}%;background:${here ? "var(--green)" : "var(--cyan)"}`;
-  track.append(fill); hd.append(r, track); box.append(hd); addRows(box, d.mats, shown);
-  return box;
-}
-function renderHaul(linkTxt, linkCol) {
-  const mi = snap.missions || null, status = mi ? mi.status : null, okLog = status === "ok";
-  const here = (vals().location_hierarchy || []).map(x => String(x).toLowerCase());
-  const sig = JSON.stringify([mi, here, selIds, linkTxt, connected]);       // telemetry frames must not rebuild the rows under a finger
-  if (sig === haulSig) return;
-  haulSig = sig;
-  const active = okLog && Array.isArray(mi.active) ? mi.active : [], ended = okLog && Array.isArray(mi.ended) ? mi.ended : [];
-  const tot = (okLog && mi.totals) || {}, cp = okLog ? mi.capacity : null;
-  const msg = !mi ? "Waiting for mission data" : LOG_MSG[status] || (okLog ? "" : "Mission data unavailable");
-  const capN = cp && num(cp.capacity_scu) ? cp.capacity_scu : null, over = !!cp && cp.over === true;
-  const lg = [];   // undelivered dropoff legs with their contract colour
-  active.forEach((c, ci) => (Array.isArray(c.legs) ? c.legs : []).forEach(g => { if (g.action === "dropoff" && !g.done && remOf(g) > 0) lg.push({ g, col: colorOf(c, ci), rem: remOf(g) }); }));
+function renderDetails() {
+  paintCargo(H.cargo);
+  const D = haulData(), mi = D.mi, okLog = D.ok;
+  const sig = JSON.stringify([mi, selIds, connected]);
+  if (sig === H.sig) return;
+  H.sig = sig;
+  const active = D.active, ended = okLog ? arr(mi.ended) : [], tot = D.tot, capN = D.capN, over = D.over, lg = D.legs;
+  const msg = !mi ? "Waiting for mission data" : LOG_MSG[D.status] || (okLog ? "" : "Mission data unavailable");
   selIds = selIds.filter(id => lg.some(x => x.g.id === id));
-  $("view-haul").classList.toggle("dim-others", selIds.length > 0);
-
-  // Zone A: free SCU, hold bar, session
-  const free = cp && num(cp.free_scu) ? cp.free_scu : null;
-  H.capLbl.textContent = over ? "OVER CAPACITY · SCU" : "FREE SCU";
-  H.free.textContent = free == null ? "—" : over ? `OVER BY ${fmtScu(Math.abs(free))}` : fmtScu(free);
+  $("details").classList.toggle("dim-others", selIds.length > 0);
+  H.capLbl.textContent = over ? "OVER CAPACITY" : "FREE";
+  H.free.textContent = !okLog || D.free == null ? "—" : over ? `OVER BY ${fmtScu(Math.abs(D.free))}` : fmtScu(D.free);
   H.capLbl.style.color = H.free.style.color = over ? "var(--red)" : "";
   const legTot = lg.reduce((x, y) => x + y.rem, 0), basis = Math.max(capN || 0, legTot);
   H.bar.replaceChildren();
@@ -787,70 +1073,36 @@ function renderHaul(linkTxt, linkCol) {
       if (w <= 0) return;
       const sg = el("button", "seg" + (red ? " red" : "") + (isSel([x.g.id]) ? " sel" : "")); sg.type = "button";
       sg.style.flex = `${w} 1 0`; sg.style.setProperty("--lc", x.col);
-      sg.setAttribute("aria-label", `${x.g.place || "?"} ${x.g.commodity || ""} ${fmtScu(x.rem)} SCU`); sg.onclick = () => selectLegs([x.g.id]); H.bar.append(sg);
+      sg.setAttribute("aria-label", `${x.g.place || "?"} ${x.g.commodity || ""} ${fmtScu(x.rem)}`); sg.onclick = () => selectLegs([x.g.id]); H.bar.append(sg);
     });
   });
   if (capN != null && legTot < capN) { const sp = el("div"); sp.style.flex = `${capN - legTot} 1 0`; H.bar.append(sp); }
   if (over && capN != null && basis > 0) { const mk = el("div"); mk.style.cssText = `position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--hi);left:${capN / basis * 100}%;pointer-events:none`; H.bar.append(mk); }
-  const used = num(tot.scu_remaining) ? tot.scu_remaining : okLog ? legTot : null;
-  H.line.textContent = `USED ${used == null ? "—" : fmtScu(used)} · CAP ${capN == null ? "—" : fmtScu(capN)} SCU · ` +
-    (cp ? cp.ship_name || cp.class_name || "—" : okLog ? "No ship or capacity known" : "—");
+  H.line.textContent = okLog ? `USED ${fmtScu(D.used)} · CAP ${capN == null ? "—" : fmtScu(capN)} · ` + (D.cp ? D.cp.ship_name || D.cp.class_name || "—" : "No ship or capacity known") : "";
   H.status.textContent = msg; H.status.hidden = !msg;
   H.reset.disabled = !connected;
   H.earn.textContent = okLog ? fmtAuec(num(tot.earned_auec) ? tot.earned_auec : 0) : "—";
   H.ended.replaceChildren();
   if (okLog && !ended.length) H.ended.append(emptyNote("No contract ended yet"));
   ended.slice(0, 3).forEach(e => {
-    const st = e.status === "complete" ? ["✓", "var(--green)"] : e.status === "failed" ? ["✕", "var(--red)"] : ["⊘", "var(--amber)"];
-    const r = el("div", "hrow"); r.style.cssText = "height:30px;font-size:16px";
+    const st = endedGlyph(e), r = el("div", "hrow"); r.style.cssText = "height:30px;font-size:16px";
     const g = el("b", "fix", st[0]); g.style.cssText = `width:18px;color:${st[1]};font-family:var(--mono)`; g.title = e.status || "";
     g.setAttribute("aria-label", e.status || "");
     const w = el("span", "num fix", num(e.reward_auec) ? fmtAuec(e.reward_auec) : "—"); w.style.color = num(e.reward_auec) ? "var(--green)" : "var(--mute)";
     r.append(g, el("span", "grow", e.title || "—"), w); H.ended.append(r);
   });
-
-  // Zone B: contract cards, left column then right
   H.m2.sub.textContent = okLog ? `${num(tot.contracts) ? tot.contracts : active.length} ACTIVE` : "";
   H.cols.forEach(c => c.replaceChildren());
   if (!okLog) H.cols[0].append(emptyNote(msg, "var(--amber)"));
   else if (!active.length) H.cols[0].append(emptyNote("No active contracts"));
-  else pack(H.cols, active.map((c, i) => ({ size: (c.legs || []).length, build: k => contractCard(c, i, capN, k) })), "contract");
-
-  // Zone C: quantum destination card, then one section per other destination, largest first
-  H.m3.sub.textContent = linkTxt; H.m3.sub.style.color = linkCol;
-  H.dests.replaceChildren();
-  if (!okLog) { H.dests.append(emptyNote(msg, "var(--amber)")); return; }
-  const dest = mi.destination && typeof mi.destination === "object" ? mi.destination : null;
-  if (dest) {
-    const mats = materials((Array.isArray(dest.items) ? dest.items : []).map(it => ({ name: it.commodity || "—", scu: num(it.scu) ? it.scu : 0, col: colorOf(it), id: null })));
-    mats.forEach(m => { m.ids = lg.filter(x => sameName(dest.name, x.g.place) && (x.g.commodity || "—") === m.name).map(x => x.g.id); });
-    for (let k = mats.length; k >= 0; k--) {
-      H.dests.replaceChildren(deliverCard(dest, k, mats));
-      if (!overflows(H.dests)) break;
-    }
-  }
-  const places = new Map();
-  lg.forEach(x => {
-    const place = x.g.place || "—";
-    if (dest && sameName(dest.name, place)) return;                        // already in the DELIVER AT card
-    const d = places.get(place) || { place, scu: 0, entries: [] }; places.set(place, d);
-    d.scu += x.rem; d.entries.push({ name: x.g.commodity || "—", scu: x.rem, col: x.col, id: x.g.id });
-  });
-  const list = [...places.values()].sort((a, b) => b.scu - a.scu);
-  if (!list.length && !dest) H.dests.append(emptyNote("Nothing left to deliver"));
-  pack([H.dests], list.map(d => {
-    d.mats = materials(d.entries);
-    const at = here.some(h => h === d.place.toLowerCase() || h.includes(d.place.toLowerCase()));
-    return { size: d.mats.length, build: k => destSection(d, capN, at, k) };
-  }), "destination");
+  else pack(H.cols, active.map((c, i) => ({ size: arr(c.legs).length, build: k => contractCard(c, i, capN, k) })), "contract");
 }
 
 /* ---------- view tabs ---------- */
 const tabs = el("div"); tabs.style.cssText = "display:flex;gap:6px";
-let haulSel = false;   // HAUL is a manual choice: it stays until the pilot taps SHIP or ON FOOT (the 20 s peek rule only covers those two)
-const tabBtns = [["ship", "SHIP"], ["on_foot", "ON FOOT"], ["haul", "HAUL"]].map(([id, l]) => {
+const tabBtns = [["ship", "SHIP"], ["on_foot", "ON FOOT"]].map(([id, l]) => {
   const b = el("button", "btn chf tab", l); b.type = "button"; b.dataset.view = id;
-  b.onclick = () => { clearTimeout(peekTimer); if (id === "haul") { haulSel = true; peek = null; render(); return; } haulSel = false; if (id === autoView()) peek = null; else { peek = id; peekTimer = setTimeout(() => { peek = null; render(); }, 20000); } render(); };
+  b.onclick = () => { clearTimeout(peekTimer); if (id === autoView()) peek = null; else { peek = id; peekTimer = setTimeout(() => { peek = null; render(); }, 20000); } render(); };
   tabs.append(b); return b;
 });
 
@@ -861,16 +1113,25 @@ function render() {
   const auto = autoView();
   if (lastAuto !== null && auto !== lastAuto) { peek = null; clearTimeout(peekTimer); }
   lastAuto = auto;
-  const view = haulSel ? "haul" : shownView();
+  const view = shownView();
+  const qn = qtName();
+  if (qn && qn !== lastQt) focusManual = null;   // a new quantum target returns to automatic focus
+  if (qn) lastQt = qn;
   $("stage").classList.toggle("dim", !ok);
   $("banner").hidden = ok;
   const [bt, bs] = BANNERS[link] || BANNERS.down;
   if (!ok) $("banner").replaceChildren(bt, ...(bs ? [el("small", null, bs)] : []));
-  $("view-ship").hidden = view !== "ship"; $("view-foot").hidden = view !== "on_foot"; $("view-haul").hidden = view !== "haul";
-  (view === "ship" ? S.slot1 : view === "haul" ? H.slot1 : F.slot1).append(tabs);
-  tabBtns.forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.view === view)); b.title = peek && !haulSel ? "Peeking: returns to auto in 20 s" : ""; });
+  $("view-ship").hidden = view !== "ship"; $("view-foot").hidden = view !== "on_foot";
+  (view === "ship" ? S.slot1 : F.slot1).append(tabs);
+  tabBtns.forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.view === view)); b.title = peek ? "Peeking: returns to auto in 20 s" : ""; });
   const linkTxt = ok ? "● LIVE" : "○ " + bt.toUpperCase(), linkCol = ok ? "var(--green)" : "var(--amber)";
-  if (view === "ship") renderShip(v, a, q, ok, linkTxt, linkCol); else if (view === "haul") renderHaul(linkTxt, linkCol); else renderFoot(v, linkTxt, linkCol);
+  if (view === "ship") renderShip(v, a, q, ok, linkTxt, linkCol); else renderFoot(v, linkTxt, linkCol);
+  const hp = view === "ship" ? S : F, on = haulActive();
+  hp.m5.sec.hidden = on; hp.haul.sec.hidden = !on;
+  if (on) renderHaulPanel(hp.haul);
+  const mi = snap.missions, lm = !mi ? (connected ? "Waiting for mission data" : "") : LOG_MSG[mi.status] || "";
+  hp.m5.sub.textContent = lm; hp.m5.sub.style.color = "var(--amber)";
+  if (!$("details").hidden) renderDetails();
 }
 function renderShip(v, a, q, ok, linkTxt, linkCol) {
   const sysOn = POWER.filter(([, k]) => v[k] === true).length;
@@ -1007,7 +1268,11 @@ function renderQuantum(q, ok) {
   const f = get("fuel_percent"); set(Q.fuel, "fuel", f == null ? null : f + "%");
   const md = snap.missions && snap.missions.status === "ok" ? snap.missions.destination : null;
   Q.unl.hidden = !md || !num(md.scu);
-  if (md && num(md.scu)) { const n = new Set((md.items || []).map(i => i.mission_id)).size || (md.items || []).length; Q.unl.textContent = `Unload here: ${fmtScu(md.scu)} SCU` + (n ? ` · ${n} contract${n > 1 ? "s" : ""}` : ""); }
+  if (md && num(md.scu)) {   // unload icon + amount, no unit text
+    const n = new Set((md.items || []).map(i => i.mission_id)).size || (md.items || []).length, v = el("span", "num", fmtScu(md.scu));
+    v.style.cssText = "font-size:22px;color:#9CF0C3";
+    Q.unl.replaceChildren(ico("unload"), v, el("span", null, "to unload here" + (n ? ` · ${n} contract${n > 1 ? "s" : ""}` : "")));
+  }
   Q.engage.disabled = !canPress("v_toggle_qdrive_engagement");
   Q.engage.textContent = st === "TRAVELING" || st === "ALIGNING" ? "DISENGAGE" : "ENGAGE QT";
 }
