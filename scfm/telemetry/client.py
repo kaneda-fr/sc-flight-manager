@@ -39,7 +39,27 @@ class TelemetryClient:
         self._task: asyncio.Task | None = None
         self._passphrase = passphrase
         self._credentials_changed = asyncio.Event()
+        self._retry = asyncio.Event()
         self._call = None
+
+    def retry_now(self) -> None:
+        """Skip the backoff, or the wait for new credentials, and reconnect now (the
+        "Check now" button). Harmless while streaming."""
+        self._retry.set()
+
+    async def _pause(self, delay: float | None) -> None:
+        """Wait `delay` s (forever if None), or until retry_now / new credentials."""
+        waits = [asyncio.ensure_future(self._retry.wait()),
+                 asyncio.ensure_future(self._credentials_changed.wait())]
+        sleeper = asyncio.ensure_future(self._sleep(delay)) if delay is not None else None
+        pending = waits + ([sleeper] if sleeper else [])
+        try:
+            await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+            if sleeper is not None and sleeper.done():
+                sleeper.result()          # a cancellation raised by the sleep still escapes
+        finally:
+            for t in pending:
+                t.cancel()
 
     def set_passphrase(self, passphrase: str) -> None:
         """Keep credentials in memory, and reconnect on an explicit user update."""
@@ -59,6 +79,7 @@ class TelemetryClient:
         delay = BACKOFF_MIN
         while True:
             self._credentials_changed.clear()
+            self._retry.clear()
             self._set_link("down")
             try:
                 if await self._stream_once():
@@ -73,13 +94,13 @@ class TelemetryClient:
                 log.debug("telemetry stream: %s", e.code())
                 if e.code() == grpc.StatusCode.UNAUTHENTICATED:
                     self._set_link("auth_required")
-                    await self._credentials_changed.wait()
+                    await self._pause(None)
                     delay = BACKOFF_MIN
                     continue
             except Exception:  # noqa: BLE001 - retried, never fatal; but a bug must leave a trace
                 log.exception("telemetry stream failed")
             self._set_link("down")
-            await self._sleep(delay)
+            await self._pause(delay)
             delay = min(delay * 2, BACKOFF_MAX)
 
     async def _stream_once(self) -> bool:

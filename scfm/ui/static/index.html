@@ -79,6 +79,8 @@
   #credentials input { flex:1; min-width:140px; }
   #credentials button { cursor:pointer; }
   #auth-message { margin:8px 0 0; }
+  #check-now { font:inherit; border:1px solid var(--line); border-radius:6px; padding:5px 12px; background:var(--bg); color:var(--ink); cursor:pointer; }
+  #check-now:disabled { color:var(--dim); cursor:progress; }
   @media (max-width:760px) {
     main { grid-template-columns:1fr; padding:12px; }
     main > div:last-child { grid-row:1; }
@@ -99,6 +101,10 @@
   <span id="link" class="pill">connecting…</span>
   <span id="tlm" class="pill" title="game telemetry link">telemetry —</span>
   <span id="overall" class="pill">—</span>
+  <span id="check-area" style="margin-left:auto; display:flex; gap:10px; align-items:center">
+    <small id="checked-at" class="hint" style="margin:0"></small>
+    <button id="check-now" type="button" title="Re-check the game, devices, Xeneon Edge and telemetry now">Check now</button>
+  </span>
 </header>
 <main>
   <div style="display:grid; gap:16px; align-content:start">
@@ -319,8 +325,29 @@ document.getElementById("auth-form").onsubmit = async ev => {
   } catch (e) { note.textContent = `Connection setup failed: ${e.message}`; }
   finally { button.disabled = false; }
 };
+let checkPending = null;          // request number the last press is waiting for
+function renderCheck(c) {
+  const btn = document.getElementById("check-now"), note = document.getElementById("checked-at");
+  if (checkPending !== null && c && c.request >= checkPending) checkPending = null;
+  btn.disabled = checkPending !== null;
+  btn.textContent = checkPending !== null ? "Checking…" : "Check now";
+  if (c && c.at) note.textContent = `last check ${new Date(c.at * 1000).toLocaleTimeString()}`;
+}
+document.getElementById("check-now").onclick = async () => {
+  const note = document.getElementById("checked-at");
+  checkPending = Infinity;       // until the server says which request this is
+  renderCheck(last.checked);
+  try {
+    const r = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    if (!r.ok) throw new Error((await r.text()) || r.statusText);
+    const n = (await r.json()).request;
+    checkPending = n;
+    renderCheck(last.checked);     // the tick may already have been published
+  } catch (e) { checkPending = null; renderCheck(last.checked); note.textContent = `check failed: ${e.message}`; }
+};
 function render(s) {
   last = s;
+  renderCheck(s.checked);
   if (s.quantum?.received_at !== travelReceipt) {
     travelReceipt = s.quantum?.received_at;
     travelSeenAt = performance.now();

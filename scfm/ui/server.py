@@ -2,7 +2,7 @@
 
 Binds 127.0.0.1 and refuses requests whose Host header is not a loopback name,
 so a web page in a browser cannot reach it through DNS rebinding. The write
-endpoints (page, identify, LED mapping and telemetry passphrase) share one guard: they refuse a
+endpoints (page, identify, LED mapping, telemetry passphrase, actions and check-now) share one guard: they refuse a
 non-loopback Origin and any body that is not application/json (CSRF: a foreign page can send a form POST to
 127.0.0.1 without a CORS preflight, but it cannot make it JSON or hide its
 Origin). That matters most once phase B adds endpoints that inject game input.
@@ -99,7 +99,8 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
              on_identify: Callable[[str, int], None] | None = None,
              on_ledmap: Callable[[str, str, int | None], None] | None = None,
              on_passphrase: Callable[[str], None] | None = None,
-             on_action: Callable[[str], Awaitable[str]] | None = None) -> web.Application:
+             on_action: Callable[[str], Awaitable[str]] | None = None,
+             on_check: Callable[[], int | None] | None = None) -> web.Application:
     async def page(_request):
         return web.FileResponse(STATIC / "index.html")
 
@@ -182,13 +183,18 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
             raise web.HTTPConflict(text=str(e)) from None
         return web.json_response({"result": result})
 
+    async def check(request):
+        await _json_body(request, on_check is not None)
+        return web.json_response({"request": on_check()}, status=202)
+
     app = web.Application(middlewares=[_loopback_only])
     app.add_routes([web.get("/", page), web.get("/cockpit", cockpit),
                     web.get("/api/status", status),
                     web.get("/api/events", events), web.post("/api/page", set_page),
                     web.post("/api/identify", identify), web.post("/api/ledmap", set_ledmap),
                     web.post("/api/telemetry/passphrase", set_passphrase),
-                    web.post("/api/action", trigger_action)])
+                    web.post("/api/action", trigger_action),
+                    web.post("/api/check", check)])
     return app
 
 
@@ -197,10 +203,11 @@ async def serve(hub: StatusHub, port: int = 0,
                 on_identify: Callable[[str, int], None] | None = None,
                 on_ledmap: Callable[[str, str, int | None], None] | None = None,
                 on_passphrase: Callable[[str], None] | None = None,
-                on_action: Callable[[str], Awaitable[str]] | None = None
+                on_action: Callable[[str], Awaitable[str]] | None = None,
+                on_check: Callable[[], int | None] | None = None
                 ) -> tuple[web.AppRunner, int]:
     """Start on 127.0.0.1; port 0 picks a free one. Returns (runner, port)."""
-    runner = web.AppRunner(make_app(hub, on_page, on_identify, on_ledmap, on_passphrase, on_action))
+    runner = web.AppRunner(make_app(hub, on_page, on_identify, on_ledmap, on_passphrase, on_action, on_check))
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", port)
     await site.start()

@@ -188,3 +188,44 @@ def test_profile_lookup_runs_off_the_loop(tmp_path):
     env, game = make(tmp_path, "x", profile_finder=finder)
     run(env.core.on_report(game.rep()))
     assert seen and seen[0] is not threading.main_thread()
+
+
+# ---- Check now ----
+
+def test_check_now_rereads_the_profile_even_when_the_stamp_is_unchanged(tmp_path):
+    env, game = make(tmp_path, "old")
+    run(env.core.on_report(game.rep()))
+    env.core.on_link("auth_required")
+    game.write("new")                                  # same-looking stamp is not relied on
+    run(env.core.check_now())
+    assert env.clients[0].passphrases == ["old", "new"]
+
+
+def test_check_now_never_overrides_a_manual_passphrase(tmp_path):
+    env, game = make(tmp_path, "fromfile")
+    env.core.set_passphrase("typed")
+    run(env.core.on_report(game.rep()))
+    env.core.on_link("auth_required")
+    game.write("other")
+    run(env.core.check_now())
+    assert env.clients[0].passphrases == ["typed"]
+
+
+def test_check_now_wakes_a_down_or_auth_required_client_only(tmp_path):
+    env, game = make(tmp_path, "pw")
+    run(env.core.on_report(game.rep()))
+    c = env.clients[0]
+    c.retries = 0
+    c.retry_now = lambda: setattr(c, "retries", c.retries + 1)
+    for link, expected in (("down", 1), ("auth_required", 2), ("live", 2), ("waiting", 2)):
+        env.core.on_link(link)
+        run(env.core.check_now())
+        assert c.retries == expected, link
+
+
+def test_check_now_without_client_or_retry_hook_is_harmless(tmp_path):
+    env, game = make(tmp_path, "pw")
+    run(env.core.check_now())                          # no client yet
+    run(env.core.on_report(game.rep()))
+    env.core.on_link("down")
+    run(env.core.check_now())                          # FakeClient has no retry_now

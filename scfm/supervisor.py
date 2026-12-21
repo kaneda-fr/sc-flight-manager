@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -31,7 +32,15 @@ class Supervisor:
                  on_level: Callable[[str], None] | None = None,
                  on_report: Callable | None = None,
                  on_devices: Callable | None = None,
-                 scan_xeneon: Callable[[], dict] = scan_xeneon) -> None:
+                 scan_xeneon: Callable[[], dict] = scan_xeneon,
+                 on_check: Callable | None = None,
+                 on_xeneon: Callable[[dict], None] | None = None,
+                 clock: Callable[[], float] = time.time) -> None:
+        self._on_check, self._on_xeneon, self._clock = on_check, on_xeneon, clock
+        self._requests = 0              # "Check now" presses
+        self._notified = 0              # presses on_check has already been told about
+        self._wake = asyncio.Event()
+        self._tick_lock = asyncio.Lock()
         self._scan_xeneon = scan_xeneon
         self._on_report, self._on_devices = on_report, on_devices
         self.hub, self.cache_dir, self.reqs = hub, cache_dir, reqs
@@ -43,7 +52,20 @@ class Supervisor:
     def request_reprobe(self) -> None:
         self._force = True
 
+    def check_now(self) -> int:
+        """Run a tick at once instead of waiting for the interval. Call on the loop thread.
+        Presses coalesce; returns the request number, which `checked.request` reaches
+        once a tick that started after the press has finished."""
+        self._requests += 1
+        self._wake.set()
+        return self._requests
+
     async def tick(self) -> None:
+        async with self._tick_lock:      # never two ticks at once
+            await self._tick()
+
+    async def _tick(self) -> None:
+        handled = self._requests
         exe = await asyncio.to_thread(self._find_exe)
         if exe is None:
             self._last_key = None
@@ -67,11 +89,14 @@ class Supervisor:
         self.hub.publish(devices=devices_status(devices))
         await self._notify(self._on_devices, devices)
         try:
-            self.hub.publish(xeneon=await asyncio.to_thread(self._scan_xeneon))
+            xeneon = await asyncio.to_thread(self._scan_xeneon)
+            self.hub.publish(xeneon=xeneon)
+            await self._notify(self._on_xeneon, xeneon)
         except Exception:  # noqa: BLE001 - optional hardware; retried next tick
             log.exception("xeneon scan failed")
         if self._on_level:
             self._on_level(overall(self.hub.snapshot()))
+        self.hub.publish(checked={"at": self._clock(), "request": handled})
 
     @staticmethod
     async def _notify(callback, arg) -> None:
@@ -87,5 +112,12 @@ class Supervisor:
 
     async def run_forever(self, interval: float = 5.0) -> None:
         while True:
+            self._wake.clear()
+            if self._requests != self._notified:
+                self._notified = self._requests
+                await self._notify(self._on_check, None)
             await self.tick()
-            await asyncio.sleep(interval)
+            try:
+                await asyncio.wait_for(self._wake.wait(), interval)
+            except TimeoutError:
+                pass

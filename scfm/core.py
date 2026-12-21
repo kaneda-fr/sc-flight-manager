@@ -363,6 +363,18 @@ class Core:
             return
         self._apply_passphrase(found.passphrase, f"profile: {channel_name(found.path)}")
 
+    async def check_now(self) -> None:
+        """The "Check now" button: look for a (regenerated) passphrase in the game profile
+        and make a client that is down or refused retry at once, instead of waiting for
+        its backoff. A manual passphrase is never replaced."""
+        if self._closed or self._link == "live":
+            return
+        if self._exe is not None and self._source != "manual":
+            await self._reload_profile(force=True)
+        retry = getattr(self._client, "retry_now", None)
+        if retry is not None and self._link in ("down", "auth_required"):
+            retry()
+
     async def _recheck_profile(self) -> None:
         """While the game rejects our credentials, pick up a regenerated passphrase."""
         if self._link != "auth_required" or self._source == "manual" or self._exe is None:
@@ -371,10 +383,14 @@ class Core:
         if now - self._profile_checked < PROFILE_RECHECK:
             return
         self._profile_checked = now
+        await self._reload_profile(force=False)
+
+    async def _reload_profile(self, force: bool) -> None:
         try:
-            stamp = await asyncio.to_thread(self._profile_stamper, self._exe)
-            if stamp == self._profile_stamp:
-                return
+            if not force:
+                stamp = await asyncio.to_thread(self._profile_stamper, self._exe)
+                if stamp == self._profile_stamp:
+                    return
             found = await asyncio.to_thread(self._profile_finder, self._exe)
         except Exception:  # noqa: BLE001
             log.exception("re-reading the telemetry profile failed")

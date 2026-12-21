@@ -17,6 +17,7 @@ Run `scfm` on the Windows box to verify the threading and the tray colours.
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Callable
 
 log = logging.getLogger(__name__)
@@ -40,6 +41,8 @@ class Shell:
         self.url, self._on_reprobe, self._start_hidden = url, on_reprobe, start_hidden
         self._cockpit_url, self._cockpit_spec = cockpit_url, cockpit_spec   # spec None: no Xeneon
         self._cockpit_window = None
+        self._cockpit_offered = cockpit_spec is not None   # opened (or opening) once per run
+        self._lock = threading.Lock()
         self._level = "starting"
         self._icon = None
         self._window = None
@@ -63,17 +66,42 @@ class Shell:
         if self._window is not None:
             self._window.destroy()
 
+    def update_xeneon(self, xeneon_status) -> None:
+        """A Xeneon scan result, from the core thread (supervisor tick or Check now). The
+        first time a display shows up after startup, open the cockpit on it; never again
+        on its own, so a window the user closed stays closed. UNTESTED (needs pywebview);
+        the decision is the tested `scfm.ui.placement.cockpit_to_open`."""
+        from scfm.ui.placement import cockpit_to_open
+        with self._lock:
+            spec = cockpit_to_open(xeneon_status, self._cockpit_offered)
+            if spec is None or self._quitting:
+                return
+            self._cockpit_spec, self._cockpit_offered = spec, True
+        if self._icon is not None:
+            self._icon.update_menu()    # shows the "Open cockpit" item
+            # pywebview is up (run() started the icon first); create_window may be called
+            # from a non-main thread once webview.start() runs. Off the core loop: it can block.
+            threading.Thread(target=self.open_cockpit, name="scfm-cockpit", daemon=True).start()
+        # else: run() has not started yet and opens the cockpit itself from the stored spec
+
     def open_cockpit(self) -> None:
         """Open (or reopen) the cockpit on the detected Xeneon. No-op when none was found."""
         import webview
         spec = self._cockpit_spec
         if spec is None or self._cockpit_url is None or self._quitting:
             return
-        if self._cockpit_window is not None:
-            return                      # already open
-        win = webview.create_window("SC Flight Manager · Cockpit", self._cockpit_url,
-                                    x=spec.x, y=spec.y, width=spec.width, height=spec.height,
-                                    frameless=True, easy_drag=False)
+        with self._lock:
+            if self._cockpit_window is not None:
+                return                  # already open
+            self._cockpit_window = True  # reserve: two callers must not both create it
+        try:
+            win = webview.create_window("SC Flight Manager · Cockpit", self._cockpit_url,
+                                        x=spec.x, y=spec.y, width=spec.width, height=spec.height,
+                                        frameless=True, easy_drag=False)
+        except Exception:  # noqa: BLE001 - the tray item can try again
+            self._cockpit_window = None
+            log.exception("opening the cockpit window failed")
+            return
         self._cockpit_window = win
 
         def on_closed():
@@ -100,7 +128,7 @@ class Shell:
         menu = pystray.Menu(
             pystray.MenuItem("Open", lambda *_: window.show(), default=True),
             pystray.MenuItem("Open cockpit", lambda *_: self.open_cockpit(),
-                             visible=self._cockpit_spec is not None),
+                             visible=lambda _item: self._cockpit_spec is not None),
             pystray.MenuItem("Reprobe game", lambda *_: self._on_reprobe()),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Quit", lambda *_: self.quit()),

@@ -57,7 +57,9 @@ def main(argv=None) -> None:
     sup = Supervisor(hub, args.cache, PHASE_A + COCKPIT + ACTIONS,
                      find_exe=(lambda: args.exe) if args.exe else running_exe,
                      on_level=lambda level: shell.set_level(level) if shell else None,
-                     on_report=core.on_report, on_devices=core.on_devices)
+                     on_report=core.on_report, on_devices=core.on_devices,
+                     on_check=lambda _: core.check_now(),
+                     on_xeneon=lambda x: shell.update_xeneon(x) if shell else None)
 
     loop = asyncio.new_event_loop()
     threading.Thread(target=loop.run_forever, name="scfm-core", daemon=True).start()
@@ -66,7 +68,8 @@ def main(argv=None) -> None:
         _runner, port = await serve(hub, args.port, on_page=core.set_page,
                                   on_identify=core.identify, on_ledmap=core.set_led_id,
                                   on_passphrase=core.set_passphrase,
-                                  on_action=core.trigger_action)
+                                  on_action=core.trigger_action,
+                                  on_check=sup.check_now)
         loop.create_task(core.run_tick())
         loop.create_task(sup.run_forever())
         return port

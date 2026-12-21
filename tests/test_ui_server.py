@@ -331,3 +331,36 @@ def test_cockpit_page_refuses_a_foreign_host():
         finally:
             await c.close()
     assert run(go()) == 403
+
+
+# ---- /api/check ----
+
+def test_check_endpoint_returns_202_and_calls_back():
+    seen = []
+
+    def cb():
+        seen.append(1)
+        return 7
+    assert post_to("/api/check", {}, on_check=cb) == 202
+    assert seen == [1]
+
+
+def test_check_endpoint_returns_the_request_number():
+    async def go():
+        c = TestClient(TestServer(make_app(StatusHub(), on_check=lambda: 3)))
+        await c.start_server()
+        try:
+            r = await c.post("/api/check", json={})
+            return r.status, await r.json()
+        finally:
+            await c.close()
+    assert run(go()) == (202, {"request": 3})
+
+
+def test_check_endpoint_uses_the_same_origin_and_json_guards():
+    seen = []
+    cb = lambda: seen.append(1)  # noqa: E731
+    assert post_to("/api/check", {}, on_check=cb, headers={"Origin": "http://evil.example"}) == 403
+    assert post_to("/api/check", {}, on_check=cb, headers={"Content-Type": "text/plain"}) == 415
+    assert post_to("/api/check", {}) == 404
+    assert seen == []

@@ -214,3 +214,24 @@ def test_updating_passphrase_reconnects_an_active_stream():
             await client.stop()
             await server.stop(None)
     asyncio.run(main())
+
+
+def test_retry_now_cuts_the_backoff_short_and_wakes_auth_wait():
+    async def main():
+        stops = []
+
+        async def sleep(d):
+            stops.append(d)
+            await asyncio.sleep(30)                   # a long backoff
+
+        client = TelemetryClient(POOL, lambda m: None, lambda s: None, "127.0.0.1:1", sleep=sleep)
+        task = asyncio.create_task(client.run())
+        await asyncio.sleep(0.5)
+        assert len(stops) == 1                        # sleeping in its backoff
+        client.retry_now()
+        await asyncio.sleep(0.5)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        return stops
+    stops = asyncio.run(main())
+    assert len(stops) >= 2                            # it retried at once, did not wait 30 s
