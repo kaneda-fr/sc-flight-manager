@@ -314,12 +314,15 @@ function mkMission(panel, ship) {   // panel = mfd(); the type chip goes in its 
   meta.append(giver, eta);
   const objL = el("div", "lbl", "OBJECTIVE"), obj = el("div", null); obj.style.cssText = "font-size:15px;color:#A9CFD8;min-height:20px";
   const prog = el("div", "kv"), pc = el("span", "num"), ps = segs(20, "var(--green)"); prog.append(el("span", null, "OBJECTIVES"), pc);
+  const scuRow = el("div", "kv"), scuV = el("span", "num"), scuS = segs(20, "var(--cyan)"), scuP = el("div", "kv"), scuPV = el("span", "num");
+  scuRow.append(el("span", null, "SCU DELIVERED"), scuV); scuP.append(el("span", null, "SCU COLLECTED"), scuPV);
+  const scuWrap = el("div"); scuWrap.style.cssText = "display:flex;flex-direction:column;gap:4px"; scuWrap.append(scuRow, scuS, scuP);
   const stopsWrap = el("div"); stopsWrap.style.cssText = "display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden";
   const list = el("div", "stops"); stopsWrap.append(el("div", "lbl", "STOPS"), list);
   const bty = el("div"); bty.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-top:4px";
   const bountyRows = { crime: kv(bty, "CRIMESTAT"), arm: kv(bty, "ARMISTICE"), hull: kv(bty, "HULL"), shield: kv(bty, "SHIELDS") };
   Object.values(bountyRows).forEach(n => { n.style.fontSize = "18px"; });
-  box.append(title, meta, objL, obj, prog, ps, stopsWrap, bty); panel.sec.append(box);
+  box.append(title, meta, objL, obj, prog, ps, scuWrap, stopsWrap, bty); panel.sec.append(box);
   // type chip + picker
   const chip = el("button", "btn chf chip"); chip.type = "button"; const chipT = el("span"), chipS = el("small"); chip.append(chipT, chipS);
   chip.setAttribute("aria-haspopup", "true"); panel.head.append(chip);
@@ -331,7 +334,7 @@ function mkMission(panel, ship) {   // panel = mfd(); the type chip goes in its 
     picker.append(b); return b;
   });
   chip.onclick = () => { picker.hidden = !picker.hidden; };
-  return { box, title, giver, eta, obj, objL, pc, ps, list, stopsWrap, bty, bountyRows, chip, chipT, chipS, picker, pbtns, ship, maxStops: 12 };
+  return { box, title, giver, eta, obj, objL, pc, ps, scuWrap, scuRow, scuV, scuS, scuP, scuPV, list, stopsWrap, bty, bountyRows, chip, chipT, chipS, picker, pbtns, ship, maxStops: 12 };
 }
 function fmtCountdown(ms) {
   if (ms <= 0) return "EXPIRED";
@@ -361,6 +364,7 @@ function paintMission(m) {
   m.obj.style.fontSize = L.bounty ? "22px" : "15px"; m.obj.style.color = L.bounty ? "var(--hi)" : "#A9CFD8";
   if (!c) {
     m.title.textContent = na ? "n/a" : live() ? "No mission tracked" : "—";
+    m.scuWrap.hidden = true;
     m.giver.textContent = ""; m.obj.textContent = ""; m.pc.textContent = "—"; m.ps.set(0); m.list.replaceChildren(); paintCountdown(m); return L;
   }
   m.title.textContent = c.title || "—";
@@ -369,6 +373,14 @@ function paintMission(m) {
   const total = num(c.total) ? c.total : null, done = num(c.completed) ? c.completed : null;
   m.pc.textContent = total ? `${done ?? "—"}/${total}` : "—"; m.ps.set(total && done != null ? done / total : 0);
   paintCountdown(m);
+  const scu = c.scu || null, dl = scu && scu.deliver, cl = scu && scu.collect;
+  m.scuWrap.hidden = !scu || !!L.bounty;
+  if (scu) {
+    m.scuRow.hidden = !dl; m.scuS.hidden = !dl;
+    if (dl) { m.scuV.textContent = `${fmtScu(dl.done)}/${fmtScu(dl.total)} · ${fmtScu(Math.max(dl.total - dl.done, 0))} left`; m.scuS.set(dl.done / dl.total); }
+    m.scuP.hidden = !cl;
+    if (cl) m.scuPV.textContent = `${fmtScu(cl.done)}/${fmtScu(cl.total)}`;
+  }
   if (L.bounty) {
     const R = m.bountyRows;
     show(R.crime, "crime_stat", v.crime_stat == null ? null : `${v.crime_stat}` + (v.crime_stat === 0 ? " · CLEAN" : ""));
@@ -382,7 +394,13 @@ function paintMission(m) {
     const stops = Array.isArray(c.stops) ? c.stops : [], shown = stops.slice(-maxN), hidden = stops.length - shown.length;
     const rows = [];
     if (hidden > 0) rows.push(el("div", "more", `+${hidden} earlier`));
-    shown.forEach(s => { const d = el("div", s.done ? "done" : "cur"); d.append(el("b", null, s.done ? "✓" : "▸"), el("span", null, s.text || "—")); rows.push(d); });
+    shown.forEach(s => {
+      const d = el("div", s.done ? "done" : "cur"), t = el("span", null, s.text || "—");
+      t.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis";
+      d.append(el("b", null, s.done ? "✓" : "▸"), t);
+      if (s.scu) { const q = el("span", "num", `${s.scu.action === "collect" ? "↑" : "↓"} ${fmtScu(s.scu.done)}/${fmtScu(s.scu.total)}`); q.style.cssText = "flex:none;color:var(--cyan)"; d.append(q); }
+      rows.push(d);
+    });
     if (!stops.length) rows.push(el("div", "more", "No stops logged yet"));
     m.list.replaceChildren(...rows);
   }

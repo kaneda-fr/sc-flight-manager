@@ -50,6 +50,42 @@ def resolve(title: str | None, objective: str | None, override: str | None) -> t
     return (guess, "title") if guess else ("other", "default")
 
 
+# Hauling objectives as the HUD writes them, e.g. "Deliver 0/46 SCU of Waste to Area18" or
+# "Collect 12/46 SCU of Waste from Port Tressler" (format seen in CIG's telemetry viewer and in
+# community tools). English only, like the keywords; anything else gives None.
+_NUM = r"(\d[\d,]*(?:\.\d+)?)"
+_SCU = re.compile(_NUM + r"\s*/\s*" + _NUM + r"\s*SCU\b", re.I)
+_HAUL = re.compile(r"\b(deliver|collect)\s+" + _NUM + r"\s*/\s*" + _NUM + r"\s*SCU\b"
+                   r"(?:\s+of\s+(.+?))?(?:\s+(?:to|from)\s+(.+?))?\s*$", re.I)
+
+
+def _number(text: str) -> float:
+    value = float(text.replace(",", ""))
+    return int(value) if value == int(value) else value
+
+
+def scu_progress(text: str | None) -> dict | None:
+    """{done, total, action, commodity, place} from an objective that counts SCU, else None.
+    action is "deliver" | "collect" | None; commodity and place are None when not written."""
+    if not text:
+        return None
+    haul = _HAUL.search(text)
+    if haul:
+        verb, done, total, commodity, place = haul.groups()
+        action = verb.lower()
+    else:
+        plain = _SCU.search(text)
+        if plain is None:
+            return None
+        (done, total), action, commodity, place = plain.groups(), None, None, None
+    done, total = _number(done), _number(total)
+    if total <= 0:
+        return None
+    return {"done": done, "total": total, "action": action,
+            "commodity": commodity.strip() if commodity else None,
+            "place": place.strip() if place else None}
+
+
 def contract_key(contract_id: str | None, title: str | None) -> str | None:
     return contract_id or title or None
 

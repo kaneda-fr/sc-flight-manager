@@ -4,7 +4,8 @@ import json
 
 import pytest
 
-from scfm.mission import MISSION_TYPES, MissionOverrides, classify, contract_key, resolve
+from scfm.mission import (MISSION_TYPES, MissionOverrides, classify, contract_key, resolve,
+                          scu_progress)
 
 
 @pytest.mark.parametrize("title,expected", [
@@ -89,3 +90,24 @@ def test_overrides_are_capped(tmp_path):
     for i in range(300):
         book.set(f"c{i}", "cargo")
     assert book.get("c0") is None and book.get("c299") == "cargo"
+
+
+def _p(done, total, action=None, commodity=None, place=None):
+    return {"done": done, "total": total, "action": action, "commodity": commodity, "place": place}
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Deliver 0/46 SCU of Agricultural Supplies to Area18",
+     _p(0, 46, "deliver", "Agricultural Supplies", "Area18")),
+    ("Collect 12/46 SCU of Waste from Port Tressler", _p(12, 46, "collect", "Waste", "Port Tressler")),
+    ("Deliver 1,200/2,400 SCU of Titanium to HUR-L1", _p(1200, 2400, "deliver", "Titanium", "HUR-L1")),
+    ("Deliver 4/6 SCU to Area18", _p(4, 6, "deliver", None, "Area18")),
+    ("deliver 12 / 46 scu of Gold to Lorville", _p(12, 46, "deliver", "Gold", "Lorville")),
+    ("Load 3/8 SCU", _p(3, 8)),                       # SCU without a known verb
+    ("Deliver 3/5 boxes to Area18", None),            # boxes are not SCU
+    ("Scan the beacon at OM-3", None),
+    ("Deliver 5/0 SCU", None),                        # a zero total is not progress
+    ("", None), (None, None),
+])
+def test_scu_progress(text, expected):
+    assert scu_progress(text) == expected

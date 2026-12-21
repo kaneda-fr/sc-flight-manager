@@ -69,8 +69,9 @@ def test_live_status_carries_every_value_json_safe():
     assert v["armistice_zone"] is False and v["crime_stat"] == 1
     assert v["tracked_contract"] == {
         "title": "Haul", "objective": "Go", "completed": 1, "total": 3, "contract_id": None,
-        "giver": None, "ends_at_unix_ms": None, "stops": [{"text": "Go", "done": False}],
-        "type": "cargo", "type_source": "title"}
+        "giver": None, "ends_at_unix_ms": None,
+        "stops": [{"text": "Go", "done": False, "scu": None}],
+        "type": "cargo", "type_source": "title", "scu": None}
     assert out["availability"]["speed"] == "known"
 
 
@@ -201,3 +202,24 @@ def test_contract_without_objective_has_a_null_objective_and_stays_json_safe():
     tc = cockpit_status(ship, cockpit, "live", 1.0)["values"]["tracked_contract"]
     json.dumps(tc, allow_nan=False)
     assert tc["objective"] is None and tc["type"] == "salvage" and tc["stops"] == []
+
+
+def test_scu_progress_is_read_from_the_objective_text_per_stop_and_summed():
+    ship, cockpit = snapshot({"actor": {"state": {"tracked_contract": {
+        "revision": 1, "details": {"title": "Haul Supplies",
+                                   "current_objective": {"text": "Deliver 12/46 SCU of Waste to Area18"}}}}}})
+    tc = cockpit_status(ship, cockpit, "live", 1.0)["values"]["tracked_contract"]
+    assert tc["stops"][-1]["scu"] == {"done": 12, "total": 46, "action": "deliver",
+                                      "commodity": "Waste", "place": "Area18"}
+    assert tc["scu"] == {"deliver": {"done": 12, "total": 46}, "collect": None}
+
+
+def test_contract_scu_sums_every_stop_that_names_scu():
+    from scfm.ui.cockpit import _typed
+    tc = _typed({"title": "Haul", "objective": "Deliver 4/10 SCU to B",
+                 "stops": [{"text": "Collect 30/30 SCU of Ore from X", "done": True},
+                           {"text": "Deliver 20/20 SCU to A", "done": True},
+                           {"text": "Talk to Bob", "done": True},
+                           {"text": "Deliver 4/10 SCU to B", "done": False}]}, None)
+    assert [s["scu"] and s["scu"]["done"] for s in tc["stops"]] == [30, 20, None, 4]
+    assert tc["scu"] == {"deliver": {"done": 24, "total": 30}, "collect": {"done": 30, "total": 30}}

@@ -162,3 +162,17 @@ contract text**, with a manual override; this is a UI hint, not a telemetry fiel
   (objective), countdown, CrimeStat/armistice, hull and shields summary; mining / salvage →
   objective + hold bar; rescue / other → generic (objective, stops, countdown). A type chip
   in the panel header opens a picker (the six types + "Auto") to override.
+
+### WP5/WP6 addendum — SCU from the objective text
+
+Hauling objectives carry their SCU in the HUD text: "Deliver 0/46 SCU of <goods> to <place>"
+and "Collect 12/46 SCU of <goods> from <place>" (format seen in CIG's telemetry viewer, which
+also treats digits as "any number", and in community tools). `mission.scu_progress` reads
+`{done, total, action, commodity, place}` from a stop's text (commas allowed, English only,
+None otherwise). Each stop gains `scu`; the contract gains `scu: {deliver, collect}` summed
+over its stops (each `{done, total}` or null), or null when no stop counts SCU. The screen
+shows SCU delivered / left with a bar, SCU collected, and the SCU of each stop.
+
+Not used yet: `Game.log` holds the real mission type as a tag
+(`Missions.MissionType.<Type>`, any game language) and every objective of a mission. A
+reader for it would replace the title guess; it is a separate source from telemetry.

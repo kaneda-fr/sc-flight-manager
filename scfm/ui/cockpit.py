@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import fields as dc_fields, is_dataclass
 
-from scfm.mission import resolve
+from scfm.mission import resolve, scu_progress
 from scfm.state.cockpit import CockpitState
 from scfm.state.model import ShipState
 from scfm.state.tri import UNKNOWN, UNSUPPORTED, Known
@@ -55,7 +55,21 @@ def _typed(contract, override: str | None):
     if not isinstance(contract, dict):
         return contract
     kind, source = resolve(contract.get("title"), contract.get("objective"), override)
-    return {**contract, "type": kind, "type_source": source}
+    stops = [{**stop, "scu": scu_progress(stop.get("text"))} for stop in contract.get("stops") or ()]
+    return {**contract, "stops": stops, "type": kind, "type_source": source, "scu": _scu_sum(stops)}
+
+
+def _scu_sum(stops) -> dict | None:
+    """SCU done/total over every stop that counts SCU, deliveries and pickups apart."""
+    sums = {"deliver": None, "collect": None}
+    for stop in stops:
+        scu = stop["scu"]
+        if scu is None:
+            continue
+        key = "collect" if scu["action"] == "collect" else "deliver"
+        acc = sums[key] or {"done": 0, "total": 0}
+        sums[key] = {"done": acc["done"] + scu["done"], "total": acc["total"] + scu["total"]}
+    return sums if any(sums.values()) else None
 
 
 def cockpit_status(ship: ShipState | None, cockpit: CockpitState | None, link: str,
