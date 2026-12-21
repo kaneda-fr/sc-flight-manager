@@ -119,6 +119,9 @@ class SessionWriter:
                 log.warning("recording queue full: %d item(s) dropped so far", self.dropped)
             return False
 
+    def is_alive(self) -> bool:
+        return self._thread.is_alive()
+
     def close(self, wait: bool = True, timeout: float = 5.0) -> None:
         self._stop.set()
         if wait:
@@ -195,6 +198,7 @@ class RecordingManager:
         self._keep = keep
         self._pool = None
         self._writer: SessionWriter | None = None
+        self._closing: list[SessionWriter] = []     # stopped without waiting, still flushing
         self._t0 = 0.0
         self._last_name: str | None = None
         self._forced_done = False
@@ -237,7 +241,11 @@ class RecordingManager:
         return {"state": "on", "file": w.path.name, "bytes": w.bytes}
 
     def close(self) -> None:
+        """Stop the current writer and wait for every earlier one still flushing its file."""
         self._stop_writer(wait=True)
+        closing, self._closing = self._closing, []
+        for w in closing:
+            w.close(wait=True, timeout=3.0)
 
     # ---- internals ----
 
@@ -264,6 +272,8 @@ class RecordingManager:
         w, self._writer = self._writer, None
         if w is not None:
             w.close(wait=wait, timeout=3.0)
+            if not wait:
+                self._closing = [c for c in self._closing if c.is_alive()] + [w]
 
 
 # ---- reading ----
