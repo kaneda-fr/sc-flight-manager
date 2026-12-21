@@ -1,137 +1,129 @@
 # SC Flight Manager — Design
 
-**Date:** 2026-11-28
-**Target build:** Star Citizen **4.10.3 LIVE** (`StarCitizen.exe` file version `4.10.201.48085`)
-**Hardware:** 2 × VKB Gunfighter EVO + GNX SEM side extension module
+**Created:** 2026-11-28 · **Reviewed:** 2026-12-21
+**Target contract:** Star Citizen **5.0.0 PU**, official CIG SDK; actual installed schema is checked at runtime.
+**Hardware:** 2 × VKB Gladiator NXT EVO + GNX SEM side extension module
 **Host:** Windows (the game and the VKB HID stack are both Windows-only)
 
 ---
 
 ## 1. Purpose
 
-Bridge Star Citizen's local telemetry feed to the SEM's LEDs so each lit button reports the
-real in-game state of the system it controls, and give the mode knob four job-specific
-button layers with telemetry-gated sequences where the game's state is actually observable.
+Bridge Star Citizen's telemetry to VKB SEM LEDs and show useful travel information in the
+optional window. Buttons remain bound directly in-game. The app currently sends no game
+actions; it reads telemetry and writes hardware LED reports.
 
-**Division of labour** (unchanged from the original strategy):
+- **EVO sticks:** immediate flight controls stay directly bound in Star Citizen.
+- **SEM:** Combat/Hauling LED pages reflect observed systems; native button bindings stay
+  unchanged when the app page changes. Mining/Salvage pages remain placeholders.
+- **Quantum travel card:** destination, distance and time remaining, local arrival estimate,
+  spool/calibration progress and fuel. This is the current quantum leg, not an itinerary.
 
-- **VKB EVO sticks** — everything needing immediate reaction: 6-axis flight, boost,
-  spacebrake, coupled/decoupled, VTOL, speed limiter, master modes, targeting,
-  countermeasures. Stays under the fingers, never routed through this app.
-- **SEM module** — systems management, stealth posture, approach/landing/takeoff
-  sequences, and job-specific macros. This is what the app owns.
+The [5.0 review](2026-12-21-5.0-pu-review.md) records the changes and remaining live checks.
+Hardware observations below retain their original provenance; this review did not run on
+Windows or connect to a real ship or VKB device.
 
 ---
 
 ## 2. Verified constraints
 
-Everything in this section was confirmed against the recovered schema and the reference
-implementations, not assumed. Sources in §14.
+The telemetry contract below was checked against CIG's official 5.0.0 SDK and guide.
+Schema availability is not proof that every vehicle populates every field. The extracted
+schema from the running executable remains the decoding authority (§10).
 
 ### 2.1 Transport
 
-| | |
+| Item | 5.0 contract / app behavior |
 |---|---|
-| Endpoint | `127.0.0.1:2942`, plaintext gRPC over HTTP/2, no auth |
+| Endpoint | Plaintext gRPC at `127.0.0.1:2942` |
 | Service | `sc.game.telemetry.v1.GameTelemetryService` |
-| RPC (4.10.3) | `TelemetryStream(TelemetryStreamRequest) returns (stream TelemetryStreamResponse)` |
-| RPC (5.0 only) | `TriggerGameAction`, `ListTriggerableActions` — **absent on 4.10.3** |
-| Reflection | Not served. Schema must be dumped from the executable. |
-| Observed rate | ~14 frames/s on 4.10.3 (configurable, `server.game.telemetry.stream.interval.ms`, default 50) |
-| Frames begin | Only after the player has spawned. Menus and loading screens produce nothing — this is normal, not an error. |
+| Read RPC | `TelemetryStream(TelemetryStreamRequest)` → stream of `TelemetryStreamResponse` |
+| Authentication | `authorization: Bearer <passphrase>` metadata on each RPC |
+| Enablement | Options → Comms, FOIP & Head Tracking → Game Telemetry; copy its passphrase into the app |
+| Rate | Guide default: 50 ms (20 Hz). Process actual frames; do not assume a fixed rate. |
+| Actions | Separately enabled; `ListTriggerableActions` / `TriggerGameAction` exist, but this app does not call them |
 
-**Enabling on 4.10.x:** set the Windows user environment variable
-`GRPC_CLIENT_SERVER_ENABLED=true` (`setx GRPC_CLIENT_SERVER_ENABLED true`), then quit the
-RSI Launcher **completely, including the tray icon**, and restart it. The in-game console
-command does nothing on 4.10.
+The passphrase is held in memory. Sources, in precedence order: entry in the local window
+(`manual`), `SCFM_TELEMETRY_PASSPHRASE` (`env`), and the game profile (`profile: <channel>`,
+`scfm/telemetry/profile.py`): `<channel root>/USER/Client/<any>/Profiles/default/attributes.xml`,
+attribute `GameTelemetryPassphrase`, the same file CIG's StarDeck plugin reads (channel root =
+folder holding `Bin64`; path segments matched case-insensitively; newest file first; values
+outside 1–128 printable ASCII are skipped). Only the source is put in status JSON, never the
+value; nothing goes in recordings, app config or logs.
+`UNAUTHENTICATED` stops automatic retries; while waiting, the app re-reads the profile when
+its mtime changes (at most every 5 s) and applies a different passphrase on its own, unless
+one was typed in the window this session. A user update reconnects the stream. Other disconnects retain bounded retry/backoff.
 
-Confirm in `Game.log`:
+The old 4.10 `GRPC_CLIENT_SERVER_ENABLED` instructions are no longer the setup path for
+5.0. There is no need to enable Game Telemetry Actions for LEDs or the travel card.
 
-- `Service 'sc.game.telemetry.v1.GameTelemetryService' registered`
-- `Local services server is running on 127.0.0.1:2942`
-- `Client connected`
+### 2.2 Frame structure and freshness
 
-### 2.2 Frame structure
+Frames include `header` and `game` even in menus. `actor`, `vehicle`, `weapons`, `events`,
+`force_feedback`, `turret` and other context-dependent data may be absent. An absent actor
+or vehicle is not a disconnected stream. A complete new snapshot replaces the previous
+ship state; do not carry a previous ship's travel values across seat exit or a new spawn.
 
-`TelemetryStreamResponse`: `vehicle=3`, `weapons=4`, `events=5`, `actor=6`,
-`force_feedback=7`, `turret=8`. Fields 1 and 2 reserved.
+`FrameHeader.sequence` increases for newly built frames. The client ignores repeated or
+older sequence values; after 1.5 s without a new one, it reports `waiting`. The same timer
+handles silence. Sequence tracking resets per connection. If its schema is incompatible,
+preflight reports it unsupported and freshness falls back to frame arrival time.
 
-### 2.3 Fields available on 4.10.3
+### 2.3 Fields read by this app
 
-```
-VehicleFlightState
-  bool is_landed                                   = 1   (NOT optional)
-  optional VehicleComponentDeploymentState gear     = 2
-  optional VehicleComponentDeploymentState vtol     = 3
-  optional VehicleComponentDeploymentState transformation = 4
+The manifest in `scfm/schema/requirements.py` verifies field names, exact types,
+cardinality, optional presence and enum names. `scfm/state/translate.py` declares the
+fields each typed state value reads. Tests check manifest coverage.
 
-VehicleComponentDeploymentState
-  UNSPECIFIED=0  RETRACTED=1  DEPLOYING=2  DEPLOYED=3  RETRACTING=4
+Existing LED rules use gear, landed state, transformation, radar altitude, fuel, selected
+power booleans and annunciators, doors, weapon readiness and countermeasure counts.
 
-VehicleFlightInstruments
-  float speed=1  hydrogen_fuel=2  quantum_fuel=3
-  optional Gauge g_meter=4
-  VehicleThrusterBoost boost=5   { engaged, output, reserves, critical }
-  float altitude=6  radar_altitude=7  vertical_speed_indicator=8
-  float atmospheric_density=9  heading=10
+The travel card adds:
 
-VehiclePowerState  (all bool)
-  powerplants=1 engines=2 weapons=3 coolers=4 life_support=5
-  gravity_generators=6 sensors=7 shield_generators=8 shield_emitters=9
+| Path under `vehicle.state` | Contract | Presentation |
+|---|---|---|
+| `quantum_travel.state` | `QuantumTravelState` enum | OFF / IDLE / ALIGNING / TRAVELING / COOLDOWN |
+| `quantum_travel.destination` | Optional `LocationName` | Localized `display_name`, stable `id` fallback |
+| `quantum_travel.eta_seconds` | Optional float | Time remaining; only displayed while traveling |
+| `quantum_travel.remaining_distance_m` | Optional double | Remaining path distance; only displayed while traveling |
+| `quantum_travel.spool_ratio` | Float 0–1 | Spool percentage |
+| `quantum_travel.calibration_ratio` | Float 0–1 | Calibration percentage |
+| `flight.instruments.quantum_fuel` | Optional float 0–1 | Quantum fuel percentage; present zero means empty |
 
-VehicleAnnunciator  (each AnnunciatorState)
-  pwr=1 wpn=2 thr=3 shld=4 cool=5 qdrv=6 radr=7 prox=8 hit=9 misl=10
+Destination can be absent, including travel without a visible named destination. ETA and
+distance may disappear before arrival when interrupted. Do not infer completion from an
+absent value or a transition to COOLDOWN. Progress percentages describe the drive, not
+percentage of route completed. No route duration, speed estimate or total itinerary is
+fabricated from these values.
 
-AnnunciatorState
-  UNSPECIFIED=0 NOMINAL=1 OFF=2 MINOR_FLASHING=3 MINOR_ON=4 MAJOR_FLASHING=5 MAJOR_ON=6
+### 2.4 Available in 5.0, not yet integrated
 
-VehicleDoorState   { open_state: OPENED|CLOSED, lock_state: UNLOCKED|LOCKED }
-WeaponState        { name, is_powered, ready_to_fire, contained_in_preset }
-Countermeasures    { type: DECOY|NOISE, amount }
-WeaponsSettings    { ..., gimbals_locked }
+`VehicleState.shields`, `health` and `master_mode` are now published in the official
+schema. The previous “unreadable until 5.0” blocker is resolved at the contract level.
+They still need typed-state integration, LED policy choices and representative live data.
+A1 continues to use the existing shield annunciator/power rules; grip LEDs do not yet
+show master mode. Actor vitals are also not integrated into a Salvage/EVA page.
 
-ActorFrame
-  vitals      { health, oxygen, hunger, thirst, body_temperature (Gauge each),
-                heart_rate, gravity, pressure, intoxication_level }
-  state       { locomotion: ON_FOOT|EVA|SEATED, crew_role: PILOT|GUNNER|CREW,
-                seat_name, uec_balance }
-  environment { external_temperature, ambient_radiation_rate, breathable_atmosphere }
+CIG says `force_feedback` is not currently filled. It is not a usable feedback source
+for this release; the EVO hardware also has no force-feedback motor.
 
-ForceFeedbackFrame { angular, linear, gunfire, stick_shaker }
-```
+### 2.5 Mining, salvage and cargo
 
-### 2.4 NOT available on 4.10.3 (5.0 only)
-
-- `VehicleState.shields` (10) — `VehicleShields { level, faces[] }`
-- `VehicleState.health` (11)
-- `VehicleState.master_mode` (12) — `VehicleMasterModeState { mode, spooled }`,
-  `VehicleMasterMode { NAVIGATION=1, SCM=2, STEALTH=3 }`
-- `TriggerGameAction`, `ListTriggerableActions`
-
-**Consequences.** Shield *charge level* is unreadable — A1 falls back to
-`power.shield_emitters` plus `annunciators.shld` severity. **Master mode is unreadable and
-not inferable**, so the grip-LED master-mode indication from the original strategy is
-deferred to 5.0 rather than faked. There is no write path at all; see §7.
-
-### 2.5 No cargo, mining or salvage state exists
-
-A string search of the entire schema for `cargo`, `spindle`, `hull`, `grid`, `tractor`,
-`dock`, `ramp` returns **nothing**. There is no mining laser charge window, rock
-resistance or instability, module status, fracture state, RMC/CM level, tractor beam
-state, hull-scrape progress or cargo grid.
-
-The telemetry is flight- and combat-shaped. This is the single biggest constraint on the
-job-page design (§6.3).
+This change adds no mining/salvage process or cargo-layout telemetry. Do not infer these
+states from a button press, weapon name or the presence of a broader SDK message.
+The Mining and Salvage UI selections remain explicitly marked “not built”.
 
 ### 2.6 Known data hazards
 
-| Field | Hazard |
+| Field | Handling |
 |---|---|
-| `radar_altitude` | `float`, **not** `optional`. Proto3 omits it at `0.0`, so absent parses as `0.0` — indistinguishable from ground contact. Also `3.4028235e38` (FLT_MAX) means *no reading*. A naive `< 50` test fires constantly in space. |
-| `quantum_fuel`, `hydrogen_fuel` | Same: non-optional floats, absent reads as `0.0`, which looks like empty tanks. |
-| `external_temperature` | `-273.15` means vacuum, not a reading. |
-| All non-optional bools | Proto3 omits `false`, so absent is indistinguishable from `false`. |
-| `gear`, `vtol`, `transformation` | `optional`, so absence *is* distinguishable — use it (§5). |
+| `radar_altitude` | Existing non-optional zero/FLT_MAX ambiguity remains; no false near-ground warning. |
+| `hydrogen_fuel` | Non-optional float; existing zero-as-unknown handling remains. |
+| `quantum_fuel` | Now optional: missing → Unknown; present zero → Known(0). Old scalar schema → Unsupported. |
+| Optional ETA/distance | Missing → Unknown, never zero; negative or non-finite → Unknown. |
+| Spool/calibration/fuel ratios | Accept finite 0–1 only. A present message's non-optional ratio defaults to zero. |
+| Non-optional booleans | Proto3 omission and false cannot be distinguished. |
+| Unknown enum / incompatible schema | Unknown / Unsupported respectively; never guess a remapping. |
 
 ### 2.7 SEM LED hardware and protocol
 
@@ -282,14 +274,12 @@ Everything else in this section is read from source and needs no hardware to tru
    **green↔red alternation** for "in transition". That is still a rich vocabulary — and
    alternation is a *better* transition signal than the amber-fast blink previously planned.
    Blue is gone; any rule that leaned on it must be recoloured (§6).
-2. **SW1 and SW2 are 3-position switches with a reported centre**, not toggles. Each job
-   therefore has up to **six** macro slots, not two, and centre is a real, readable resting
-   state — so a preset can be *released* rather than only replaced (§8).
+2. **SW1 and SW2 are 3-position switches with a reported centre**, not toggles.
+   Keep those positions available for native bindings; no preset macro is implemented.
 3. **The mode knob has exactly 4 positions** — a precise fit for the four jobs, with no
    paging gymnastics and nothing left over.
-4. **The Flaps lever has 4 positions, not 2.** The sequence can be staged across detents
-   rather than fired as one all-or-nothing macro, and §9's "reverse the lever to abort"
-   becomes "step back one detent", which is finer-grained (§9).
+4. **The Flaps lever has 4 positions, not 2.** Preserve this hardware fact when
+   designing native bindings. The earlier automatic sequence proposal is withdrawn (§9).
 5. **The gear lever has a centre detent** (Down / Neutral / Up), so commanded gear state is
    genuinely tri-state and can be compared against telemetry's `gear` enum directly.
 6. **The EVO sticks carry 6 unused LEDs, one true RGB per stick.** Full colour is available
@@ -300,26 +290,16 @@ Everything else in this section is read from source and needs no hardware to tru
 
 ## 3. Phasing
 
-| Phase | Scope | Risk |
+| Phase | Scope | Status |
 |---|---|---|
-| **0** | Hardware discovery — now small. The LED id map, colour capability, button ids and base PIDs are read from MobiFlight (§2.7); what is left is confirming the EVO+SEM composite PID, that SEM LED ids hold at 10–17 on an EVO base, and whether the mode knob is absolute. No game needed. | None |
-| **A** | Telemetry → LEDs. Buttons stay natively bound in-game; the app writes **nothing** to the game. | None — no injection, no driver |
-| **B** | Add SEM input reading, job layers, SW1/SW2 macros and the telemetry-gated Flaps sequence, output via vJoy. | Needs vJoy driver |
-| **C** | On 5.0: swap the vJoy adapter for `TriggerGameAction`; light up shields, health and master mode. | Deferred |
+| **0** | Discover and validate actual EVO/SEM LED interfaces and IDs | Hardware validation still required |
+| **A** | Telemetry → Combat/Hauling LEDs, device identification and editable LED map | Implemented; live validation required |
+| **A / 5.0** | Passphrase authentication, optional quantum fuel, sequence freshness, quantum travel card | Implemented; live validation required |
+| **B** | Player-requested single game actions / input layers | Future design; no action calls implemented |
+| **C** | Shield charge, hull health, master-mode LEDs and actor-vitals page | Schema available; policy and implementation pending |
 
-Phase A is independently useful and is the foundation for everything after it.
-
-### Deferred pending telemetry scope
-
-The **Mining** LED page is deferred. It is blocked by the schema, not by effort: no mining
-state exists at all (§2.5), so building it now means inventing indicators that show
-nothing. It is revisited when telemetry scope grows — either 5.0+ adding fields, or the
-`WeaponState.name` guess (§13) paying off. Mining still gets its **macro layer** in phase
-B, since macros are pure output and need no telemetry.
-
-**Salvage / EVA is *not* deferred.** It looks like the other weak page but it is not
-blocked by anything: the entire `ActorFrame` is present on 4.10.3 and unused. It needs no
-new telemetry, only the decision to read what is already there.
+The original vJoy/multi-step macro plans are superseded by §7–9. Mining and Salvage remain
+unimplemented; do not present a page selector as evidence that those pages work.
 
 ---
 
@@ -328,7 +308,7 @@ new telemetry, only the decision to read what is already there.
 **One hard rule: the protobuf message never escapes the transport layer.**
 
 ```
-BUILT (phase 0 scaffold)
+BUILT (schema, hardware and app foundation)
 tools/dump_schema.py    probe an exe: version, fingerprint, field listing, checks, save .pb, --diff
 tools/discover_vkb.py   Milestone 0: list | leds | colors | buttons  -> discovery.json
 
@@ -353,11 +333,11 @@ scfm/state/             ShipState — tri-state, translate (the one reader), lat
 scfm/policy/            (ShipState, page) -> 8 described LEDs  [pure]; -> LED configs
 scfm/core.py            frames -> state -> policy -> status hub + coalesced HID writes;
                         SEM device selection
+scfm/ui/quantum.py      current-leg presentation; unavailable/stale values cleared
+scfm/ui/static/        hardware status, quantum card, session passphrase input
 
-TO COME
-scfm/output/            adapter ABC; NullOutput (A), VJoyOutput (B), GrpcAction (C)
-scfm/sequences/         Flaps FSM, telemetry-gated, abortable                   (B)
-scfm/config/            palette, page tables, macro definitions (TOML)          (B)
+FUTURE DESIGN
+scfm/output/            supported single-action adapter; not implemented
 ```
 
 The LED interface is found, not guessed: each VKB HID interface's report descriptor is
@@ -372,15 +352,14 @@ Locating the exe is Windows-only (`ctypes` process enumeration, to find the *run
 process memory. Both live behind `scfm/schema/locate.py`, so everything else stays
 importable on macOS for testing.
 
-`output/` exists in phase A with only a `NullOutput`. It costs a few lines and means
-phase B adds a file rather than rewiring call sites — and it is the seam where 5.0's
-`TriggerGameAction` drops in with no change to `sequences/`.
+A future player-requested action feature should use a separate adapter after its
+semantics have been reviewed. No game-output adapter or sequence runner is implemented.
 
 ### Task layout
 
 - **Task 1** — telemetry reader → updates the state store
 - **Task 2** — on state change: evaluate policy → diff → write HID
-- **Task 3** (B) — HID input reader → job layer / sequence FSM → output adapter
+- **Task 3** (future) — deliberately requested input → supported single-action adapter
 
 **There is no render loop.** Blink lives in the SEM firmware, so the app has nothing to
 animate. The writer compares the desired LED set against the last set actually sent and
@@ -409,7 +388,7 @@ component.
 
 ### Latches
 
-`annunciators.hit` appears for a single frame. At 14 Hz that is ~71 ms, below reliable
+`annunciators.hit` can appear for a single frame. At 20 Hz that is ~50 ms, below reliable
 perception, so transient alerts latch with a **minimum hold of ~800 ms**.
 
 Latches live in the **state store, not the page**. If `hit` fires on the Hauling page and
@@ -475,12 +454,12 @@ a page indicator.
 - **Mining** — **the weak page.** No mining state exists (§2.5). It leans on a ⚠ guess
   that `WeaponState.name` reports the mining head (e.g. "Arbor MH1") with `is_powered`
   and `ready_to_fire` alongside, plus `power.coolers` / `annunciators.cool`, overheat
-  being what actually kills mining runs. Primarily a macro layer until 5.0 or until that
+  being what actually kills mining runs. Deferred until a validated state source or
   guess is confirmed.
 - **Salvage / EVA** — reframed deliberately. There is no salvage state either, but salvage
-  work means being *outside* the ship, and the `ActorFrame` is fully present on 4.10.3 and
-  completely untapped. So this is a survival page: oxygen, breathable atmosphere,
-  radiation, temperature, health, locomotion. Well-supported and genuinely useful.
+  work can involve leaving the ship. Actor vitals could support oxygen, breathable
+  atmosphere, radiation, temperature, health and locomotion indicators. This is a future
+  survival page, not an implemented salvage-process monitor.
 
 **Committed set for phase A: Combat + Hauling.** Two well-packed pages beat four sparse
 ones, and it is easier to add a page later than to unlearn muscle memory for where things
@@ -514,15 +493,13 @@ The two red-ultra alarms were not in the original strategy and are worth keeping
 
 ### 6.5 Cut from the original strategy
 
-- **Gunfire muzzle flash** (`force_feedback.gunfire`). At 14 Hz a frame is 71 ms; syncing
-  to individual shots is impossible and the result reads as random flicker on an LED whose
-  job is "weapons ready". If a firing indication is wanted, latch "gunfire seen in the
-  last ~500 ms" instead of attempting per-shot sync.
+- **Gunfire muzzle flash** (`force_feedback.gunfire`). CIG says the force-feedback
+  frame is not currently populated. No gunfire-driven LED behavior is implemented.
 - **Cyan and white** throughout. Not reachable if the SEM is bicolour (§2.7). The colour
   language is red / green / amber × {solid, slow, fast, ultra}. Blink rate reads faster in
   peripheral vision than hue does, so this is a smaller loss than it appears.
-- **Master mode on the grip LEDs.** Unreadable on 4.10.3 and not inferable; shadowing
-  keypresses desynchronizes on death or alt-tab. Deferred to 5.0.
+- **Master mode on the grip LEDs.** The 5.0 schema exposes it; policy and live
+  validation are still pending. Never shadow keypresses as a substitute for telemetry.
 
 ### 6.6 No-link signature
 
@@ -533,107 +510,30 @@ not running, amber pulse = app running but no game link, colour = live.
 
 ---
 
-## 7. Output path (phase B)
+## 7. Output path — future work
 
-### 7.1 Why vJoy
+Native game bindings remain the current output path for the user's buttons and levers.
+Changing an LED page changes indicators only. No `TriggerGameAction` call is implemented.
 
-4.10.3 has no `TriggerGameAction`. Every **single-button** mapping works for free by
-leaving the SEM button natively bound in-game — A1 toggles shield emitters because the
-game thinks you pressed the shield key, and the app merely lights the LED from telemetry.
-This is also what Comms Array does, and it sidesteps the untested write path entirely.
+The official 5.0 API requires a separate Game Telemetry Actions opt-in and explicit player
+interaction. A future adapter should discover allowed actions, honor returned errors and
+rate limits, and send a single requested action. It must not turn telemetry observations
+into an automatic control loop. vJoy is no longer a prerequisite imposed by missing RPCs.
 
-Only **multi-step** actions need an output path: the Flaps sequence and the SW1/SW2
-macros. vJoy is preferred over raw `SendInput` so the game sees a legitimate HID device —
-the established Joystick Gremlin route.
+## 8. SW1 / SW2 — proposal withdrawn pending redesign
 
-**The knob cannot change what buttons do in phase A.** Natively-bound buttons produce one
-fixed press regardless of knob position. Modal *LEDs* work in phase A (entirely our side);
-modal *buttons* require interception and re-emission, which is phase B.
+The previous reset-and-repeat power macros were an unimplemented 4.10 proposal. They are
+not the current 5.0 plan: boolean power telemetry does not establish a precise allocation,
+and a relative sequence cannot promise a confirmed percentage. Keep native bindings until
+specific supported single actions and their semantics have been validated.
 
-### 7.2 Closed-loop vs open-loop
+## 9. Flaps lever — proposal withdrawn pending redesign
 
-**Closed-loop only where telemetry sees the state.**
-
-- **Closed-loop:** the landing sequence. `is_landed`, `gear`, `doors`, `power.*` are all
-  observable, so each step verifies before proceeding — real interlocks.
-- **Open-loop:** everything mining, salvage, and all power-distribution macros. The app
-  fires and cannot confirm.
-
-These must feel different and be labelled differently in config. An open-loop macro that
-silently half-executed is worse than no macro.
-
-### 7.3 Page-invariant outputs
-
-The same physical button doing four different things depending on a knob is the classic
-modal failure, and it is far more dangerous for outputs than for LEDs: a mis-paged LED
-*tells* you something wrong, a mis-paged button *does* something wrong.
-
-**Gear toggle, spacebrake and sequence abort behave identically in all four jobs.** Paging
-is only for job-specific actions that are harmless in the wrong context.
-
-The Flaps lever is **global** — a landing sequence is a landing sequence in every job.
-
----
-
-## 8. SW1 / SW2 — job-specific power presets
-
-### 8.1 The reset-then-saturate pattern
-
-SC's power bindings are **relative** ("increase power to shields"), not absolute. And
-`VehiclePowerState` is nine **booleans** — on/off only. **The power distribution itself is
-invisible to telemetry.**
-
-So pressing "increase shields ×5" from an unknown starting point drifts. Every preset
-must therefore be:
-
-```
-reset distribution  ->  increase <system> × N  (to a known saturation)
-```
-
-Deterministic regardless of starting state. Without the leading reset these macros are
-unreliable by construction. All of them are **open-loop** (§7.2) — the app can verify a
-system is *on*, never how much power it holds.
-
-### 8.2 Definitions
-
-| Job | SW1 | SW2 |
-|---|---|---|
-| **Combat** | **FIGHT** — reset; weapons + shields saturated, engines minimum; power on weapons and shield emitters if off; gimbals per preference | **RUN** — reset; shields + engines saturated, weapons minimum; decoys ready; boost available |
-| **Hauling** | **CRUISE** — reset; engines saturated, weapons off (saves power and heat), shields nominal; quantum-ready | **ESCAPE** — reset; shields + engines saturated; weapons off; spool quantum |
-| **Mining** | **MINE** — reset; power to the laser mount, coolers prioritized, engines minimum | **STOW** — laser off; reset; engines saturated, shields up |
-| **Salvage / EVA** | **WORK** — reset; heads powered, engines minimum, `lights_enabled` on | **RECALL** — doors unlock + open, lights on, engines idle — get back aboard |
-
-`SW2` is the user's "shields 100% / thrust 100% to escape" in each job's idiom.
-
-On the Salvage/EVA page both switches are necessarily pressed *before* going outside, or
-by a crewmate — you are not at the stick while EVA.
-
-### 8.3 Macro execution requirements
-
-- **Inter-key delay** tunable (start ~30–50 ms); the game drops presses that arrive too fast.
-- **Debounce** so a switch bounce cannot fire a macro twice.
-- **Engineering bindings**, if this build exposes them, slot in the same way — but their
-  exact action names must come from the keybind file, not from guesswork (§13).
-
----
-
-## 9. Flaps sequence (phase B)
-
-Single lever throw drives the full chain:
-
-- **Takeoff** — doors closed → engines on
-- **Touchdown** — engines off → doors closed
-- **Disembark** — doors open → *then* main power off
-
-### Interlocks
-
-- Verify real state before each action, so the FSM can never desynchronize from the game.
-- **Refuse to cut power while `is_landed == false`.**
-- **Confirm doors report `OPENED` before killing powerplants** — sequencing, not a timer.
-- **Reversing the lever aborts**, halting the FSM mid-step. The control that started the
-  sequence stops it, so no button is spent on abort.
-
-This is the one genuinely closed-loop sequence, and it works fully on 4.10.3.
+The earlier multi-step takeoff/landing/disembark controller was never implemented or
+validated on a live ship. It should not be described as working. Keep the lever natively
+bound; telemetry can indicate observed state without automatically operating doors,
+engines or main power. Any future assisted workflow needs a separate design review and
+explicit player action at each stage.
 
 ---
 
@@ -693,7 +593,7 @@ loss of static types on raw messages costs nothing outside one module.
 3. probe     mmap exe, scan for `sc/game/telemetry/`, extract, fingerprint
 4. verify    static checks (§10.4) — every launch: milliseconds, never stale
 5. devices   enumerate VID 0x231D; match EVO L, EVO R, SEM by device path
-6. connect   127.0.0.1:2942; retry with backoff until the first frame arrives
+6. connect   127.0.0.1:2942 with Bearer passphrase; retry transport errors, pause on auth errors
 7. observe   advisory runtime checks over the first frames
 8. run
 ```
@@ -715,9 +615,10 @@ patching the game underneath an open app is the normal case, not an edge case.
 
 ### 10.4 The checks
 
-**Built from the code, not maintained by hand.** Every policy rule and every sequence
-interlock declares the fields it reads; preflight collects those declarations. The manifest
-cannot drift from what the code actually depends on.
+**Explicit manifest with coverage checks.** `requirements.py` declares the verified
+fields. Translation specs declare their reads, and tests assert those reads are covered.
+The telemetry client separately verifies the sequence header before reading it. Per-rule
+automatic collection is a future refactor, not the current implementation.
 
 **Static** — against the descriptor pool, no game needed:
 
@@ -750,7 +651,7 @@ would black out every LED over one renamed field.
 
 | Result | Action |
 |---|---|
-| fingerprint verified before | run — no checks |
+| fingerprint seen before | reuse descriptors; rerun current requirements |
 | changed, all checks pass | run; record the fingerprint as verified |
 | a field fails a static check | that field is **`Unsupported`**; its LEDs show "no data"; the rest runs |
 | stream RPC missing or retyped | no telemetry; no-link signature (§6.6) |
@@ -770,12 +671,11 @@ run it.
 
 ## 11. UI
 
-### 11.1 The SEM is the UI
+### 11.1 LEDs plus an optional travel display
 
-Normal operation needs **no window**. The app runs headless and the LEDs are the interface;
-a second screen competing with them would be a design failure. A screen exists only for the
-three moments the LEDs are not enough: *is it alive*, *first-time setup*, and *why is this
-LED wrong*.
+The SEM supplies immediate state feedback without a window. The optional window also
+provides useful in-flight information: destination, quantum distance/time and arrival,
+plus setup, connection status and schema diagnostics. It never steals focus from the game.
 
 ### 11.2 A native Windows app: tray icon + WebView2 window
 
@@ -794,7 +694,8 @@ control Microsoft's own apps use; it can even host it in a **WinUI 3** window
 
 Why WebView2 inside a native window rather than native widgets:
 
-- The same page works in the window **and** on a tablet on the rig (opt-in, below).
+- The same page works in the native window and a local browser. LAN/tablet serving is
+  a future opt-in feature, not currently enabled.
 - Drawing 8 two-colour LEDs with real firmware blink is trivial in CSS.
 - Everything stays in Python, in one process. No Qt in the dependency tree.
 - WebView2 ships with Windows 11, so the packaged `.exe` (PyInstaller) has no runtime to
@@ -814,7 +715,7 @@ not checked for C#. A Textual TUI is the cheap fallback.
 not a loopback name get 403 — so a web page cannot reach the app by DNS rebinding. LAN access (for the tablet) is an
 explicit opt-in and **requires a token once phase B exists** — phase B adds endpoints that
 inject game input, and those must never be reachable unauthenticated from the network.
-Phase A is read-only, which is what makes it safe to build first.
+Phase A sends no game actions; its local write endpoints configure LEDs and credentials.
 
 ### 11.3 Pages
 
@@ -825,14 +726,24 @@ Phase A is read-only, which is what makes it safe to build first.
 2. **Virtual SEM.** The 8 LEDs exactly as commanded, with real blink, on the page selected by
    the knob. **Click an LED** → the rule that drove it, the fields it read with their
    tri-state values, and the bytes sent. *"Why is B2 dark?"* becomes one click.
-3. **Raw telemetry.** Live field table.
+3. **Quantum travel.** State badge, destination, remaining path distance, remaining time,
+   estimated arrival in the computer's local timezone, drive spool/calibration and quantum
+   fuel. Arrival = frame receipt time + game ETA; this is an estimate, not server UTC.
+   Distance uses m/km/Gm; duration uses mm:ss or h:mm:ss. Zero is a valid reading.
+   Missing values show “—”; incompatible fields show “Unsupported”. Estimates clear on
+   interruption, missing vehicle, stale stream or app connection loss. There is no
+   independently ticking countdown once telemetry stops. A two-second browser freshness
+   guard also clears readings when the SSE transport stays open but stops delivering data.
+4. **Connection.** In-memory passphrase input, explicit authentication error and reconnect.
+   The secret is never returned in status, stored in the browser or written to app config.
+
+The raw live-field table remains a future diagnostic view, not a shipped feature.
 
 The virtual SEM also runs **with no hardware attached**, and against a recorded session
 replayed from disk — so the whole policy layer can be developed and tested without a VKB
 plugged in (§12).
 
-**Phase B adds:** sequence state (current stage, which interlock is holding it), a macro
-log, and a stop button.
+**Future controls:** require a fresh single-action design (§7); no sequence or macro UI is shipped.
 
 **Not built:** a config editor. TOML stays hand-edited; a form editor for job pages is a lot
 of UI for something edited a handful of times. No setup wizard either — `discover_vkb.py`
@@ -842,7 +753,8 @@ plus the Status page cover it.
 
 ## 12. Testing
 
-Nothing in the core requires a game or hardware. **In place now (83 tests, `uv run pytest`):**
+Nothing in the core requires a game or hardware. Run **`uv run pytest`** for the current suite.
+The original scaffold checks include:
 
 - **Encoder vs two oracles.** `hypothesis` checks every input against MobiFlight's packing
   *and* pyvkb's, transcribed independently, plus a golden vector worked by hand. A
@@ -861,7 +773,13 @@ Nothing in the core requires a game or hardware. **In place now (83 tests, `uv r
 - **Not covered**: `ui/shell.py` (pywebview + pystray) — Windows-only glue, written to their
   docs, unrun. Everything touching real HID — Milestone 0.
 
-**Next:**
+**5.0 coverage:** Hand-built descriptors exercise quantum presence/types, missing/legacy
+schemas, invalid numeric data, transition/seat-exit clearing and stale-link clearing.
+Local real gRPC tests cover Bearer metadata, auth-failure retry suspension, credential
+updates during a live stream, and repeated-sequence detection. HTTP tests cover secret
+non-disclosure and the existing write-endpoint guards. No CIG proto sources are vendored.
+
+**Next live checks:**
 - **Recorded telemetry fixtures** — capture a real session to JSONL, replay through the
   policy, assert LED outputs. A regression suite needing neither game nor sticks, and the
   means of developing on macOS.
@@ -884,21 +802,27 @@ MobiFlight's source and shipped definitions instead.
    or to drop the indicator. There is no third route in this schema.
 2. ⚠ **Does `WeaponState.name` report the mining head?** Determines whether the Mining page
    has any real content.
-3. ⚠ **Are `vtol` and `transformation` genuinely populated on 4.10.3?** The schema header
-   says everything unmarked is identical on 4.10.3, but the author's observations for those
-   two fields come from the 5.0-era section.
-
-**Needs a file from the user:**
-
-4. **Exact SC action names.** 4.10.3 has no `ListTriggerableActions`, so the authoritative
-   source is the exported keybind XML (`USER/Client/0/Controls/Mappings/`). Needed before
-   any macro or sequence can be written — action names must not be guessed.
+3. **Which ships populate the new quantum/shield/master-mode values?** Capture spooling,
+   alignment, a long leg, normal exit, early interruption, no named destination, empty
+   fuel, seat exit and reconnect on the actual 5.0 PU executable.
+4. **Future game actions.** Query `ListTriggerableActions` only when implementing a
+   deliberately requested action feature. Never guess action names from old keybind XML.
 
 ---
 
 ## 14. Sources
 
-All unofficial. No CIG documentation exists for any of this.
+**Official telemetry sources (reviewed 2026-12-21):**
+
+- [CIG SDK version manifest](https://github.com/cig-oss/starcitizen-sdk/blob/main/SDK_VERSION.md):
+  5.0.0 contract; prefer this manifest over the website chrome's inconsistent release label.
+- [CIG 5.0 telemetry guide](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/):
+  setup, authentication, lifetime, presence and action guidance.
+- [Quantum travel reference](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/api/sc-game-telemetry-v1/messages/vehiclequantumtravel/).
+- [Official SDK repository](https://github.com/cig-oss/starcitizen-sdk): canonical API/types
+  definitions. Consult as reference; continue loading the installed schema dynamically.
+
+**Historical telemetry and hardware sources:**
 
 - `sc-telemetry-api` — reverse-engineered field reference, checked-in `.proto`:
   <https://github.com/SpartanWolf723/sc-telemetry-api>

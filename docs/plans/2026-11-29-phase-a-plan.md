@@ -4,6 +4,10 @@ Design: [2026-11-28-sc-flight-manager-design.md](2026-11-28-sc-flight-manager-de
 (§4 architecture, §5 state model, §6 LED policy). Rules for contributors: [AGENTS.md](../../AGENTS.md).
 This plan **supersedes the §6.4 table** of the design doc where they differ; §6.4 now points here.
 
+**5.0 update (2026-12-21):** the [compatibility review](2026-12-21-5.0-pu-review.md)
+and updated main design supersede this plan's original transport/fuel assumptions.
+The LED policy below remains the current policy; the quantum UI is an additional reader.
+
 Data flow, one direction, no render loop:
 
 ```
@@ -30,12 +34,13 @@ The protobuf message never leaves `telemetry/` + `state/translate.py`.
   - Message classes from `scfm.schema.pool.message_class`. No codegen: call
     `channel.unary_stream("/sc.game.telemetry.v1.GameTelemetryService/TelemetryStream",
     request_serializer=Req.SerializeToString, response_deserializer=Resp.FromString)` on a
-    `grpc.aio.insecure_channel`. Request is empty (`TelemetryStreamRequest` has no fields).
+    `grpc.aio.insecure_channel`. Send a default request with Bearer passphrase metadata;
+    use the installed descriptor for the request shape.
   - `async run()` loops forever: connect, stream, call `on_frame(msg)` per frame.
   - Link state, reported through `on_link(state)` on change only: `"down"` (no connection /
-    stream failed), `"waiting"` (stream open, no frame yet or none for `stale_after=1.5 s` —
-    menus and loading screens are normal, §2.1), `"live"` (a frame within `stale_after`).
-    Staleness needs a timer, not just frame arrival.
+    stream failed), `"waiting"` (no fresh frame for `stale_after=1.5 s`), `"live"` (fresh frame),
+    or `"auth_required"` (wait for new credentials). 5.0 sends header/game frames in menus.
+    Staleness uses a timer and, where verified, increasing header sequences.
   - Reconnect with exponential backoff 0.5 s → 10 s cap, reset after the first frame.
   - `stop()` cancels cleanly. Never raises out of `run()` except `CancelledError`.
 - `recording.py`: `Recorder(path)` writes JSONL, one line per frame:
@@ -64,7 +69,8 @@ The protobuf message never leaves `telemetry/` + `state/translate.py`.
 | `is_landed` | `VehicleFlightState.is_landed` | bool |
 | `gear`, `transformation` | `VehicleFlightState.gear` / `.transformation` (optional) | `HasField` false → `UNKNOWN`; enum → short name `"RETRACTED"`…; `UNSPECIFIED` → `UNKNOWN` |
 | `radar_altitude` | `VehicleFlightInstruments.radar_altitude` | `0.0` or `≥ 1e38` → `UNKNOWN` (§2.6) |
-| `hydrogen_fuel`, `quantum_fuel` | `VehicleFlightInstruments.*` | `0.0` → `UNKNOWN` |
+| `hydrogen_fuel` | `VehicleFlightInstruments.hydrogen_fuel` | Implicit presence: `0.0` → `UNKNOWN` |
+| `quantum_fuel` | Optional `VehicleFlightInstruments.quantum_fuel` (5.0) | Absent → `UNKNOWN`; finite 0–1 including zero → `Known`; incompatible schema → `UNSUPPORTED` |
 | `engines`, `shield_emitters`, `weapons_powered` | `VehiclePowerState.engines` / `.shield_emitters` / `.weapons` | bool |
 | `shld wpn qdrv prox misl hit` | `VehicleAnnunciator.*` | short name `"NOMINAL"`, `"MINOR_FLASHING"`…; `UNSPECIFIED` → `UNKNOWN` |
 | `door_open`, `door_locked` | `VehicleDoorState.open_state` / `.lock_state` | `"OPENED"/"CLOSED"` → bool; `"LOCKED"/"UNLOCKED"` → bool; `UNSPECIFIED` → `UNKNOWN` |
