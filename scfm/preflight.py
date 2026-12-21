@@ -40,8 +40,10 @@ class Report:
 
     @property
     def telemetry_ok(self) -> bool:
-        """False if any stream RPC check failed: no telemetry at all (§10.5)."""
-        return all(c.ok for c in self.checks if isinstance(c.req, RpcReq))
+        """False if the stream RPC check failed: no telemetry at all (§10.5). Other RPCs
+        (game actions) failing only makes their own feature Unsupported."""
+        return all(c.ok for c in self.checks
+                   if isinstance(c.req, RpcReq) and c.req.method == "TelemetryStream")
 
 
 def run(exe: Path, reqs, cache_dir: Path) -> Report:

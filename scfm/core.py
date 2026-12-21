@@ -24,6 +24,8 @@ from scfm.policy import POSITIONS, evaluate, to_configs
 from scfm.policy.led import off
 from scfm.policy.evaluate import PAGES
 from scfm.state import StateStore, translate, translate_cockpit
+from scfm.telemetry.actions import (ALLOWLIST, LOCAL_MIN_INTERVAL, ActionClient,
+                                    ActionUnavailable)
 from scfm.telemetry.client import TelemetryClient
 from scfm.telemetry.profile import channel_name, find_profile, profile_stamp, valid_passphrase
 from scfm.telemetry.recording import replay
@@ -161,7 +163,8 @@ class Core:
                  writer_factory=LedWriter, open_device=open_device,
                  sem_pid: int | None = None, tap: Callable | None = None,
                  ledmap: LedMap | None = None, passphrase: str = "",
-                 profile_finder=find_profile, profile_stamper=profile_stamp) -> None:
+                 profile_finder=find_profile, profile_stamper=profile_stamp,
+                 actions_factory=ActionClient.for_pool) -> None:
         self.hub, self._clock, self._factory, self._tick = hub, clock, client_factory, tick
         self._writer_factory, self._open, self._sem_pid, self._tap = (
             writer_factory, open_device, sem_pid, tap)
@@ -182,6 +185,12 @@ class Core:
         self._quantum_published = None
         self._cockpit_published = None
         self._client = None
+        self._actions_factory = actions_factory
+        self._actions = None             # ActionClient, None = unsupported / no exe schema yet
+        self._available: set[str] = set()
+        self._action_sent: dict[str, float] = {}
+        self._actions_task: asyncio.Task | None = None
+        self._publish_actions("unavailable")
         if passphrase:
             self._apply_passphrase(passphrase, "env")
         self._client_task: asyncio.Task | None = None
@@ -207,6 +216,7 @@ class Core:
         if self._source in ("none", "profile"):
             await self._load_profile()
         if not report.telemetry_ok:
+            self._actions = None
             await self._stop_client()
             self._fingerprint = None
             self._set_link("down")
@@ -217,6 +227,10 @@ class Core:
             self._client = self._factory(report.pool, self.on_frame, self.on_link)
             if self._passphrase:
                 self._client.set_passphrase(self._passphrase)
+            self._actions = self._actions_factory(report.pool)
+            if self._actions is not None and self._passphrase:
+                self._actions.set_passphrase(self._passphrase)
+            self._publish_actions("unavailable" if self._actions else "unsupported")
             self._client_task = asyncio.get_running_loop().create_task(self._client.run())
         self.refresh()
 
@@ -254,12 +268,61 @@ class Core:
             log.exception("link handling failed")
 
     def _set_link(self, state: str) -> None:
-        if state != self._link:
+        previous = self._link
+        if state != previous:
             self._waiting_since = self._clock() if state == "waiting" else None
         self._link = state
+        if state == "live" and previous != "live":
+            self._refresh_actions()
+        elif state != "live" and self._actions is not None and previous == "live":
+            self._publish_actions("unavailable")
         if state in ("down", "auth_required"):
             self.store.clear()
         self.hub.publish(link=state)
+
+    # ---- game actions (user-pressed only; see scfm/telemetry/actions.py) ----
+
+    def _publish_actions(self, status: str, available: set[str] | None = None) -> None:
+        self._available = available if available is not None else set()
+        self.hub.publish(actions={"status": status, "available": sorted(self._available)})
+
+    def _refresh_actions(self) -> None:
+        """Ask the game what it lets us trigger: on each connect to live and after a
+        passphrase change. Async, never blocks the loop; a newer refresh replaces an older."""
+        if self._actions is None:
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        if self._actions_task is not None and not self._actions_task.done():
+            self._actions_task.cancel()
+        self._actions_task = loop.create_task(self._list_actions(self._actions))
+
+    async def _list_actions(self, client) -> None:
+        status, names = await client.list_actions()
+        if client is not self._actions:
+            return
+        self._publish_actions(status, names & ALLOWLIST if status == "ok" else set())
+
+    async def trigger_action(self, name: str) -> str:
+        """One tap of `name`, because the user pressed its button. ValueError if the
+        name is not allowlisted, ActionUnavailable if the game has not listed it."""
+        if name not in ALLOWLIST:
+            raise ValueError(f"action {name!r} is not allowed")
+        if self._actions is None:
+            return "unsupported"
+        if name not in self._available:
+            raise ActionUnavailable(f"the game does not list {name!r} right now")
+        now = self._clock()
+        last = self._action_sent.get(name)
+        if last is not None and now - last < LOCAL_MIN_INTERVAL:
+            return "rate_limited"
+        self._action_sent[name] = now
+        result = await self._actions.trigger(name)
+        if result == "auth_required":
+            self._publish_actions("auth_required")
+        return result
 
     # ---- policy side ----
 
@@ -275,8 +338,12 @@ class Core:
         if source != self._source:
             self._source = source
             self.hub.publish(passphrase_source=source)
+        if self._actions is not None:
+            self._actions.set_passphrase(passphrase)
         if self._client is not None and (changed or source == "manual"):
             self._client.set_passphrase(passphrase)   # a manual entry always retries
+            if self._link == "live":
+                self._refresh_actions()
 
     async def _load_profile(self) -> None:
         """Look for the passphrase in the game profile (off the loop). Never overrides a

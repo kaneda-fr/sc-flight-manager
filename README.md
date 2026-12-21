@@ -90,6 +90,33 @@ Options:
 
 `POST /api/page {"page": "hauling"}` (JSON only, loopback Origin only) switches the page.
 
+## Game actions
+
+The cockpit can press a fixed set of in-game actions through the game's own telemetry API
+(`TriggerGameAction`). Requirements and rules:
+
+- Enable `server.game.telemetry.trigger.actions.enabled=1` in `user.cfg`.
+- The app sends an action **only when you press its button** (CIG terms). Never from
+  telemetry, a timer or a macro. Each press is one tap, no hold; the same action is
+  limited to once per 250 ms.
+- Only an allowlist is ever sent, and only the actions the game lists right now (asked after
+  each connect and passphrase change); the rest stay disabled. Self destruct, eject and
+  emergency exit are not in it. If the game's schema lacks the RPCs, actions are
+  Unsupported and telemetry is unaffected.
+- `POST /api/action {"action": "v_lights"}` (JSON only, loopback Origin only) answers
+  `{"result": ...}`: `ok`, `unknown_action`, `map_inactive`, `rate_limited`, `failed`,
+  `hold_not_allowed`, `filtered`, `auth_required`, `unavailable`, `unsupported`.
+  400 for a name outside the allowlist, 409 when the game does not list it.
+
+What the cockpit can trigger: master mode (`v_master_mode_set_nav`, `v_master_mode_set_scm`);
+operator modes (`v_set_flight_mode`, `v_set_guns_mode`, `v_set_quantum_mode`,
+`v_set_scan_mode`, `v_set_mining_mode`, `v_set_salvage_mode`, `v_set_refuel_mode`); quantum
+drive (`v_toggle_qdrive_engagement`); power (`v_power_toggle`, `v_power_toggle_shields`,
+`v_power_toggle_thrusters`, `v_power_toggle_weapons`); flight (`v_toggle_landing_system`,
+`v_vtol_toggle`, `v_lights`, `toggle_flashlight`, `v_ifcs_vector_decoupling_toggle`,
+`v_ifcs_throttle_swap_mode`, `v_ifcs_speed_limiter_toggle`, `v_flightready`); comms
+(`v_atc_request`, `v_toggle_docking_request`, `v_target_hail`).
+
 ## Tests
 
 ```

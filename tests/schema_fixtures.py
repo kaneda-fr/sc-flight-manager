@@ -15,7 +15,7 @@ API = "sc/game/telemetry/v1/api.proto"
 DEP = "VEHICLE_COMPONENT_DEPLOYMENT_STATE_"
 
 
-def make_files(*, gear_optional=True, gear_number=2, gear_type="enum", extra_field=False):
+def make_files(*, gear_optional=True, gear_number=2, gear_type="enum", extra_field=False, actions=False):
     types = FDP(name=TYPES, package=PKG, syntax="proto3")
     e = types.enum_type.add(name="VehicleComponentDeploymentState")
     for n, v in [("UNSPECIFIED", 0), ("RETRACTED", 1), ("DEPLOYING", 2), ("DEPLOYED", 3), ("RETRACTING", 4)]:
@@ -43,7 +43,36 @@ def make_files(*, gear_optional=True, gear_number=2, gear_type="enum", extra_fie
     svc = api.service.add(name="GameTelemetryService")
     svc.method.add(name="TelemetryStream", input_type=f".{PKG}.TelemetryStreamRequest",
                    output_type=f".{PKG}.TelemetryStreamResponse", server_streaming=True)
+    if actions:
+        add_actions(api, svc)
     return {TYPES: types, API: api}
+
+
+def add_actions(api, svc):
+    """TriggerGameAction + ListTriggerableActions, shaped like the 5.0 api.proto."""
+    st = api.enum_type.add(name="TriggerGameActionStatus")
+    for i, n in enumerate(["UNSPECIFIED", "OK", "UNKNOWN_ACTION", "MAP_INACTIVE", "RATE_LIMITED",
+                           "FAILED", "HOLD_NOT_ALLOWED", "FILTERED"]):
+        st.value.add(name="TRIGGER_GAME_ACTION_STATUS_" + n, number=i)
+    rq = api.message_type.add(name="TriggerGameActionRequest")
+    rq.field.add(name="action_name", number=1, type=F.TYPE_STRING, label=F.LABEL_OPTIONAL)
+    rs = api.message_type.add(name="TriggerGameActionResponse")
+    rs.field.add(name="status", number=1, type=F.TYPE_ENUM, label=F.LABEL_OPTIONAL,
+                 type_name=f".{PKG}.TriggerGameActionStatus")
+    rs.field.add(name="message", number=2, type=F.TYPE_STRING, label=F.LABEL_OPTIONAL)
+    api.message_type.add(name="ListTriggerableActionsRequest")
+    ta = api.message_type.add(name="TriggerableAction")
+    ta.field.add(name="action_name", number=1, type=F.TYPE_STRING, label=F.LABEL_OPTIONAL)
+    ta.field.add(name="category", number=2, type=F.TYPE_STRING, label=F.LABEL_OPTIONAL)
+    ta.field.add(name="holdable", number=3, type=F.TYPE_BOOL, label=F.LABEL_OPTIONAL)
+    lr = api.message_type.add(name="ListTriggerableActionsResponse")
+    lr.field.add(name="actions", number=1, type=F.TYPE_MESSAGE, label=F.LABEL_REPEATED,
+                 type_name=f".{PKG}.TriggerableAction")
+    svc.method.add(name="TriggerGameAction", input_type=f".{PKG}.TriggerGameActionRequest",
+                   output_type=f".{PKG}.TriggerGameActionResponse")
+    svc.method.add(name="ListTriggerableActions",
+                   input_type=f".{PKG}.ListTriggerableActionsRequest",
+                   output_type=f".{PKG}.ListTriggerableActionsResponse")
 
 
 def version_resource(a, b, c, d):

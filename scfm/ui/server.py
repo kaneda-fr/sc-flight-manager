@@ -11,11 +11,13 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from aiohttp import web
+
+from scfm.telemetry.actions import ActionUnavailable
 
 STATIC = Path(__file__).parent / "static"
 _LOOPBACK = {"127.0.0.1", "localhost", "[::1]"}
@@ -96,7 +98,8 @@ def _is_int(v) -> bool:
 def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
              on_identify: Callable[[str, int], None] | None = None,
              on_ledmap: Callable[[str, str, int | None], None] | None = None,
-             on_passphrase: Callable[[str], None] | None = None) -> web.Application:
+             on_passphrase: Callable[[str], None] | None = None,
+             on_action: Callable[[str], Awaitable[str]] | None = None) -> web.Application:
     async def page(_request):
         return web.FileResponse(STATIC / "index.html")
 
@@ -163,11 +166,25 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
             raise web.HTTPBadRequest(text=str(e)) from None
         return web.json_response({"configured": True})
 
+    async def trigger_action(request):
+        body = await _json_body(request, on_action is not None)
+        name = body.get("action")
+        if not isinstance(name, str):
+            raise web.HTTPBadRequest(text='expected {"action": "<name>"}')
+        try:
+            result = await on_action(name)
+        except ValueError as e:
+            raise web.HTTPBadRequest(text=str(e)) from None
+        except ActionUnavailable as e:
+            raise web.HTTPConflict(text=str(e)) from None
+        return web.json_response({"result": result})
+
     app = web.Application(middlewares=[_loopback_only])
     app.add_routes([web.get("/", page), web.get("/api/status", status),
                     web.get("/api/events", events), web.post("/api/page", set_page),
                     web.post("/api/identify", identify), web.post("/api/ledmap", set_ledmap),
-                    web.post("/api/telemetry/passphrase", set_passphrase)])
+                    web.post("/api/telemetry/passphrase", set_passphrase),
+                    web.post("/api/action", trigger_action)])
     return app
 
 
@@ -175,10 +192,11 @@ async def serve(hub: StatusHub, port: int = 0,
                 on_page: Callable[[str], None] | None = None,
                 on_identify: Callable[[str, int], None] | None = None,
                 on_ledmap: Callable[[str, str, int | None], None] | None = None,
-                on_passphrase: Callable[[str], None] | None = None
+                on_passphrase: Callable[[str], None] | None = None,
+                on_action: Callable[[str], Awaitable[str]] | None = None
                 ) -> tuple[web.AppRunner, int]:
     """Start on 127.0.0.1; port 0 picks a free one. Returns (runner, port)."""
-    runner = web.AppRunner(make_app(hub, on_page, on_identify, on_ledmap, on_passphrase))
+    runner = web.AppRunner(make_app(hub, on_page, on_identify, on_ledmap, on_passphrase, on_action))
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", port)
     await site.start()

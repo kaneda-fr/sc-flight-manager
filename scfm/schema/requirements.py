@@ -167,3 +167,15 @@ COCKPIT = (
     _scalar("ContractDetails", "objectives_total", "uint32"),
     _scalar("ContractObjective", "text", "string"),
 )
+
+
+# ---- 5.0 game actions (WP2). Separate group: if these RPCs vanish, actions become
+# Unsupported and telemetry (PHASE_A's stream RPC) is unaffected.
+ACTIONS = (
+    RpcReq(P + "GameTelemetryService", "TriggerGameAction",
+           P + "TriggerGameActionRequest", P + "TriggerGameActionResponse",
+           server_streaming=False),
+    RpcReq(P + "GameTelemetryService", "ListTriggerableActions",
+           P + "ListTriggerableActionsRequest", P + "ListTriggerableActionsResponse",
+           server_streaming=False),
+)

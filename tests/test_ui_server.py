@@ -261,3 +261,51 @@ def test_passphrase_endpoint_uses_the_same_origin_and_json_guards():
     assert post_to(path, body, on_passphrase=seen.append, headers={"Content-Type": "text/plain"}) == 415
     assert post_to(path, body) == 404
     assert seen == []
+
+
+# ---- /api/action ----
+
+def action_post(body, on_action, **kw):
+    async def go():
+        c = TestClient(TestServer(make_app(StatusHub(), on_action=on_action)))
+        await c.start_server()
+        try:
+            r = await c.post("/api/action", json=body, **kw)
+            return r.status, (await r.json() if r.status == 200 else None)
+        finally:
+            await c.close()
+    return run(go())
+
+
+def test_action_endpoint_returns_result_and_maps_errors():
+    from scfm.telemetry.actions import ActionUnavailable
+    seen = []
+
+    async def ok(name):
+        seen.append(name)
+        return "ok"
+
+    async def bad(name):
+        raise ValueError("nope")
+
+    async def gone(name):
+        raise ActionUnavailable("not listed")
+    assert action_post({"action": "v_lights"}, ok) == (200, {"result": "ok"})
+    assert seen == ["v_lights"]
+    assert action_post({"action": "x"}, bad)[0] == 400
+    assert action_post({"action": "x"}, gone)[0] == 409
+    for body in ({}, {"action": 5}, {"action": None}):
+        assert action_post(body, ok)[0] == 400
+
+
+def test_action_endpoint_uses_the_same_origin_and_json_guards():
+    seen = []
+
+    async def cb(name):
+        seen.append(name)
+        return "ok"
+    body = {"action": "v_lights"}
+    assert post_to("/api/action", body, on_action=cb, headers={"Origin": "http://evil.example"}) == 403
+    assert post_to("/api/action", body, on_action=cb, headers={"Content-Type": "text/plain"}) == 415
+    assert post_to("/api/action", body) == 404
+    assert seen == []
