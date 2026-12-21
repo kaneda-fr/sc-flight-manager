@@ -105,18 +105,34 @@
   .stops .done { color:var(--dim); } .stops .done b { color:var(--green); }
   .stops .cur { color:var(--hi); } .stops .cur b { color:var(--cyan); }
   .stops .more { color:var(--mute); font-size:12px; }
-  .ct { padding:8px 12px; background:#08141C; border:1px solid var(--line); border-left:3px solid var(--cyan); display:flex; flex-direction:column; gap:4px; flex:none; min-width:0; }
-  .ct .stops > div { font-size:14px; line-height:20px; min-height:30px; align-items:center; cursor:pointer; padding:0 4px; border-left:4px solid var(--lc, transparent); }
-  .ct .stops > div.sel, .lg.sel, .seg.sel { background:#5FF3FF22; box-shadow:inset 0 0 0 1px var(--hi); }
-  .dim-others .ct .stops > div:not(.sel), .dim-others .lg:not(.sel) { opacity:.45; }
-  .lg { display:flex; gap:8px; align-items:center; min-height:26px; padding:0 4px; font-size:13px; cursor:pointer; white-space:nowrap; flex:none; }
-  .lg i { flex:none; width:12px; height:12px; background:var(--lc); }
+  /* HAUL: body >= 16px, values >= 22px, touch rows >= 56px; contract colour = 6px edge + dot (--lc) */
+  #view-haul .lbl, #view-haul .mh .sub { font-size:16px; }
+  .hcol { display:flex; flex-direction:column; gap:8px; flex:1; min-width:0; min-height:0; overflow:hidden; }
+  .hcol > * { flex:none; }
+  .ct { padding:8px 10px; background:#08141C; border:1px solid var(--line); border-left:6px solid var(--lc, var(--cyan)); display:flex; flex-direction:column; gap:4px; min-width:0; }
+  .ct.here, .ct.deliver { border-color:var(--green); border-left-color:var(--green); }
+  .ct.deliver { background:#0A1F17; }
+  .hrow { display:flex; align-items:center; gap:10px; min-width:0; }
+  .grow { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .fix { flex:none; white-space:nowrap; }
+  .dot { flex:none; width:12px; height:12px; border-radius:6px; background:var(--lc); }
+  .ttl { font-size:20px; letter-spacing:.05em; color:var(--hi); }
+  .meta { font-size:16px; color:var(--dim); }
+  .val { font-size:22px; color:var(--cyan); }
+  .lg { display:flex; align-items:center; gap:10px; height:56px; flex:none; padding:0 8px; font-size:16px; cursor:pointer; background:#0C1F2B; color:var(--hi); }
+  .lg.mat { border-left:6px solid var(--lc); }
+  .lg.done { color:var(--dim); background:#0A1822; }
+  .lg b { flex:none; width:16px; font-family:var(--mono); color:var(--cyan); }
+  .lg.done b { color:var(--green); } .lg b.pk { color:var(--amber); }
+  .lg.sel, .seg.sel { box-shadow:inset 0 0 0 2px var(--hi); }
+  .lg.sel { background:#153F4A; }
+  .dim-others .lg:not(.sel) { opacity:.45; }
+  #view-haul .more { font-size:16px; color:var(--amber); line-height:22px; }
+  .note { font-size:16px; letter-spacing:.06em; color:var(--dim); padding:6px 2px; }
   .seg { height:100%; border:none; padding:0; margin:0; cursor:pointer; background:var(--lc); border-right:2px solid #02050A; min-width:0; }
   .dim-others .seg:not(.sel) { opacity:.35; }
   .seg.red { background:repeating-linear-gradient(45deg, var(--red) 0 6px, #7A1E1E 6px 12px); }
-  .tag { flex:none; font-size:10px; letter-spacing:.12em; color:var(--amber); border:1px solid #8A5E1C; padding:0 5px; margin-left:8px; }
-  .ct .stops b.pk { color:var(--amber); }
-  .ct .stops .legdone { color:var(--dim); }
+  .tag { flex:none; font-size:16px; line-height:20px; color:var(--amber); border:1px solid #8A5E1C; padding:0 6px; }
   .row2 { display:flex; justify-content:space-between; align-items:baseline; gap:12px; min-width:0; }
   .cinput { min-width:0; height:56px; font:inherit; font-family:var(--mono); font-size:20px; padding:0 10px; color:var(--hi);
             background:#06121A; border:none; box-shadow:inset 0 0 0 1px var(--line); }
@@ -608,161 +624,160 @@ const F = {};
 
 
 /* ---------- HAUL view (mission tracker from Game.log; snap.missions) ---------- */
+// Three zones: A hold + session, B active contracts (two columns), C destinations. Overflow is measured, never estimated.
 const H = {};
 const fmtAuec = x => num(x) ? Math.round(x).toLocaleString("en-US") + " aUEC" : "—";
 const LOG_MSG = { not_found: "Game.log not found", unreadable: "Game.log unreadable", no_game: "Game not detected" };
 (function buildHaul() {
   const root = $("view-haul");
-  const m1 = mfd(root, "440px", "HAUL", "", "h1"); H.m1 = m1;
+  const m1 = mfd(root, "560px", "HAUL", "", "h1");
   H.slot1 = el("div"); m1.head.replaceChild(H.slot1, m1.sub);
-  const cap = el("div"); cap.style.cssText = "display:flex;flex-direction:column;gap:8px;flex:1;min-height:0";
-  H.capLbl = el("div", "lbl", "FREE SCU"); H.free = el("div", "num"); H.free.style.cssText = "font-size:64px;line-height:1;color:var(--hi);text-shadow:0 0 14px #5FF3FF55;white-space:nowrap";
-  H.freeNote = el("div"); H.freeNote.style.cssText = "font-size:14px;letter-spacing:.1em;min-height:20px;color:var(--dim)";
-  H.bar = el("div"); H.bar.style.cssText = "display:flex;height:56px;flex:none;background:#10283A;position:relative"; H.legend = el("div"); H.legend.style.cssText = "display:flex;flex-direction:column;gap:2px;flex:none";
-  const rows = el("div"); rows.style.cssText = "display:flex;flex-direction:column;gap:6px;margin-top:6px";
-  H.shipV = kv(rows, "SHIP"); H.capV = kv(rows, "CAPACITY"); H.remV = kv(rows, "TO DELIVER"); H.doneV = kv(rows, "DELIVERED"); H.cntV = kv(rows, "CONTRACTS");
-  [H.shipV, H.capV, H.remV, H.doneV, H.cntV].forEach(n => { n.style.fontSize = "16px"; });
-  H.reset = el("button", "btn chf", "RESET"); H.reset.type = "button"; H.reset.style.marginTop = "auto"; H.reset.setAttribute("aria-label", "Reset mission tracking");
+  H.capLbl = el("div", "lbl", "FREE SCU");
+  H.free = el("div", "num"); H.free.style.cssText = "font-size:72px;line-height:76px;color:var(--hi);text-shadow:0 0 14px #5FF3FF55;white-space:nowrap";
+  H.bar = el("div"); H.bar.style.cssText = "display:flex;height:56px;flex:none;background:#10283A;position:relative;margin:4px 0";
+  H.line = el("div", "meta grow"); H.line.style.flex = "none";
+  H.status = el("div", "note"); H.status.style.color = "var(--amber)";
+  const sh = el("div", "hrow"); sh.style.cssText = "border-top:1px solid var(--line);padding-top:10px;margin-top:8px";
+  H.earn = el("span", "num val fix"); H.earn.style.color = "var(--green)";
+  sh.append(el("span", "lbl grow", "SESSION · EARNED"), H.earn);
+  H.ended = el("div", "hcol"); H.ended.style.gap = "4px";
+  H.reset = el("button", "btn chf", "RESET"); H.reset.type = "button"; H.reset.setAttribute("aria-label", "Reset mission tracking");
   H.reset.onclick = async () => {
     if (H.reset.dataset.arm !== "1") { H.reset.dataset.arm = "1"; H.reset.textContent = "CONFIRM RESET"; H.reset.style.cssText += ";background:#33230A;color:#FFD08A;box-shadow:inset 0 0 0 1px var(--amber)";
       resetTimer = setTimeout(disarmReset, 5000); return; }
     disarmReset();
-    try { await postJson("/api/missions/reset", {}); selLeg = null; toast("Mission tracking reset"); render(); } catch (e) { toast(`Reset failed: ${e.message}`, true); }
+    try { await postJson("/api/missions/reset", {}); selIds = []; toast("Mission tracking reset"); render(); } catch (e) { toast(`Reset failed: ${e.message}`, true); }
   };
-  H.status = el("div"); H.status.style.cssText = "margin-top:6px;font-size:15px;letter-spacing:.08em;color:var(--amber);min-height:20px";
-  H.rows = rows;
-  H.tog = el("div"); H.tog.style.cssText = "display:flex;gap:6px;flex:none"; H.tog.setAttribute("role", "group"); H.tog.setAttribute("aria-label", "Capacity layout");
-  H.togB = [["contracts", "CONTRACTS"], ["destinations", "DESTINATIONS"]].map(([id, l]) => {
-    const b = el("button", "btn chf", l); b.type = "button"; b.dataset.mode = id; b.style.cssText = "flex:1;font-size:13px";
-    b.onclick = () => { haulMode = id; try { localStorage.setItem("scfm.haulMode", id); } catch (e) { /* storage blocked: screen-only */ } render(); }; H.tog.append(b); return b;
-  });
-  H.dBig = el("div", "num"); H.dBig.style.cssText = "font-size:30px;line-height:1.1;color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none";
-  H.dBar = el("div"); H.dBar.style.cssText = "display:flex;height:28px;flex:none;background:#1B4256;position:relative;box-shadow:inset 0 0 0 1px var(--line)";
-  H.dList = el("div"); H.dList.style.cssText = "display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow:hidden";
-  cap.append(H.tog, H.capLbl, H.free, H.freeNote, H.bar, H.legend, H.dBig, H.dBar, H.dList, rows, H.reset, H.status); m1.sec.append(cap);
-  H.m2 = mfd(root, "flex", "ACTIVE CONTRACTS", ""); H.m3 = mfd(root, "flex", "CONTRACTS", "");
-  H.b2 = el("div"); H.b3 = el("div");
-  [H.b2, H.b3].forEach(b => { b.style.cssText = "display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow:hidden"; });
-  H.m2.sec.append(H.b2); H.m3.sec.append(H.b3);
-  H.m4 = mfd(root, "460px", "BY DROP-OFF", "UNLOAD HERE"); H.b4 = el("div"); H.b4.style.cssText = "display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow:hidden"; H.m4.sec.append(H.b4);
-  H.m5 = mfd(root, "460px", "SESSION", ""); H.earn = el("div", "num"); H.earn.style.cssText = "font-size:34px;line-height:1;color:var(--green);text-shadow:0 0 10px #3BE07F55;white-space:nowrap";
-  H.earnL = el("div", "lbl", "EARNED THIS SESSION"); H.b5 = el("div"); H.b5.style.cssText = "display:flex;flex-direction:column;gap:4px;flex:1;min-height:0;overflow:hidden";
-  H.m5.sec.append(H.earnL, H.earn, el("div", "lbl", "ENDED CONTRACTS"), H.b5);
+  m1.sec.append(H.capLbl, H.free, H.bar, H.line, H.status, sh, H.ended, H.reset);
+  H.m2 = mfd(root, "flex", "CONTRACTS", "");
+  const two = el("div"); two.style.cssText = "display:flex;gap:12px;flex:1;min-height:0";
+  H.cols = [el("div", "hcol"), el("div", "hcol")]; two.append(...H.cols); H.m2.sec.append(two);
+  H.m3 = mfd(root, "620px", "DESTINATIONS", "");
+  H.dests = el("div", "hcol"); H.m3.sec.append(H.dests);
 })();
 function disarmReset() { clearTimeout(resetTimer); H.reset.dataset.arm = ""; H.reset.textContent = "RESET"; H.reset.style.background = H.reset.style.color = H.reset.style.boxShadow = ""; }
-const ellip = n => { n.style.cssText += ";min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"; return n; };
-const MAX_LEGS = 6, CARD_BASE = 76, ROW_H = 30, BODY_H = 590;
 const PALETTE = ["#5FF3FF", "#FFB23F", "#C8A6FF", "#3BE07F", "#FF7AB6", "#6FA8FF", "#E8E35F", "#FF8A5F"];   // one per contract, same everywhere
-let haulMode = (() => { try { return localStorage.getItem("scfm.haulMode") === "destinations" ? "destinations" : "contracts"; } catch (e) { return "contracts"; } })();
 const sameName = (a, b) => { const n = x => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, ""), x = n(a), y = n(b); return !!x && !!y && (x === y || x.includes(y) || y.includes(x)); };
-let selLeg = null, resetTimer = 0;                                            // selected leg id (screen-only)
-const selectLeg = id => { selLeg = selLeg === id ? null : id; render(); };
+let selIds = [], resetTimer = 0, haulSig = "";                                // selected leg ids (screen-only)
+const isSel = ids => ids.some(id => selIds.includes(id));
+function selectLegs(ids) { selIds = ids.length === selIds.length && ids.every(id => selIds.includes(id)) ? [] : ids; render(); }
 const colorOf = (g, ci) => PALETTE[(num(g && g.color) ? g.color : ci || 0) % PALETTE.length];
 const remOf = g => Math.max(0, (num(g.scu_total) ? g.scu_total : 0) - (num(g.scu_done) ? g.scu_done : 0));
 const legShare = (g, cap) => num(g.share) ? g.share : num(cap) && cap > 0 ? remOf(g) / cap : null;
 const pctTxt = r => r == null ? "" : Math.round(r * 100) + "%";
-const legsShown = c => Math.min((c.legs || []).length, MAX_LEGS) + ((c.legs || []).length > MAX_LEGS ? 1 : 0);
-function contractCard(c, ci, cap) {
-  const card = el("div", "ct"); card.style.borderLeftColor = colorOf(c, ci); const legs = Array.isArray(c.legs) ? c.legs : [];
-  const t = ellip(el("span", "disp", c.title || "—")); t.style.cssText += ";font-size:17px;letter-spacing:.05em;color:var(--hi);flex:1";
-  const rem = el("span", "num", num(c.scu_remaining) ? `${fmtScu(c.scu_remaining)} SCU left` : ""); rem.style.cssText = "flex:none;font-size:18px;color:var(--cyan)";
-  const r1 = el("div", "row2"); r1.append(t, rem);
-  const meta = [c.giver, c.kind && String(c.kind).replaceAll("_", " ")].filter(Boolean).join(" · ");
-  const sc = num(c.scu_total) && c.scu_total > 0 ? `${fmtScu(c.scu_done || 0)}/${fmtScu(c.scu_total)} SCU` : "";
-  const m = ellip(el("div", null, meta)); m.style.display = "flex"; m.style.cssText += ";font-size:13px;color:var(--dim);flex:1";
-  const mq = el("span", "num", sc); mq.style.cssText = "flex:none;font-size:13px;color:var(--dim)";
-  const r2 = el("div", "row2"); if (c.source === "telemetry") m.append(el("span", "tag", "via telemetry")); r2.append(m, mq);
-  const list = el("div", "stops");
-  legs.slice(0, MAX_LEGS).forEach(g => {
-    const pick = g.action === "pickup", d = el("div", (g.done ? "legdone" : "cur") + (g.id != null && g.id === selLeg ? " sel" : ""));
-    d.style.setProperty("--lc", colorOf(c, ci));
-    const b = el("b", pick && !g.done ? "pk" : null, g.done ? "✓" : pick ? "↑" : "▸");
-    const txt = [pick ? "PICK UP" : null, g.commodity, g.place].filter(Boolean).join(" · ") || "—";
-    const sp = el("span", null, txt); sp.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis";
-    d.append(b, sp);
-    if (!pick && num(g.scu_total)) {
-      const sh = g.done ? "" : pctTxt(legShare(g, cap));
-      const q = el("span", "num", `${fmtScu(g.scu_done || 0)}/${fmtScu(g.scu_total)}` + (sh ? ` · ${sh}` : "")); q.style.cssText = "flex:none;color:" + (g.done ? "var(--dim)" : "var(--cyan)"); d.append(q);
+const dot = color => { const d = el("i", "dot"); d.style.setProperty("--lc", color); return d; };
+function emptyNote(text, color) { const n = el("div", "note", text); if (color) n.style.color = color; return n; }
+const overflows = box => box.scrollHeight > box.clientHeight + 1;
+// Fill the columns in order with measured items ({size, build(rowsShown)}). Items stay whole while everything fits;
+// otherwise a second pass shortens the item that does not fit before moving on, and counts the rest in "+N more".
+function pack(cols, items, noun) {
+  const more = n => el("div", "more", `+${n} more ${noun}${n > 1 ? "s" : ""}`);
+  const run = squeeze => {
+    let c = 0, i = 0;
+    cols.forEach(col => col.querySelectorAll(":scope > .packed").forEach(n => n.remove()));
+    const put = (node, col) => { node.classList.add("packed"); return col.appendChild(node); };
+    const tryFit = node => {                   // in the last column, keep room for the note while items remain
+      put(node, cols[c]);
+      const note = c === cols.length - 1 && i < items.length - 1 ? put(more(items.length - i - 1), cols[c]) : null;
+      const ok = !overflows(cols[c]);
+      if (note) note.remove();
+      if (!ok) node.remove();
+      return ok;
+    };
+    while (i < items.length) {
+      const it = items[i]; let ok = tryFit(it.build(it.size));
+      for (let k = it.size - 1; !ok && k >= 1 && (squeeze || c === cols.length - 1); k--) ok = tryFit(it.build(k));
+      if (ok) i++; else if (c < cols.length - 1) c++; else break;
     }
-    if (g.id != null) d.onclick = () => selectLeg(g.id);
-    list.append(d);
+    if (i < items.length) put(more(items.length - i), cols[c]);
+    return i === items.length && cols.every(col => !col.querySelector(".legs-cut"));
+  };
+  if (!run(false)) run(true);
+}
+function legRow(g, color, cap) {
+  const pick = g.action === "pickup", id = g.id != null;
+  const d = el("div", "lg" + (g.done ? " done" : "") + (id && isSel([g.id]) ? " sel" : ""));
+  d.append(el("b", pick && !g.done ? "pk" : null, g.done ? "✓" : pick ? "↑" : "▸"),
+    el("span", "grow", [pick ? "PICK UP" : null, g.commodity, g.place].filter(Boolean).join(" · ") || "—"));
+  if (!pick && num(g.scu_total)) {
+    const q = el("span", "num val fix", `${fmtScu(g.scu_done || 0)}/${fmtScu(g.scu_total)}`); if (g.done) q.style.color = "var(--dim)";
+    d.append(q);
+    const sh = g.done ? "" : pctTxt(legShare(g, cap));
+    if (cap) { const p = el("span", "num meta fix", sh); p.style.cssText = "width:44px;text-align:right"; d.append(p); }
+  }
+  if (id) d.onclick = () => selectLegs([g.id]);
+  return d;
+}
+function contractCard(c, ci, cap, shown) {
+  const color = colorOf(c, ci), legs = Array.isArray(c.legs) ? c.legs : [];
+  const card = el("div", "ct"); card.style.setProperty("--lc", color);
+  const r1 = el("div", "hrow");
+  r1.append(dot(color), el("span", "disp ttl grow", c.title || "—"), el("span", "num val fix", num(c.scu_remaining) ? `${fmtScu(c.scu_remaining)} SCU left` : ""));
+  const r2 = el("div", "hrow meta");
+  r2.append(el("span", "grow", [c.giver, c.kind && String(c.kind).replaceAll("_", " ")].filter(Boolean).join(" · ")));
+  if (c.source === "telemetry") r2.append(el("span", "tag", "via telemetry"));
+  if (num(c.scu_total) && c.scu_total > 0) r2.append(el("span", "num fix", `${fmtScu(c.scu_done || 0)}/${fmtScu(c.scu_total)} SCU`));
+  card.append(r1, r2, ...legs.slice(0, shown).map(g => legRow(g, color, cap)));
+  if (legs.length > shown) card.append(el("div", "more legs-cut", `+${legs.length - shown} more legs`));
+  return card;
+}
+function materialRow(m) {                     // {name, scu, n, cols, ids}
+  const r = el("div", "lg mat" + (isSel(m.ids) ? " sel" : "")); r.style.setProperty("--lc", m.cols[0]);
+  r.append(...m.cols.map(dot), el("span", "grow", m.name + (m.n > 1 ? ` ×${m.n}` : "")), el("span", "num val fix", `${fmtScu(m.scu)} SCU`));
+  if (m.ids.length) r.onclick = () => selectLegs(m.ids);
+  return r;
+}
+function materials(entries) {                 // entries {name, scu, col, id} grouped by material, largest first
+  const by = new Map();
+  entries.forEach(e => {
+    const m = by.get(e.name) || { name: e.name, scu: 0, n: 0, cols: [], ids: [] }; by.set(e.name, m);
+    m.scu += e.scu; m.n++; if (!m.cols.includes(e.col)) m.cols.push(e.col); if (e.id != null) m.ids.push(e.id);
   });
-  if (legs.length > MAX_LEGS) list.append(el("div", "more", `+${legs.length - MAX_LEGS} more`));
-  card.append(r1, r2, list); return card;
+  return [...by.values()].sort((a, b) => b.scu - a.scu);
 }
-function renderHaulDest(okLog, lg, capN, over, remN, mi) {
-  const dm = haulMode === "destinations";
-  H.togB.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === haulMode)));
-  [H.capLbl, H.free, H.freeNote, H.bar, H.legend].forEach(n => { n.hidden = dm; });
-  [H.dBig, H.dBar, H.dList].forEach(n => { n.hidden = !dm; });
-  H.rows.hidden = dm;
-  if (!dm) return;
-  const used = remN != null ? remN : lg.reduce((x, y) => x + y.rem, 0), freeN = capN == null ? null : capN - used;
-  const fr = el("span", null, !okLog ? "FREE —" : freeN != null && freeN < 0 ? `OVER BY ${fmtScu(-freeN)}` : `FREE ${freeN == null ? "—" : fmtScu(freeN)}`); fr.style.cssText = "display:block;font-size:20px;letter-spacing:.08em;color:" + (freeN != null && freeN < 0 ? "var(--red)" : "var(--dim)");
-  H.dBig.replaceChildren(document.createTextNode(!okLog ? "USED — / CAP — SCU" : `USED ${fmtScu(used)} / CAP ${capN == null ? "—" : fmtScu(capN)} SCU`), fr);
-  H.dBig.style.color = over || (freeN != null && freeN < 0) ? "var(--red)" : "";
-  H.dBar.replaceChildren();
-  if (capN != null && capN > 0) {
-    const inCap = Math.min(used, capN), out = Math.max(0, used - capN), basis = Math.max(capN, used);
-    const seg = (w, bg) => { const d = el("div"); d.style.cssText = `flex:${w} 1 0;background:${bg}`; H.dBar.append(d); };
-    if (inCap > 0) seg(inCap, "var(--cyan)");
-    if (out > 0) seg(out, "repeating-linear-gradient(45deg, var(--red) 0 6px, #7A1E1E 6px 12px)");
-    if (basis > used) seg(basis - used, "transparent");
-    if (out > 0) { const mk = el("div"); mk.style.cssText = `position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--hi);left:${capN / basis * 100}%;pointer-events:none`; H.dBar.append(mk); }
-  }
-  H.dList.replaceChildren();
-  const groups = [], gi = {};
-  lg.forEach(x => { const k = x.g.place || "—"; if (!(k in gi)) { gi[k] = groups.length; groups.push({ place: k, scu: 0, mats: [] }); } const gr = groups[gi[k]]; gr.scu += x.rem; gr.mats.push(x); });
-  groups.forEach(gr => { const m = {}; gr.mats.forEach(x => { const k = x.g.commodity || "—"; (m[k] = m[k] || { name: k, scu: 0, legs: [], cols: [] }); m[k].scu += x.rem; m[k].legs.push(x); if (!m[k].cols.includes(x.col)) m[k].cols.push(x.col); }); gr.items = Object.values(m).sort((a, b) => b.scu - a.scu); });
-  groups.sort((x, y) => y.scu - x.scu);
-  if (!okLog) { H.dList.append(emptyNote("Mission data unavailable", "var(--amber)")); return; }
-  if (!groups.length) { H.dList.append(emptyNote("Nothing left to deliver")); return; }
-  const dname = mi && mi.destination && typeof mi.destination === "object" ? mi.destination.name : null;
-  let shown = 0;
-  const moreNote = () => { const n = el("div", "more", `+${groups.length - shown} more destinations`); n.style.cssText = "color:var(--amber);font-size:14px;padding:2px"; return n; };
-  for (const gr of groups) {
-    const hit = dname && sameName(dname, gr.place), sec = el("div", "ct");
-    if (hit) sec.style.cssText += ";border-color:var(--green);border-left-color:var(--green);background:#0A1F17";
-    const t = ellip(el("span", "disp", gr.place)); t.style.cssText += ";font-size:17px;letter-spacing:.05em;color:var(--hi);flex:1";
-    const q = el("span", "num", `${fmtScu(gr.scu)} SCU` + (capN ? ` · ${pctTxt(gr.scu / capN)}` : "")); q.style.cssText = "flex:none;font-size:16px;color:" + (hit ? "var(--green)" : "var(--cyan)");
-    const hd = el("div", "row2"); hd.append(t, q); sec.append(hd);
-    if (hit) { const l = el("div", null, "DELIVER AT"); l.style.cssText = "font-size:12px;letter-spacing:.2em;color:var(--green)"; sec.insertBefore(l, hd); }
-    const pb = el("div"); pb.style.cssText = "height:5px;background:#10283A;flex:none"; const pf = el("div"); pf.style.cssText = `height:100%;width:${capN ? Math.min(100, gr.scu / capN * 100) : 0}%;background:${hit ? "var(--green)" : "var(--cyan)"}`; pb.append(pf); sec.append(pb);
-    gr.items.forEach(it => {
-      const sel = it.legs.some(x => x.g.id === selLeg), r = el("div", "lg" + (sel ? " sel" : "")), dots = el("span"); dots.style.cssText = "flex:none;display:flex;gap:3px";
-      it.cols.forEach(c => { const d = el("i"); d.style.cssText = `width:10px;height:10px;background:${c};display:block`; dots.append(d); });
-      const n = ellip(el("span", null, it.name + (it.legs.length > 1 ? ` ×${it.legs.length}` : ""))); n.style.flex = "1";
-      const sc = el("span", "num", `${fmtScu(it.scu)} SCU`); sc.style.cssText = "flex:none;color:var(--cyan)";
-      r.style.cssText += ";display:flex;gap:8px;align-items:center;font-size:14px;min-height:22px"; r.append(dots, n, sc);
-      r.onclick = () => { const ids = it.legs.map(x => x.g.id); selLeg = ids.includes(selLeg) ? null : ids[0]; render(); }; sec.append(r);
-    });
-    H.dList.append(sec); shown++;
-  }
-  // fit: drop trailing sections until the list (plus the "+N more" note) no longer overflows its box
-  const fits = () => H.dList.scrollHeight <= H.dList.clientHeight + 1;
-  let note = null;
-  while (shown > 1 && (!fits() || (note && !fits()))) {
-    if (note) note.remove(); H.dList.children[shown - 1].remove(); shown--; note = moreNote(); H.dList.append(note);
-  }
-  if (!note && shown < groups.length) H.dList.append(moreNote());
+const addRows = (box, mats, shown) => { box.append(...mats.slice(0, shown).map(materialRow)); if (mats.length > shown) box.append(el("div", "more legs-cut", `+${mats.length - shown} more materials`)); };
+function deliverCard(dest, shown, mats) {
+  const box = el("div", "ct deliver");
+  const lbl = el("div", "lbl", "DELIVER AT"); lbl.style.color = "var(--green)";
+  const hd = el("div", "hrow"), place = el("span", "disp ttl grow", dest.name || "—"); place.style.fontSize = "24px";
+  const hero = el("span", "num fix", fmtScu(num(dest.scu) ? dest.scu : 0)); hero.style.cssText = "font-size:64px;line-height:64px;color:var(--green)";
+  const unit = el("span", "fix", "SCU"); unit.style.cssText = "font-size:22px;color:var(--green);align-self:flex-end";
+  hd.append(place, hero, unit); box.append(lbl, hd); addRows(box, mats, shown);
+  return box;
 }
-function emptyNote(text, color) { const n = el("div", null, text); n.style.cssText = `font-size:16px;letter-spacing:.06em;color:${color || "var(--dim)"};padding:6px 2px`; return n; }
+function destSection(d, capN, here, shown) {
+  const box = el("div", "ct" + (here ? " here" : "")), share = capN ? d.scu / capN : null;
+  const hd = el("div"); hd.style.cssText = "height:56px;display:flex;flex-direction:column;justify-content:center;gap:6px";
+  const r = el("div", "hrow");
+  r.append(el("span", "disp ttl grow", d.place));
+  if (here) { const h = el("span", "meta fix", "◂ YOU ARE HERE"); h.style.color = "var(--green)"; r.append(h); }
+  r.append(el("span", "num val fix", `${fmtScu(d.scu)} SCU`));
+  if (share != null) { const p = el("span", "num meta fix", pctTxt(share)); p.style.cssText = "width:48px;text-align:right"; r.append(p); }
+  const track = el("div"); track.style.cssText = "height:5px;background:#10283A";
+  const fill = el("div"); fill.style.cssText = `height:100%;width:${share == null ? 0 : Math.min(100, share * 100)}%;background:${here ? "var(--green)" : "var(--cyan)"}`;
+  track.append(fill); hd.append(r, track); box.append(hd); addRows(box, d.mats, shown);
+  return box;
+}
 function renderHaul(linkTxt, linkCol) {
   const mi = snap.missions || null, status = mi ? mi.status : null, okLog = status === "ok";
+  const here = (vals().location_hierarchy || []).map(x => String(x).toLowerCase());
+  const sig = JSON.stringify([mi, here, selIds, linkTxt, connected]);       // telemetry frames must not rebuild the rows under a finger
+  if (sig === haulSig) return;
+  haulSig = sig;
   const active = okLog && Array.isArray(mi.active) ? mi.active : [], ended = okLog && Array.isArray(mi.ended) ? mi.ended : [];
-  const tot = (okLog && mi.totals) || {}, cp = okLog ? mi.capacity : null, drops = okLog && Array.isArray(mi.by_dropoff) ? mi.by_dropoff : [];
+  const tot = (okLog && mi.totals) || {}, cp = okLog ? mi.capacity : null;
   const msg = !mi ? "Waiting for mission data" : LOG_MSG[status] || (okLog ? "" : "Mission data unavailable");
-  // MFD-01 capacity
-  const free = cp && num(cp.free_scu) ? cp.free_scu : null, over = !!cp && cp.over === true;
-  H.capLbl.textContent = over ? "OVER CAPACITY BY" : "FREE SCU";
-  H.free.textContent = free == null ? "—" : fmtScu(over ? Math.abs(free) : free); H.free.style.color = over ? "var(--red)" : "";
-  H.freeNote.textContent = !okLog ? "" : !cp ? "No ship or capacity known" : over ? "Contracts exceed hold: drop a contract or load less" : "after all accepted deliveries";
-  H.freeNote.style.color = over ? "var(--red)" : "var(--dim)";
-  const capN = cp && num(cp.capacity_scu) ? cp.capacity_scu : null, remN = num(tot.scu_remaining) ? tot.scu_remaining : null;
+  const capN = cp && num(cp.capacity_scu) ? cp.capacity_scu : null, over = !!cp && cp.over === true;
   const lg = [];   // undelivered dropoff legs with their contract colour
-  active.forEach((c, ci) => (Array.isArray(c.legs) ? c.legs : []).forEach(g => { if (g.action === "dropoff" && !g.done && remOf(g) > 0) lg.push({ g, c, col: colorOf(c, ci), rem: remOf(g) }); }));
-  if (selLeg != null && !lg.some(x => x.g.id === selLeg)) selLeg = null;
-  $("view-haul").classList.toggle("dim-others", selLeg != null);
+  active.forEach((c, ci) => (Array.isArray(c.legs) ? c.legs : []).forEach(g => { if (g.action === "dropoff" && !g.done && remOf(g) > 0) lg.push({ g, col: colorOf(c, ci), rem: remOf(g) }); }));
+  selIds = selIds.filter(id => lg.some(x => x.g.id === id));
+  $("view-haul").classList.toggle("dim-others", selIds.length > 0);
+
+  // Zone A: free SCU, hold bar, session
+  const free = cp && num(cp.free_scu) ? cp.free_scu : null;
+  H.capLbl.textContent = over ? "OVER CAPACITY · SCU" : "FREE SCU";
+  H.free.textContent = free == null ? "—" : over ? `OVER BY ${fmtScu(Math.abs(free))}` : fmtScu(free);
+  H.capLbl.style.color = H.free.style.color = over ? "var(--red)" : "";
   const legTot = lg.reduce((x, y) => x + y.rem, 0), basis = Math.max(capN || 0, legTot);
   H.bar.replaceChildren();
   let acc = 0;
@@ -770,108 +785,64 @@ function renderHaul(linkTxt, linkCol) {
     const inCap = capN == null ? x.rem : Math.max(0, Math.min(x.rem, capN - acc)), out = x.rem - inCap; acc += x.rem;
     [[inCap, false], [out, true]].forEach(([w, red]) => {
       if (w <= 0) return;
-      const sg = el("button", "seg" + (red ? " red" : "") + (x.g.id === selLeg ? " sel" : "")); sg.type = "button";
+      const sg = el("button", "seg" + (red ? " red" : "") + (isSel([x.g.id]) ? " sel" : "")); sg.type = "button";
       sg.style.flex = `${w} 1 0`; sg.style.setProperty("--lc", x.col);
-      sg.setAttribute("aria-label", `${x.g.place || "?"} ${x.g.commodity || ""} ${fmtScu(x.rem)} SCU`); sg.onclick = () => selectLeg(x.g.id); H.bar.append(sg);
+      sg.setAttribute("aria-label", `${x.g.place || "?"} ${x.g.commodity || ""} ${fmtScu(x.rem)} SCU`); sg.onclick = () => selectLegs([x.g.id]); H.bar.append(sg);
     });
   });
   if (capN != null && legTot < capN) { const sp = el("div"); sp.style.flex = `${capN - legTot} 1 0`; H.bar.append(sp); }
   if (over && capN != null && basis > 0) { const mk = el("div"); mk.style.cssText = `position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--hi);left:${capN / basis * 100}%;pointer-events:none`; H.bar.append(mk); }
-  H.legend.replaceChildren();
-  lg.slice(0, 6).forEach(x => {
-    const r = el("div", "lg" + (x.g.id === selLeg ? " sel" : "")); r.style.setProperty("--lc", x.col);
-    const t = el("span", null, [x.g.place, x.g.commodity, `${fmtScu(x.rem)} SCU`].filter(Boolean).join(" · ")); t.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis";
-    const sh = el("span", "num", pctTxt(legShare(x.g, capN))); sh.style.cssText = "flex:none;color:var(--dim)";
-    r.append(el("i"), t, sh); r.onclick = () => selectLeg(x.g.id); H.legend.append(r);
-  });
-  if (lg.length > 6) H.legend.append(el("div", "more", `+${lg.length - 6} more`));
-  renderHaulDest(okLog, lg, capN, over, remN, mi);
+  const used = num(tot.scu_remaining) ? tot.scu_remaining : okLog ? legTot : null;
+  H.line.textContent = `USED ${used == null ? "—" : fmtScu(used)} · CAP ${capN == null ? "—" : fmtScu(capN)} SCU · ` +
+    (cp ? cp.ship_name || cp.class_name || "—" : okLog ? "No ship or capacity known" : "—");
+  H.status.textContent = msg; H.status.hidden = !msg;
   H.reset.disabled = !connected;
-  H.shipV.textContent = cp ? (cp.ship_name || cp.class_name || "—") : "—";
-  H.capV.textContent = capN == null ? "—" : `${fmtScu(capN)} SCU`;
-  H.remV.textContent = remN == null ? "—" : `${fmtScu(remN)} SCU`;
-  H.doneV.textContent = num(tot.scu_done) && num(tot.scu_total) ? `${fmtScu(tot.scu_done)} / ${fmtScu(tot.scu_total)} SCU` : "—";
-  H.cntV.textContent = num(tot.contracts) ? String(tot.contracts) : okLog ? String(active.length) : "—";
-  H.status.textContent = okLog ? "" : msg;
-  H.m1.title.textContent = "HAUL";
-  H.m2.sub.textContent = okLog ? `${active.length} ACTIVE` : ""; H.m3.sub.textContent = linkTxt; H.m3.sub.style.color = linkCol;
-  // MFD-02+03 contracts: fill column A then B by estimated height, "+N more" for the rest
-  H.b2.replaceChildren(); H.b3.replaceChildren();
-  if (!okLog) H.b2.append(emptyNote(msg, "var(--amber)"));
-  else if (!active.length) H.b2.append(emptyNote("No active contracts"));
-  else {
-    const cols = [H.b2, H.b3], used = [0, 0]; let ci = 0, i = 0;
-    const hs = active.map(c => CARD_BASE + ROW_H * legsShown(c) + 8), half = hs.reduce((x, y) => x + y, 0) / 2;   // balance the two columns
-    for (; i < active.length; i++) {
-      const h = hs[i], last = i === active.length - 1;
-      if (ci === 0 && used[0] > 0 && (used[0] + h > BODY_H || used[0] + h / 2 > half)) ci = 1;
-      if (used[ci] > 0 && used[ci] + h > BODY_H - (ci === 1 && !last ? 26 : 0)) { if (ci === 1) break; ci = 1; }
-      if (ci === 1 && used[1] > 0 && used[1] + h > BODY_H - (last ? 0 : 26)) break;
-      cols[ci].append(contractCard(active[i], i, capN)); used[ci] += h;
-    }
-    if (i < active.length) { const n = el("div", "more", `+${active.length - i} more contracts`); n.style.cssText = "color:var(--amber);font-size:14px;padding:2px"; H.b3.append(n); }
-  }
-  // MFD-04 by drop-off: destination card, then undelivered legs grouped by place
-  const here = (v => (v.location_hierarchy || []).map(x => String(x).toLowerCase()))(vals());
-  const isHere = p => !!p && here.some(h => h === String(p).toLowerCase() || h.includes(String(p).toLowerCase()));
-  H.b4.replaceChildren();
-  const dest = okLog && mi.destination && typeof mi.destination === "object" ? mi.destination : null;
-  let rowsLeft = 25;
-  if (dest) {
-    const items = Array.isArray(dest.items) ? dest.items : [], box = el("div", "ct"); box.style.cssText += ";border-color:var(--green);border-left-color:var(--green);background:#0A1F17";
-    const l = el("div", null, "DELIVER AT"); l.style.cssText = "font-size:12px;letter-spacing:.2em;color:var(--green)";
-    const t = ellip(el("span", "disp", dest.name || "—")); t.style.cssText += ";font-size:20px;letter-spacing:.05em;color:var(--hi);flex:1";
-    const q = el("span", "num", `${fmtScu(num(dest.scu) ? dest.scu : 0)} SCU`); q.style.cssText = "flex:none;font-size:24px;color:var(--green)";
-    const hd = el("div", "row2"); hd.append(t, q); box.append(l, hd);
-    items.slice(0, 3).forEach(it => {
-      const r = el("div", "row2"); r.style.cssText += ";font-size:14px;border-left:4px solid " + colorOf(it) + ";padding-left:6px";
-      const a1 = ellip(el("span", null, [it.commodity, it.title].filter(Boolean).join(" · ") || "—")); a1.style.flex = "1";
-      const n = el("span", "num", fmtScu(num(it.scu) ? it.scu : 0)); n.style.cssText = "flex:none;color:var(--cyan)"; r.append(a1, n); box.append(r);
-    });
-    if (items.length > 3) box.append(el("div", "more", `+${items.length - 3} more`));
-    H.b4.append(box); rowsLeft -= 3 + Math.min(items.length, 3) + (items.length > 3 ? 1 : 0);
-  }
-  const groups = [], gi = {};
-  lg.forEach(x => { const k = x.g.place || "—"; if (!(k in gi)) { gi[k] = groups.length; groups.push({ place: k, scu: 0, items: [] }); } const gr = groups[gi[k]]; gr.scu += x.rem; gr.items.push(x); });
-  groups.sort((x, y) => y.scu - x.scu);
-  if (!okLog) H.b4.append(emptyNote(msg, "var(--amber)"));
-  else if (!groups.length && !dest) H.b4.append(emptyNote("Nothing left to deliver"));
-  else {
-    let shown = 0;
-    for (const d of groups) {
-      const items = d.items, need = 2 + Math.min(items.length, 4) * 1.5;
-      if (shown > 0 && need > rowsLeft - 1) break;
-      const here1 = isHere(d.place), box = el("div", "ct"); box.style.borderLeftColor = here1 ? "var(--green)" : "";
-      const t = ellip(el("span", "disp", d.place)); t.style.cssText += ";font-size:17px;letter-spacing:.05em;color:var(--hi);flex:1";
-      const q = el("span", "num", `${fmtScu(d.scu)} SCU`); q.style.cssText = "flex:none;font-size:20px;color:var(--cyan)";
-      const hd = el("div", "row2"); hd.append(t, q); box.append(hd);
-      if (here1) { const hh = el("div", null, "◂ YOU ARE HERE: UNLOAD"); hh.style.cssText = "font-size:12px;letter-spacing:.14em;color:var(--green)"; box.append(hh); }
-      const list = el("div", "stops");
-      items.slice(0, 4).forEach(x => {
-        const r = el("div", "cur" + (x.g.id === selLeg ? " sel" : "")); r.style.setProperty("--lc", x.col);
-        const sp = el("span", null, x.g.commodity || "—"); sp.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis";
-        const n = el("span", "num", `${fmtScu(x.rem)}` + (pctTxt(legShare(x.g, capN)) ? ` · ${pctTxt(legShare(x.g, capN))}` : "")); n.style.cssText = "flex:none;color:var(--cyan)";
-        r.append(el("b", null, "▸"), sp, n); r.onclick = () => selectLeg(x.g.id); list.append(r);
-      });
-      if (items.length > 4) list.append(el("div", "more", `+${items.length - 4} more`));
-      box.append(list); H.b4.append(box); rowsLeft -= need + 1; shown++;
-    }
-    if (shown < groups.length) { const n = el("div", "more", `+${groups.length - shown} more drop-offs`); n.style.cssText = "color:var(--amber);font-size:14px"; H.b4.append(n); }
-  }
-  // MFD-05 session
   H.earn.textContent = okLog ? fmtAuec(num(tot.earned_auec) ? tot.earned_auec : 0) : "—";
-  H.b5.replaceChildren();
-  if (!okLog) H.b5.append(emptyNote(msg, "var(--amber)"));
-  else if (!ended.length) H.b5.append(emptyNote("No contract ended yet"));
-  else ended.slice(0, 10).forEach(e => {
+  H.ended.replaceChildren();
+  if (okLog && !ended.length) H.ended.append(emptyNote("No contract ended yet"));
+  ended.slice(0, 3).forEach(e => {
     const st = e.status === "complete" ? ["✓", "var(--green)"] : e.status === "failed" ? ["✕", "var(--red)"] : ["⊘", "var(--amber)"];
-    const r = el("div", "box"); r.style.cssText += ";flex:none;padding:5px 10px;gap:0";
-    const a = el("div", "row2"), t = ellip(el("span", null, e.title || "—")); t.style.cssText += ";flex:1;font-size:14px;color:var(--ink)";
-    const g = el("b", null, st[0]); g.style.cssText = `flex:none;width:18px;color:${st[1]};font-family:var(--mono)`;
-    const w = el("span", "num", num(e.reward_auec) ? fmtAuec(e.reward_auec) : "—"); w.style.cssText = `flex:none;font-size:14px;color:${num(e.reward_auec) ? "var(--green)" : "var(--mute)"}`;
-    const left = el("div"); left.style.cssText = "display:flex;gap:6px;flex:1;min-width:0"; left.append(g, t); a.append(left, w);
-    const sub = el("div", null, [e.status, e.giver].filter(Boolean).join(" · ").toUpperCase()); sub.style.cssText = `font-size:11px;letter-spacing:.14em;color:${st[1]};padding-left:24px;opacity:.8`; r.append(a, sub); H.b5.append(r);
+    const r = el("div", "hrow"); r.style.cssText = "height:30px;font-size:16px";
+    const g = el("b", "fix", st[0]); g.style.cssText = `width:18px;color:${st[1]};font-family:var(--mono)`; g.title = e.status || "";
+    g.setAttribute("aria-label", e.status || "");
+    const w = el("span", "num fix", num(e.reward_auec) ? fmtAuec(e.reward_auec) : "—"); w.style.color = num(e.reward_auec) ? "var(--green)" : "var(--mute)";
+    r.append(g, el("span", "grow", e.title || "—"), w); H.ended.append(r);
   });
+
+  // Zone B: contract cards, left column then right
+  H.m2.sub.textContent = okLog ? `${num(tot.contracts) ? tot.contracts : active.length} ACTIVE` : "";
+  H.cols.forEach(c => c.replaceChildren());
+  if (!okLog) H.cols[0].append(emptyNote(msg, "var(--amber)"));
+  else if (!active.length) H.cols[0].append(emptyNote("No active contracts"));
+  else pack(H.cols, active.map((c, i) => ({ size: (c.legs || []).length, build: k => contractCard(c, i, capN, k) })), "contract");
+
+  // Zone C: quantum destination card, then one section per other destination, largest first
+  H.m3.sub.textContent = linkTxt; H.m3.sub.style.color = linkCol;
+  H.dests.replaceChildren();
+  if (!okLog) { H.dests.append(emptyNote(msg, "var(--amber)")); return; }
+  const dest = mi.destination && typeof mi.destination === "object" ? mi.destination : null;
+  if (dest) {
+    const mats = materials((Array.isArray(dest.items) ? dest.items : []).map(it => ({ name: it.commodity || "—", scu: num(it.scu) ? it.scu : 0, col: colorOf(it), id: null })));
+    mats.forEach(m => { m.ids = lg.filter(x => sameName(dest.name, x.g.place) && (x.g.commodity || "—") === m.name).map(x => x.g.id); });
+    for (let k = mats.length; k >= 0; k--) {
+      H.dests.replaceChildren(deliverCard(dest, k, mats));
+      if (!overflows(H.dests)) break;
+    }
+  }
+  const places = new Map();
+  lg.forEach(x => {
+    const place = x.g.place || "—";
+    if (dest && sameName(dest.name, place)) return;                        // already in the DELIVER AT card
+    const d = places.get(place) || { place, scu: 0, entries: [] }; places.set(place, d);
+    d.scu += x.rem; d.entries.push({ name: x.g.commodity || "—", scu: x.rem, col: x.col, id: x.g.id });
+  });
+  const list = [...places.values()].sort((a, b) => b.scu - a.scu);
+  if (!list.length && !dest) H.dests.append(emptyNote("Nothing left to deliver"));
+  pack([H.dests], list.map(d => {
+    d.mats = materials(d.entries);
+    const at = here.some(h => h === d.place.toLowerCase() || h.includes(d.place.toLowerCase()));
+    return { size: d.mats.length, build: k => destSection(d, capN, at, k) };
+  }), "destination");
 }
 
 /* ---------- view tabs ---------- */

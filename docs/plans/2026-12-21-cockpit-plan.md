@@ -301,3 +301,31 @@ without the game (the Mac used for design work). Game.log events are not recorde
   each loop the tracker resets. The whole UI (status page, cockpit, HAUL) runs from
   the replay with today's code, so a new design sees new payloads from old sessions.
 - Status page: a "Recording" row (file name, size, or "off").
+
+## WP9 — HAUL tab redesign (readability)
+
+Review of WP7 on screen: text of 12–13 px is too small for a 14.5" panel read in flight,
+every value has the same weight, the contract columns are half empty while the capacity
+panel overflows, BY DROP-OFF repeats the DESTINATIONS mode, and DESTINATIONS hides
+destinations that would fit. New layout, three zones instead of five equal panels:
+
+- **Type scale:** body ≥ 16 px, values ≥ 22 px, one hero figure per zone (56–72 px).
+  Touch rows ≥ 56 px (legs, destination lines, materials). Contract color = 6 px edge +
+  dot, never text color alone.
+- **Zone A — HOLD (left, ~560 px).** Tabs on top. Hero: FREE SCU (red "OVER BY n" when
+  over). One 56 px bar: capacity, stacked by contract color, overflow striped red past a
+  capacity marker. Under it a single line `USED n · CAP m SCU · SHIP name`. Then a
+  compact SESSION block: aUEC earned (22 px) and the last 3 ended contracts (one line
+  each, status glyph + reward). RESET at the bottom with its confirm step.
+- **Zone B — CONTRACTS (center, two columns, ~1300 px).** Cards: title 20 px, giver · kind
+  16 px, "n SCU left" 22 px right-aligned; legs as 56 px rows `▸ material · place` with
+  `done/total` and share. Cards flow top-to-bottom, left then right; "+N more" only when
+  truly out of room. "via telemetry" tag kept.
+- **Zone C — DESTINATIONS (right, ~620 px).** Replaces both the DESTINATIONS mode and BY
+  DROP-OFF. Top: the DELIVER AT card when a quantum destination matches (green, place
+  24 px, SCU hero). Then one section per destination, largest first: `place · n SCU ·
+  x%` (20 px) with a thin share bar, and one 56 px line per material with its contract
+  dots and ×N. "+N more destinations" computed from the space actually left.
+- The CONTRACTS / DESTINATIONS toggle and its localStorage key go away.
+- Selection works as before: tapping a leg, a material line or a bar segment highlights
+  the same legs in every zone.
