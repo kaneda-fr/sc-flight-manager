@@ -71,9 +71,11 @@ def main(argv=None) -> None:
                                   on_passphrase=core.set_passphrase,
                                   on_action=core.trigger_action,
                                   on_check=sup.check_now, on_cargo=core.cargo_op,
-                                  on_mission=core.set_mission_type)
+                                  on_mission=core.set_mission_type,
+                                  on_missions_reset=core.reset_missions)
         loop.create_task(core.load_state())
         loop.create_task(core.run_tick())
+        loop.create_task(core.run_missions())
         loop.create_task(sup.run_forever())
         return port
 

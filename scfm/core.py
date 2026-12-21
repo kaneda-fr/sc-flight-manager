@@ -16,11 +16,14 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from scfm.cargo import CargoBook, load_book, load_table, save_book
+from scfm.gamelog import LogTail, Tracker, parse_line
 from scfm.mission import MissionOverrides, MissionUnavailable, contract_key, resolve
 from scfm.policy import POSITIONS, evaluate, to_configs
 from scfm.policy.led import off
@@ -31,7 +34,7 @@ from scfm.state.tri import Known
 from scfm.telemetry.actions import (ALLOWLIST, LOCAL_MIN_INTERVAL, ActionClient,
                                     ActionUnavailable)
 from scfm.telemetry.client import TelemetryClient
-from scfm.telemetry.profile import channel_name, find_profile, profile_stamp, valid_passphrase
+from scfm.telemetry.profile import channel_name, channel_root, find_profile, profile_stamp, valid_passphrase
 from scfm.telemetry.recording import replay
 from scfm.ui.cockpit import cockpit_status
 from scfm.ui.quantum import quantum_status
@@ -161,6 +164,21 @@ def device_keys(devices: list[ScannedDevice]) -> list[str]:
     return keys
 
 
+DESTINATION_KEEP_S = 15 * 60
+
+
+def find_game_log(exe) -> Path | None:
+    """<channel root>/Game.log, the name matched case-insensitively. Blocking."""
+    root = channel_root(Path(exe))
+    try:
+        for entry in os.scandir(root):
+            if entry.name.lower() == "game.log" and entry.is_file():
+                return Path(entry.path)
+    except OSError:
+        pass
+    return None
+
+
 class Core:
     def __init__(self, hub, *, clock: Callable[[], float] = time.monotonic,
                  client_factory=TelemetryClient, tick: float = 0.2,
@@ -195,6 +213,14 @@ class Core:
         self._cargo_status = None
         self._cargo_published = False       # nothing published yet (None is a value too)
         self._cargo_lock = asyncio.Lock()
+        self._tracker = Tracker()           # WP7: missions from Game.log
+        self._log_status = "no_game"
+        self._log_path: Path | None = None
+        self._log_tail: LogTail | None = None
+        self._missions_published = None
+        self._mission_lock = asyncio.Lock()
+        self._dest_name: str | None = None      # last quantum destination, kept after arrival
+        self._dest_seen = 0.0
         self._client = None
         self._actions_factory = actions_factory
         self._actions = None             # ActionClient, None = unsupported / no exe schema yet
@@ -356,6 +382,94 @@ class Core:
         if not self._cargo_published or status != self._cargo_status:
             self._cargo_published, self._cargo_status = True, status
             self.hub.publish(cargo=status)
+        self._publish_missions()
+
+    # ---- missions from Game.log (WP7) ----
+
+    def _publish_missions(self) -> None:
+        payload = self._tracker.snapshot(self.cargo.status(), self._log_status,
+                                         self._dest_name, self._tracked_for_missions())
+        if payload != self._missions_published:
+            self._missions_published = payload
+            self.hub.publish(missions=payload)
+
+    def _tracked_for_missions(self) -> dict | None:
+        details = self._tracked_contract()
+        if details is None:
+            return None
+        objective = details.objective.value if isinstance(details.objective, Known) else None
+        return {"contract_id": details.contract_id, "title": details.title,
+                "giver": details.giver, "objective": objective}
+
+    def _update_destination(self, quantum: dict, now: float) -> None:
+        name = quantum.get("destination")
+        if isinstance(name, str) and name.strip():
+            self._dest_name, self._dest_seen = name.strip(), now
+        elif self._dest_name is not None and now - self._dest_seen > DESTINATION_KEEP_S:
+            self._dest_name = None
+
+    async def reset_missions(self) -> dict:
+        """Forget every tracked contract; the log is read on from its current end."""
+        async with self._mission_lock:
+            self._tracker.reset()
+            self._dest_name = None
+            if self._log_tail is not None:
+                try:
+                    await asyncio.to_thread(self._log_tail.skip_to_end)
+                except OSError:
+                    pass
+            self._publish_missions()
+        return self._missions_published
+
+    async def poll_missions(self) -> None:
+        async with self._mission_lock:
+            await self._poll_missions()
+
+    async def _poll_missions(self) -> None:
+        """One read of Game.log (off the loop); publishes `missions` when it changed."""
+        exe = self._exe
+        if exe is None:
+            self._set_log(None, "no_game")
+            return
+        path = await asyncio.to_thread(find_game_log, exe)
+        if path is None:
+            self._set_log(None, "not_found")
+            return
+        if path != self._log_path:
+            self._tracker.reset()
+            self._log_path, self._log_tail = path, LogTail(path)
+        try:
+            lines, reset = await asyncio.to_thread(self._log_tail.poll)
+        except FileNotFoundError:
+            self._set_log(None, "not_found")
+            return
+        except OSError:
+            self._log_status = "unreadable"
+            self._publish_missions()
+            return
+        if reset:
+            self._tracker.reset()
+        self._log_status = "ok"
+        for line in lines:
+            event = parse_line(line)
+            if event is not None:
+                self._tracker.apply(event)
+        self._publish_missions()
+
+    def _set_log(self, path: Path | None, status: str) -> None:
+        if path is None and self._log_path is not None:
+            self._log_path = self._log_tail = None
+            self._tracker.reset()
+        self._log_status = status
+        self._publish_missions()
+
+    async def run_missions(self, interval: float = 1.0) -> None:
+        while not self._closed:
+            try:
+                await self.poll_missions()
+            except Exception:  # noqa: BLE001
+                log.exception("mission poll failed")
+            await asyncio.sleep(interval)
 
     def _follow_ship(self, view) -> None:
         """The hold follows the last ship the player was in; no ship in a frame keeps it."""
@@ -500,6 +614,8 @@ class Core:
             self.hub.publish(quantum=quantum)
         view = self.store.cockpit_snapshot()
         self._follow_ship(view)
+        self._update_destination(quantum, now)
+        self._publish_missions()
         cockpit = cockpit_status(state, view, self._link, self._frame_received_at,
                                  self._mission_override())
         if cockpit != self._cockpit_published:

@@ -104,7 +104,8 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
              on_action: Callable[[str], Awaitable[str]] | None = None,
              on_check: Callable[[], int | None] | None = None,
              on_cargo: Callable[[str, object], Awaitable[dict]] | None = None,
-             on_mission: Callable[[str | None], Awaitable[dict]] | None = None) -> web.Application:
+             on_mission: Callable[[str | None], Awaitable[dict]] | None = None,
+             on_missions_reset: Callable[[], Awaitable[dict]] | None = None) -> web.Application:
     async def page(_request):
         return web.FileResponse(STATIC / "index.html")
 
@@ -212,6 +213,10 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
             raise web.HTTPConflict(text=str(e)) from None
         return web.json_response(result)
 
+    async def missions_reset(request):
+        await _json_body(request, on_missions_reset is not None)
+        return web.json_response(await on_missions_reset())
+
     async def check(request):
         await _json_body(request, on_check is not None)
         return web.json_response({"request": on_check()}, status=202)
@@ -224,6 +229,7 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
                     web.post("/api/telemetry/passphrase", set_passphrase),
                     web.post("/api/action", trigger_action),
                     web.post("/api/cargo", cargo), web.post("/api/mission", mission),
+                    web.post("/api/missions/reset", missions_reset),
                     web.post("/api/check", check)])
     return app
 
@@ -236,11 +242,12 @@ async def serve(hub: StatusHub, port: int = 0,
                 on_action: Callable[[str], Awaitable[str]] | None = None,
                 on_check: Callable[[], int | None] | None = None,
                 on_cargo: Callable[[str, object], Awaitable[dict]] | None = None,
-                on_mission: Callable[[str | None], Awaitable[dict]] | None = None
+                on_mission: Callable[[str | None], Awaitable[dict]] | None = None,
+                on_missions_reset: Callable[[], Awaitable[dict]] | None = None
                 ) -> tuple[web.AppRunner, int]:
     """Start on 127.0.0.1; port 0 picks a free one. Returns (runner, port)."""
     runner = web.AppRunner(make_app(hub, on_page, on_identify, on_ledmap, on_passphrase, on_action,
-                                 on_check, on_cargo, on_mission))
+                                 on_check, on_cargo, on_mission, on_missions_reset))
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", port)
     await site.start()

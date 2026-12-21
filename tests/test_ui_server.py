@@ -433,3 +433,15 @@ def test_mission_endpoint_maps_errors():
     for body in ({}, {"type": 5}):
         assert post_json("/api/mission", body, on_mission=ok)[0] == 400
     assert post_json("/api/mission", {"type": "cargo"}, on_mission=none)[0] == 409
+
+
+def test_missions_reset_endpoint_uses_the_guards():
+    async def reset():
+        return {"status": "ok", "active": []}
+    assert post_json("/api/missions/reset", {}, on_missions_reset=reset) == (
+        200, {"status": "ok", "active": []})
+    assert post_json("/api/missions/reset", {})[0] == 404
+    assert post_to("/api/missions/reset", {}, headers={"Origin": "http://evil.example"},
+                   on_missions_reset=reset) == 403
+    assert post_to("/api/missions/reset", {}, headers={"Content-Type": "text/plain"},
+                   on_missions_reset=reset) == 415

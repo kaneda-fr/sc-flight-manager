@@ -176,3 +176,128 @@ shows SCU delivered / left with a bar, SCU collected, and the SCU of each stop.
 Not used yet: `Game.log` holds the real mission type as a tag
 (`Missions.MissionType.<Type>`, any game language) and every objective of a mission. A
 reader for it would replace the title guess; it is a separate source from telemetry.
+
+## WP7 — mission tracker from Game.log (all accepted contracts, real time)
+
+Telemetry only carries the one tracked contract. The game also writes every accepted
+contract to `<channel>/Game.log` (channel = `channel_root(exe)`, the folder above `Bin64`)
+as it happens. Format facts below come from public MIT-licensed hauling trackers
+(verdantnebula/sc-tracker, thilafa/BCA, T3SoD/NexusApp) and citizen-telemetry; our code
+and test fixtures are our own. The log is not telemetry: no `requirements.py` entries; a
+line that no longer matches is ignored, never guessed.
+
+**Lines used** (one per line, `<ISO time> [Notice] <Tag> …`):
+
+| Event | Tag / text | Fields |
+|---|---|---|
+| accepted | `<SHUDEvent_OnNotification> Added notification "Contract Accepted:  <title>: " … MissionId: [<id>]` | title, mission id, time |
+| marker | `<CLocalMissionPhaseMarker::CreateMarker> … missionId [<id>], generator name [<gen>], contract [<contract>], contractDefinitionId[<def>], objectiveId [<obj>]` | giver from `<gen>` (`Covalex_Hauling` → "Covalex"), kind from `<contract>` (`HaulCargo_`/`*_Hauling` → cargo), objective ids (`pickup_<uuid>_<n>` / `dropoff_<uuid>_<n>`) |
+| comms tags | `SendCommsNotification <tags> - … - Mission: [<id>]` | `Missions.MissionType.<Type>` when present |
+| leg | `Added notification "New Objective: Deliver <done>/<total> SCU of <commodity> to <place>: " … MissionId: [<id>], ObjectiveId: [<obj>]` | delivery leg; a later notice with the same objective id updates `done` (partial delivery) |
+| leg text update | `<CMissionLogEntry::UpdateActiveObjective> … id=<obj>, … [Text=<text>]` | same parse when the text is a `Deliver …/… SCU` line |
+| objective state | `<ObjectiveUpserted>` / `<ObjectiveComplete> … mission_id <id> - objective_id <obj> - state MISSION_OBJECTIVE_STATE_<STATE>` | COMPLETED marks the leg done (`done = total` for a dropoff) |
+| end | `<EndMission> … MissionId[<id>] … CompletionType[<Complete/Abandon/Fail…>]` or `<MissionEnded> … mission_state MISSION_STATE_<STATE>` | status |
+| reward | `Added notification "Awarded <n> aUEC: "` | attributed to the mission that ended last, within 5 s |
+
+Pickups do not carry SCU in the log; a pickup leg is listed with its state only.
+**Privacy:** the log holds the player's handle and ids (`Player[…] PlayerId[…]`); never
+parse, store or publish them.
+
+**Reading.** `scfm/gamelog/` — `parse_line(line) -> Event | None` (pure), `Tracker`
+(pure, events → missions), `LogTail` (blocking file reads behind `asyncio.to_thread`).
+On start (and when the exe/channel changes) read the current `Game.log` from the start to
+rebuild this session, then poll every 1 s from the last offset; a smaller file means the
+game restarted: reset the tracker and read from 0. Partial last line kept until complete.
+Missing file → `status: "not_found"`. `logbackups/` is not read.
+
+**Hub key `missions`:**
+```
+{ "status": "ok" | "not_found" | "unreadable" | "no_game",
+  "active": [ { "id", "title", "giver", "kind", "contract", "accepted_at",
+                "legs": [ { "id", "action": "pickup"|"dropoff", "commodity", "place",
+                            "scu_done", "scu_total", "done": bool } ],
+                "scu_total", "scu_done", "scu_remaining" } ],          # dropoff legs only
+  "ended": [ { "id", "title", "giver", "status": "complete"|"abandoned"|"failed",
+               "ended_at", "reward_auec" } ],                          # last 10, newest first
+  "totals": { "contracts": n, "scu_total", "scu_done", "scu_remaining", "earned_auec" },
+  "by_dropoff": [ { "place", "scu", "items": [ { "commodity", "scu", "missions": n } ] } ],
+  "capacity": { "class_name", "ship_name", "capacity_scu", "free_scu", "over": bool } | null }
+```
+`by_dropoff` groups remaining SCU (undelivered dropoff legs) by place, largest first.
+`capacity` uses the cargo book's current ship and capacity (WP5): `free_scu = capacity −
+scu_remaining` of active contracts (what you still have to carry), `over` when negative;
+null when no ship or no capacity is known. Recomputed when missions or the ship change.
+
+**Screen.** A third tab **HAUL** next to SHIP / ON FOOT (manual, no auto switch):
+MFD-01 capacity (big free SCU, contracted remaining vs capacity bar, over-capacity
+warning, contracts count), MFD-02+03 active contracts (title, giver, legs with
+commodity · place · done/total SCU, ✓ when done), MFD-04 by drop-off (place → commodity
+SCU, "unload here"), MFD-05 session (ended contracts with status and reward, aUEC
+earned). The ship view's cargo block adds one line: "Contracts: X SCU to deliver · Y free".
+Log status `not_found` shows "Game.log not found" on the HAUL view.
+
+### WP7 addendum — stacked capacity bar, per-delivery view, quantum destination
+
+- **Capacity bar.** The HAUL capacity panel shows the hold as one bar of `capacity_scu`,
+  stacked with one segment per undelivered dropoff leg (width = remaining SCU), colored
+  by contract (a fixed palette indexed by the contract's position in `active`), the rest
+  empty; over capacity, the overflow is drawn past the end in red. Under the bar, a
+  legend: one text line per segment `■ <destination> · <commodity> · <n> SCU`, grouped by
+  contract color. Each leg in the payload carries `color` (palette index, same for every
+  leg of a contract) so every view uses the same color for a contract.
+- **Per delivery (multi-stop).** Each dropoff leg is shown as its own item with its own
+  share of the hold (`share` = remaining SCU / capacity, null without capacity), so the
+  pilot sees what each stop frees. Tapping a leg (in the bar legend, the contract list or
+  the drop-off list) selects it: that leg is highlighted in every HAUL panel and the
+  bar; tapping again clears. Selection is screen-only state.
+- **Quantum destination.** While the quantum drive is ALIGNING or TRAVELING the telemetry
+  gives the destination name. The backend adds `missions.destination`:
+  `{ "name", "scu", "items": [ { "mission_id", "title", "color", "commodity", "scu" } ] }`
+  for undelivered dropoff legs whose place matches the destination, or null. Matching is
+  by name only (case and punctuation ignored, equal or one contains the other): the log
+  gives no planet/moon for a place, so a destination that is a planet will not match the
+  stations on it. The last destination is kept for 15 minutes after the drive leaves
+  TRAVELING (arrival), or until another one is set. The screen shows it as a highlighted
+  "DELIVER AT <name>" card at the top of the drop-off panel, and in the ship view's quantum
+  block as one line ("Unload here: 54 SCU · 2 contracts").
+
+### WP7 addendum — reset and re-track
+
+- `POST /api/missions/reset` (same JSON/CSRF guard; body `{}`) clears the tracker: active
+  and ended contracts, totals, destination, leg selection. Reading continues from the
+  current end of `Game.log`; earlier lines are not replayed (also not after the next
+  1 s poll). The HAUL view has a RESET button with a confirm step (tap, then CONFIRM
+  within 5 s).
+- Re-adding after a reset: tracking a contract in game brings it back. Two sources:
+  any later log line carrying its mission id (marker, objective, state) recreates the
+  contract, and the telemetry's tracked contract fills the gap — its `contract_id`
+  is the log's `contractDefinitionId`, so a tracked contract with no matching mission
+  is added as `{title, giver, source: "telemetry"}` with one dropoff leg parsed from its
+  current objective (`scu_progress`). When the log later gives the same contract, the
+  log data wins and the telemetry entry is merged into it (same definition id).
+- Every active contract carries `source: "log" | "telemetry"`.
+
+## WP8 — session recordings for replay
+
+`--record PATH` / `--replay PATH` exist but recording is manual, writes on the event loop,
+and replay needs `--exe` for the schema, so a recording cannot be replayed on a machine
+without the game (the Mac used for design work). Game.log events are not recorded.
+
+- **Always on.** While telemetry is live the app records to
+  `<cache>/recordings/<UTC yyyymmdd-hhmmss>.jsonl.gz`, one file per live session. The
+  last 10 files are kept; a file stops growing at 200 MB. `--no-record` turns it off;
+  `--record PATH` still forces one path. Writes go through a queue to a writer thread;
+  the event loop never touches the file.
+- **Self-contained.** First line: `{"format": "scfm-recording", "version": 2,
+  "started_at", "schema": <base64 FileDescriptorSet of the loaded pool>}`. Then
+  `{"t", "frame"}` lines (by field name, as today) and `{"t", "gamelog": "<line>"}` lines
+  for every Game.log line the tracker reads, with `Player[…]` and `PlayerId[…]` replaced
+  by `Player[-]` / `PlayerId[-]`. The schema stays in the user's local file; recordings are
+  never committed (`.gitignore`), per the no-game-data rule.
+- **Replay anywhere.** `scfm --replay PATH` (plain or `.gz`) builds the pool from the
+  header schema, so no `--exe` and no game are needed; version-1 files (no header) still
+  need `--exe`. Frames feed the core as live frames; gamelog lines feed the mission
+  tracker instead of tailing a file. `--replay-speed X` (default 1), looping as today; on
+  each loop the tracker resets. The whole UI (status page, cockpit, HAUL) runs from
+  the replay with today's code, so a new design sees new payloads from old sessions.
+- Status page: a "Recording" row (file name, size, or "off").
