@@ -35,7 +35,7 @@ from scfm.telemetry.actions import (ALLOWLIST, LOCAL_MIN_INTERVAL, ActionClient,
                                     ActionUnavailable)
 from scfm.telemetry.client import TelemetryClient
 from scfm.telemetry.profile import channel_name, channel_root, find_profile, profile_stamp, valid_passphrase
-from scfm.telemetry.recording import replay
+from scfm.telemetry.recording import replay_events
 from scfm.ui.cockpit import cockpit_status
 from scfm.ui.quantum import quantum_status
 from scfm.vkb.device import LedWriter, ScannedDevice, open_device
@@ -95,10 +95,14 @@ def select_sem(devices: list[ScannedDevice], sem_pid: int | None = None
 
 
 class ReplayClient:
-    """Stands in for TelemetryClient: replays a recording in real time, looping."""
+    """Stands in for TelemetryClient: replays a recording (frames and Game.log lines)
+    at `speed` times real time, looping. `on_loop` runs at the start of each pass."""
 
-    def __init__(self, path, pool, on_frame, on_link) -> None:
+    def __init__(self, path, pool, on_frame, on_link, on_gamelog=None, on_loop=None,
+                 speed: float = 1.0, sleep=asyncio.sleep) -> None:
         self._path, self._pool, self._on_frame, self._on_link = path, pool, on_frame, on_link
+        self._on_gamelog, self._on_loop = on_gamelog, on_loop
+        self._speed, self._sleep = speed, sleep
         self._task: asyncio.Task | None = None
 
     def set_passphrase(self, passphrase: str) -> None:
@@ -106,19 +110,24 @@ class ReplayClient:
 
     async def run(self) -> None:
         self._task = asyncio.current_task()
-        frames = await asyncio.to_thread(lambda: list(replay(self._path, self._pool)))
-        if not frames:
+        events = await asyncio.to_thread(lambda: list(replay_events(self._path, self._pool)))
+        if not events:
             log.warning("replay file %s has no frames", self._path)
             self._on_link("waiting")
             await asyncio.Event().wait()
         self._on_link("live")
         while True:
+            if self._on_loop is not None:
+                self._on_loop()
             prev = 0.0
-            for t, msg in frames:
-                await asyncio.sleep(max(0.0, t - prev))
+            for t, kind, payload in events:
+                await self._sleep(max(0.0, t - prev) / self._speed)
                 prev = t
-                self._on_frame(msg)
-            await asyncio.sleep(0.5)
+                if kind == "frame":
+                    self._on_frame(payload)
+                elif self._on_gamelog is not None:
+                    self._on_gamelog(payload)
+            await self._sleep(0.5)
 
     async def stop(self) -> None:
         task, self._task = self._task, None
@@ -187,7 +196,8 @@ class Core:
                  ledmap: LedMap | None = None, passphrase: str = "",
                  profile_finder=find_profile, profile_stamper=profile_stamp,
                  actions_factory=ActionClient.for_pool,
-                 cargo_path=None, mission_path=None, cargo_table: dict | None = None) -> None:
+                 cargo_path=None, mission_path=None, cargo_table: dict | None = None,
+                 recording=None, replay_file: Path | None = None) -> None:
         self.hub, self._clock, self._factory, self._tick = hub, clock, client_factory, tick
         self._writer_factory, self._open, self._sem_pid, self._tap = (
             writer_factory, open_device, sem_pid, tap)
@@ -218,6 +228,8 @@ class Core:
         self._log_path: Path | None = None
         self._log_tail: LogTail | None = None
         self._missions_published = None
+        self._recording, self._replay_file = recording, replay_file   # WP8
+        self._recording_published = None
         self._mission_lock = asyncio.Lock()
         self._dest_name: str | None = None      # last quantum destination, kept after arrival
         self._dest_seen = 0.0
@@ -240,6 +252,9 @@ class Core:
         self._sem_base: dict = {"pid": None, "reason": "no device scan yet"}
         self._closed = False
         hub.publish(link=self._link, passphrase_source=self._source)
+        if replay_file is not None:
+            self._log_status = "ok"       # lines come from the recording
+        self._publish_recording()
         self._publish_cargo()
         self._publish_sem()
         self.refresh()
@@ -250,6 +265,8 @@ class Core:
         if self._closed:
             return
         self._unsupported = set(report.unsupported)
+        if self._recording is not None and report.pool is not None:
+            self._recording.set_pool(report.pool)
         self._exe = getattr(report, "exe", None)
         if self._source in ("none", "profile"):
             await self._load_profile()
@@ -291,6 +308,11 @@ class Core:
                     self._tap(msg)
                 except Exception:  # noqa: BLE001 - a recorder failure must not cost the LEDs
                     log.exception("frame tap failed")
+            if self._recording is not None:
+                try:
+                    self._recording.frame(msg)
+                except Exception:  # noqa: BLE001
+                    log.exception("recording failed")
             state = translate(msg, self._unsupported)
             self._frame_received_at = time.time()
             self.store.update(state, self._clock(), translate_cockpit(msg, self._unsupported))
@@ -307,6 +329,12 @@ class Core:
 
     def _set_link(self, state: str) -> None:
         previous = self._link
+        if self._recording is not None:
+            try:
+                self._recording.on_link(state)
+            except Exception:  # noqa: BLE001
+                log.exception("recording failed")
+            self._publish_recording()
         if state != previous:
             self._waiting_since = self._clock() if state == "waiting" else None
         self._link = state
@@ -384,6 +412,36 @@ class Core:
             self.hub.publish(cargo=status)
         self._publish_missions()
 
+    # ---- recording (WP8) ----
+
+    def _publish_recording(self) -> None:
+        if self._replay_file is not None:
+            try:
+                size = self._replay_file.stat().st_size
+            except OSError:
+                size = None
+            status = {"state": "replay", "file": self._replay_file.name, "bytes": size}
+        elif self._recording is not None:
+            status = self._recording.status()
+        else:
+            status = {"state": "off", "file": None, "bytes": None}
+        if status != self._recording_published:
+            self._recording_published = status
+            self.hub.publish(recording=status)
+
+    def replay_gamelog(self, line: str) -> None:
+        """Replay mode: a recorded Game.log line goes to the tracker, as a tail would."""
+        event = parse_line(line)
+        if event is not None:
+            self._tracker.apply(event)
+            self._publish_missions()
+
+    def replay_loop(self) -> None:
+        """Replay mode: the recording starts over, so does what it built."""
+        self._tracker.reset()
+        self._dest_name = None
+        self._publish_missions()
+
     # ---- missions from Game.log (WP7) ----
 
     def _publish_missions(self) -> None:
@@ -427,6 +485,8 @@ class Core:
 
     async def _poll_missions(self) -> None:
         """One read of Game.log (off the loop); publishes `missions` when it changed."""
+        if self._replay_file is not None:
+            return                      # lines come from the recording, not Game.log
         exe = self._exe
         if exe is None:
             self._set_log(None, "no_game")
@@ -437,6 +497,7 @@ class Core:
             return
         if path != self._log_path:
             self._tracker.reset()
+            self._recorded_reset()
             self._log_path, self._log_tail = path, LogTail(path)
         try:
             lines, reset = await asyncio.to_thread(self._log_tail.poll)
@@ -449,17 +510,25 @@ class Core:
             return
         if reset:
             self._tracker.reset()
+            self._recorded_reset()
         self._log_status = "ok"
         for line in lines:
             event = parse_line(line)
             if event is not None:
                 self._tracker.apply(event)
+                if self._recording is not None:
+                    self._recording.gamelog(line)
         self._publish_missions()
+
+    def _recorded_reset(self) -> None:
+        if self._recording is not None:
+            self._recording.gamelog_reset()
 
     def _set_log(self, path: Path | None, status: str) -> None:
         if path is None and self._log_path is not None:
             self._log_path = self._log_tail = None
             self._tracker.reset()
+            self._recorded_reset()
         self._log_status = status
         self._publish_missions()
 
@@ -640,6 +709,7 @@ class Core:
     async def run_tick(self) -> None:
         while True:
             await asyncio.sleep(self._tick)
+            self._publish_recording()
             await self._recheck_profile()
             try:
                 self.refresh()
@@ -857,6 +927,8 @@ class Core:
             return
         self._closed = True
         await self._stop_client()
+        if self._recording is not None:
+            await asyncio.to_thread(self._recording.close)
         dark = to_configs({pos: off("app stopped") for pos in POSITIONS}, led_ids=self._sem_ids())
         for out in self._outs.values():
             out.identify.clear()

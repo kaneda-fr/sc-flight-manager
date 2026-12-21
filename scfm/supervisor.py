@@ -35,7 +35,9 @@ class Supervisor:
                  scan_xeneon: Callable[[], dict] = scan_xeneon,
                  on_check: Callable | None = None,
                  on_xeneon: Callable[[dict], None] | None = None,
-                 clock: Callable[[], float] = time.time) -> None:
+                 clock: Callable[[], float] = time.time,
+                 static_report=None) -> None:
+        self._static_report, self._static_sent = static_report, False
         self._on_check, self._on_xeneon, self._clock = on_check, on_xeneon, clock
         self._requests = 0              # "Check now" presses
         self._notified = 0              # presses on_check has already been told about
@@ -64,8 +66,7 @@ class Supervisor:
         async with self._tick_lock:      # never two ticks at once
             await self._tick()
 
-    async def _tick(self) -> None:
-        handled = self._requests
+    async def _check_exe(self) -> None:
         exe = await asyncio.to_thread(self._find_exe)
         if exe is None:
             self._last_key = None
@@ -85,6 +86,16 @@ class Supervisor:
             except Exception as e:  # noqa: BLE001 - shown on the status page, retried next tick
                 self._last_key = None
                 self.hub.publish(schema={"error": f"{type(e).__name__}: {e}"})
+
+    async def _tick(self) -> None:
+        handled = self._requests
+        if self._static_report is not None:      # replaying a recording: the schema is in it
+            if not self._static_sent:
+                self._static_sent = True
+                self.hub.publish(schema=schema_status(self._static_report))
+                await self._notify(self._on_report, self._static_report)
+        else:
+            await self._check_exe()
         devices = await asyncio.to_thread(self._scan)
         self.hub.publish(devices=devices_status(devices))
         await self._notify(self._on_devices, devices)

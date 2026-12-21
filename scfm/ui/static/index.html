@@ -146,6 +146,7 @@
           <div><input id="passphrase" type="password" required maxlength="128" autocomplete="off" spellcheck="false" aria-describedby="auth-note"><button type="submit">Connect</button></div>
           <p class="hint" id="auth-note" style="margin-top:8px">Kept in memory for this app session. Enable Game Telemetry in Star Citizen.</p>
           <p class="hint" id="auth-source" role="status">Passphrase source: none</p>
+          <p class="hint" id="rec-state" role="status">Recording: —</p>
           <p class="hint" id="auth-message" role="status"></p>
         </form>
       </details>
@@ -368,6 +369,10 @@ function render(s) {
   tl.textContent = s.link ? `telemetry ${s.link}` : "telemetry —";
   renderQuantum(s.quantum);
   document.getElementById("auth-source").textContent = `Passphrase source: ${s.passphrase_source || "none"}`;
+  const rec = s.recording || {};
+  document.getElementById("rec-state").textContent = "Recording: " + (
+    rec.state === "on" ? `${rec.file} (${fmtBytes(rec.bytes)})` :
+    rec.state === "replay" ? `replaying ${rec.file}, nothing recorded` : "off");
   const info = s.sem || {};
   document.getElementById("sem-reason").textContent =
     [info.reason, info.error, info.reason ? (info.driving ? "driving LEDs" : "not driving LEDs") : null]
@@ -391,6 +396,10 @@ function render(s) {
   const ov = document.getElementById("overall");
   ov.className = "pill " + (sc.error ? "bad" : failed ? "warn" : sc.checks ? "ok" : "");
   ov.textContent = sc.error ? "no schema" : failed ? `${failed} field(s) unsupported` : sc.checks ? "schema OK" : "—";
+}
+function fmtBytes(n) {
+  if (n == null) return "—";
+  return n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`;
 }
 const link = document.getElementById("link");
 const es = new EventSource("/api/events");

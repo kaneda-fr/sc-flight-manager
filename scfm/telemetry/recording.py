@@ -6,6 +6,7 @@ renumbers fields in a patch, and tests and the UI can replay a session offline.
 from __future__ import annotations
 
 import json
+import logging
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -13,6 +14,8 @@ from pathlib import Path
 from google.protobuf import json_format
 
 from scfm.schema.pool import message_class
+
+log = logging.getLogger(__name__)
 
 RESPONSE = "sc.game.telemetry.v1.TelemetryStreamResponse"
 
@@ -53,11 +56,33 @@ class Recorder:
         self.close()
 
 
+def replay_events(path: str | Path, pool) -> Iterator[tuple[float, str, object]]:
+    """Yield `(seconds_since_start, "frame", message)` and `(t, "gamelog", line)` in file
+    order. The v2 header is skipped; a truncated or damaged tail ends the stream."""
+    from scfm.telemetry.session import open_recording    # session imports schema, not us
+    cls = message_class(pool, RESPONSE)
+    try:
+        with open_recording(path) as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                try:
+                    rec = json.loads(line, parse_float=lambda text: _snap_flt_max(float(text)))
+                except json.JSONDecodeError:
+                    log.warning("recording %s: damaged line, stopping there", path)
+                    return
+                if "format" in rec:
+                    continue
+                if "frame" in rec:
+                    yield rec["t"], "frame", json_format.ParseDict(rec["frame"], cls())
+                elif "gamelog" in rec:
+                    yield rec["t"], "gamelog", rec["gamelog"]
+    except EOFError:
+        log.warning("recording %s is truncated (the app stopped mid-write)", path)
+
+
 def replay(path: str | Path, pool) -> Iterator[tuple[float, object]]:
     """Yield `(seconds_since_start, message)` for each recorded frame."""
-    cls = message_class(pool, RESPONSE)
-    with open(path, encoding="utf-8") as fh:
-        for line in fh:
-            if line.strip():
-                rec = json.loads(line, parse_float=lambda text: _snap_flt_max(float(text)))
-                yield rec["t"], json_format.ParseDict(rec["frame"], cls())
+    for t, kind, payload in replay_events(path, pool):
+        if kind == "frame":
+            yield t, payload

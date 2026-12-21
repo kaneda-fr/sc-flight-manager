@@ -19,6 +19,9 @@ htmlcov/
 .scfm-cache/
 # hardware discovery output, per machine
 discovery.json
+# session recordings hold the game's telemetry schema and session data: never commit
+recordings/
+*.jsonl.gz
 # dumped game schemas (game data, not ours to publish)
 schema-*.pb
 

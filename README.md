@@ -142,6 +142,27 @@ delivery, mining, salvage, rescue) is guessed from the contract's English text, 
 game does not send one; override it on screen (saved in `<cache>/missions.json`). The
 stops list is a log of the objectives the HUD showed, not the contract's real route.
 
+## Session recordings and replay
+
+While the game's telemetry is live, the app records the session to
+`<cache>/recordings/<UTC yyyymmdd-hhmmss>.jsonl.gz` (cache is `%LOCALAPPDATA%\scfm` on Windows,
+`~/.cache/scfm` elsewhere). One file per live session, the 10 newest kept, each capped at 200 MB.
+A file holds the frames, the mission-related Game.log lines (player names and ids redacted) and the
+game's telemetry schema, so it replays on a machine without the game:
+
+```
+uv run scfm --replay path/to/20261221-203000.jsonl.gz            # no game, no --exe
+uv run scfm --replay rec.jsonl.gz --replay-speed 4 --headless    # 4x, status page only
+uv run scfm --no-record                                          # do not record
+uv run scfm --record my-session.jsonl.gz                         # record to this path
+```
+
+Replay loops, and the mission tracker starts over on each loop. Nothing is recorded while replaying.
+Older recordings without the embedded schema (version 1) still need `--exe`.
+
+Recordings contain the game's telemetry schema and your session data. They are git-ignored
+(`recordings/`, `*.jsonl.gz`); do not commit them or share them publicly.
+
 ## Tests
 
 ```

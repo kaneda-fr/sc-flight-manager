@@ -102,3 +102,10 @@ def _store(cache_dir: Path, schema: Schema) -> None:
 def _load(cache_dir: Path, fp: str) -> Files:
     fds = descriptor_pb2.FileDescriptorSet.FromString(_schema_path(cache_dir, fp).read_bytes())
     return {f.name: f for f in fds.file}
+
+
+def report_from_pool(pool, reqs, fingerprint: str, label: str) -> Report:
+    """A Report for a schema that did not come from an exe: the one embedded in a recording."""
+    checks = verify(pool, reqs)
+    return Report(Path("replay") / "Bin64" / label, None, fingerprint, "recording", checks,
+                  unsupported(checks), [], pool)
