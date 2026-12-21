@@ -387,3 +387,12 @@ load or unload, sorted by total to move:
     pickup is done anyway). Otherwise the pickup is listed under `pickups_unplaced`, shown
     in the panel as "LOAD · station not given by the game".
   - `load` is the sum of known pickup SCU at that station, null when only unknown amounts.
+
+### WP10 addendum — CONTRACTS view fits the game's 10-contract cap
+
+The game allows at most 10 active contracts, so the CONTRACTS view always shows all of them
+without scrolling: one 48 px row per contract (color edge, title, left to unload, reward or
+"— aUEC"), with a one-line hold summary on top in this mode. Tapping a row opens that
+contract's legs in the panel ("◂ ALL CONTRACTS" to go back; back to the list after 30 s
+without touch or when the contract ends). Contracts ended in the last 10 minutes use only
+the space left under the list.
