@@ -56,7 +56,7 @@
   .btn.add { background:#0F2E24; color:#9CF0C3; box-shadow:inset 0 0 0 1px #2B7A55; }
   .btn.sub { background:#33230A; color:#FFD08A; box-shadow:inset 0 0 0 1px #8A5E1C; }
   .btn.add:disabled, .btn.sub:disabled { background:#0A1822; color:var(--mute); box-shadow:inset 0 0 0 1px var(--line); }
-  .tab { min-height:56px; width:104px; font-family:var(--disp); font-size:14px; letter-spacing:.14em; }
+  .tab { min-height:56px; width:92px; font-family:var(--disp); font-size:14px; letter-spacing:.14em; }
   .chip { min-height:56px; padding:0 14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; font-family:var(--disp); font-size:14px; letter-spacing:.16em; white-space:nowrap; }
   .chip small { font-size:10px; letter-spacing:.14em; opacity:.7; }
   .picker { position:absolute; left:0; right:0; top:68px; bottom:0; z-index:3; padding:16px 18px; background:#050E16; display:grid;
@@ -105,6 +105,19 @@
   .stops .done { color:var(--dim); } .stops .done b { color:var(--green); }
   .stops .cur { color:var(--hi); } .stops .cur b { color:var(--cyan); }
   .stops .more { color:var(--mute); font-size:12px; }
+  .ct { padding:8px 12px; background:#08141C; border:1px solid var(--line); border-left:3px solid var(--cyan); display:flex; flex-direction:column; gap:4px; flex:none; min-width:0; }
+  .ct .stops > div { font-size:14px; line-height:20px; min-height:30px; align-items:center; cursor:pointer; padding:0 4px; border-left:4px solid var(--lc, transparent); }
+  .ct .stops > div.sel, .lg.sel, .seg.sel { background:#5FF3FF22; box-shadow:inset 0 0 0 1px var(--hi); }
+  .dim-others .ct .stops > div:not(.sel), .dim-others .lg:not(.sel) { opacity:.45; }
+  .lg { display:flex; gap:8px; align-items:center; min-height:26px; padding:0 4px; font-size:13px; cursor:pointer; white-space:nowrap; flex:none; }
+  .lg i { flex:none; width:12px; height:12px; background:var(--lc); }
+  .seg { height:100%; border:none; padding:0; margin:0; cursor:pointer; background:var(--lc); border-right:2px solid #02050A; min-width:0; }
+  .dim-others .seg:not(.sel) { opacity:.35; }
+  .seg.red { background:repeating-linear-gradient(45deg, var(--red) 0 6px, #7A1E1E 6px 12px); }
+  .tag { flex:none; font-size:10px; letter-spacing:.12em; color:var(--amber); border:1px solid #8A5E1C; padding:0 5px; margin-left:8px; }
+  .ct .stops b.pk { color:var(--amber); }
+  .ct .stops .legdone { color:var(--dim); }
+  .row2 { display:flex; justify-content:space-between; align-items:baseline; gap:12px; min-width:0; }
   .cinput { min-width:0; height:56px; font:inherit; font-family:var(--mono); font-size:20px; padding:0 10px; color:var(--hi);
             background:#06121A; border:none; box-shadow:inset 0 0 0 1px var(--line); }
   .cinput:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
@@ -129,6 +142,7 @@
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <div id="view-ship" class="view"></div>
   <div id="view-foot" class="view" hidden></div>
+  <div id="view-haul" class="view" hidden></div>
 </div>
 
 <script>
@@ -417,6 +431,7 @@ function mkCargo(parent) {
   const hold = el("div", "hold");
   const bar = [...Array(32)].map(() => hold.appendChild(el("i"))); hold.style.gridTemplateColumns = "repeat(32,minmax(0,1fr))";
   const note = el("div", null); note.style.cssText = "font-size:12px;letter-spacing:.08em;min-height:16px";
+  const ctr = el("div", null); ctr.style.cssText = "flex:none;font-size:13px;letter-spacing:.06em;color:var(--cyan);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"; ctr.hidden = true;
   const ops = el("div", "grid"); ops.style.cssText = "grid-template-columns:repeat(6,minmax(0,1fr));gap:6px";
   const lo = STEPS.map(n => { const b = el("button", "btn chf add", "+" + n); b.type = "button"; b.setAttribute("aria-label", `Load ${n} SCU`); b.onclick = () => cargoOp(b, "load", n); return b; });
   const un = STEPS.map(n => { const b = el("button", "btn chf sub", "−" + n); b.type = "button"; b.setAttribute("aria-label", `Unload ${n} SCU`); b.onclick = () => cargoOp(b, "unload", n); return b; });
@@ -431,8 +446,8 @@ function mkCargo(parent) {
   empty.onclick = () => cargoOp(empty, "set_loaded", 0);
   cap.append(inp, set, reset, empty);
   const log = el("div", "stops");
-  box.append(top, big, hold, note, ops, cap, log); parent.append(box);
-  return { box, ship, src, big, bar, note, lo, un, inp, set, reset, empty, log };
+  box.append(top, big, hold, note, ctr, ops, cap, log); parent.append(box);
+  return { box, ship, src, big, bar, note, ctr, lo, un, inp, set, reset, empty, log };
 }
 const fmtScu = x => Number.isInteger(x) ? String(x) : String(Math.round(x * 100) / 100);
 function paintCargo(c) {
@@ -451,6 +466,13 @@ function paintCargo(c) {
   c.note.style.color = over ? "var(--red)" : "var(--dim)";
   [...c.lo, ...c.un, c.set, c.empty].forEach(b => { b.disabled = !ok; });
   c.inp.disabled = !ok; c.reset.disabled = !ok || d.capacity_source !== "override";
+  const mi = snap.missions, mt = mi && mi.status === "ok" && mi.totals, haveC = !!mt && num(mt.scu_remaining) && (mi.active || []).length > 0, cp = mi && mi.capacity;
+  c.ctr.hidden = !haveC;
+  if (haveC) {
+    const free = cp && num(cp.free_scu) ? cp.free_scu : null, ov = cp && cp.over === true;
+    c.ctr.textContent = `Contracts: ${fmtScu(mt.scu_remaining)} SCU to deliver · ` + (free == null ? "free —" : ov ? `over by ${fmtScu(Math.abs(free))}` : `${fmtScu(free)} free`);
+    c.ctr.style.color = ov ? "var(--red)" : "var(--cyan)";
+  }
   const log = ok && Array.isArray(d.log) ? d.log.slice(-3).reverse() : [];
   c.log.replaceChildren(...log.map(e => { const r = el("div", "done"); r.append(el("b", null, e.delta >= 0 ? "+" : "−"),
     el("span", null, `${fmtScu(Math.abs(e.delta))} → ${fmtScu(e.loaded_scu)} SCU${e.where ? " · " + e.where : ""}`)); return r; }));
@@ -546,6 +568,7 @@ function mkQuantum() {
     '<circle cx="14" cy="74" r="5" fill="#6FA4B3"/><circle cx="602" cy="74" r="7" fill="none" stroke="#C8A6FF" stroke-width="2"/><circle cx="602" cy="74" r="2.5" fill="#C8A6FF"/>' +
     '<circle class="qship" cx="14" cy="74" r="6" fill="#fff" style="filter:drop-shadow(0 0 8px #C8A6FF)" visibility="hidden"/>';
   const dest = el("div", "kv"), dl = el("span", null, "DESTINATION"), dv = el("span", "disp"); dl.className = "lbl"; dv.style.cssText = "font-size:16px;color:#E6DAFF;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"; dest.append(dl, dv);
+  const unl = el("div"); unl.style.cssText = "flex:none;font-size:14px;letter-spacing:.06em;color:var(--green);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"; unl.hidden = true;
   const st = el("div"); st.style.cssText = "display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:10px;align-items:end";
   const cell = (l, big) => { const c = el("div"), v = el("span", "num"); c.style.cssText = "display:flex;flex-direction:column;gap:2px"; v.style.cssText = big ? "font-size:38px;line-height:1;color:#E6DAFF;text-shadow:0 0 12px #C8A6FF88" : "font-size:19px;color:#E6DAFF;white-space:nowrap";
     c.append(el("span", "lbl", l), v); st.append(c); return v; };
@@ -554,8 +577,8 @@ function mkQuantum() {
   const bar = l => { const w = el("div"), r = el("div", "kv"), v = el("span", "num"), b = el("div", "qbar"), f = el("div"); r.style.cssText = "font-size:12px;letter-spacing:.16em"; v.style.color = "#E6DAFF"; r.append(el("span", null, l), v); b.append(f); w.append(r, b); w.style.cssText = "display:flex;flex-direction:column;gap:4px"; bars.append(w); return { v, f }; };
   const spool = bar("SPOOL"), cal = bar("CALIBRATION");
   const engage = el("button", "btn chf qtb", "ENGAGE QT"); engage.type = "button"; engage.onclick = () => trigger(engage, "v_toggle_qdrive_engagement"); bars.append(engage);
-  box.append(h, svg, dest, st, bars);
-  return { box, pill, svg, qfill: svg.querySelector(".qfill"), qship: svg.querySelector(".qship"), dv, eta, dist, pc, fuel, spool, cal, engage };
+  box.append(h, svg, dest, unl, st, bars);
+  return { unl, box, pill, svg, qfill: svg.querySelector(".qfill"), qship: svg.querySelector(".qship"), dv, eta, dist, pc, fuel, spool, cal, engage };
 }
 
 /* ---------- ON FOOT view ---------- */
@@ -583,11 +606,212 @@ const F = {};
   const m5 = mfd(root, "flex", "CARGO · LAST SHIP", ""); F.m5 = m5; F.cargo = mkCargo(m5.sec);
 })();
 
+
+/* ---------- HAUL view (mission tracker from Game.log; snap.missions) ---------- */
+const H = {};
+const fmtAuec = x => num(x) ? Math.round(x).toLocaleString("en-US") + " aUEC" : "—";
+const LOG_MSG = { not_found: "Game.log not found", unreadable: "Game.log unreadable", no_game: "Game not detected" };
+(function buildHaul() {
+  const root = $("view-haul");
+  const m1 = mfd(root, "440px", "HAUL", "", "h1"); H.m1 = m1;
+  H.slot1 = el("div"); m1.head.replaceChild(H.slot1, m1.sub);
+  const cap = el("div"); cap.style.cssText = "display:flex;flex-direction:column;gap:8px;flex:1;min-height:0";
+  H.capLbl = el("div", "lbl", "FREE SCU"); H.free = el("div", "num"); H.free.style.cssText = "font-size:64px;line-height:1;color:var(--hi);text-shadow:0 0 14px #5FF3FF55;white-space:nowrap";
+  H.freeNote = el("div"); H.freeNote.style.cssText = "font-size:14px;letter-spacing:.1em;min-height:20px;color:var(--dim)";
+  H.bar = el("div"); H.bar.style.cssText = "display:flex;height:56px;flex:none;background:#10283A;position:relative"; H.legend = el("div"); H.legend.style.cssText = "display:flex;flex-direction:column;gap:2px;flex:none";
+  const rows = el("div"); rows.style.cssText = "display:flex;flex-direction:column;gap:6px;margin-top:6px";
+  H.shipV = kv(rows, "SHIP"); H.capV = kv(rows, "CAPACITY"); H.remV = kv(rows, "TO DELIVER"); H.doneV = kv(rows, "DELIVERED"); H.cntV = kv(rows, "CONTRACTS");
+  [H.shipV, H.capV, H.remV, H.doneV, H.cntV].forEach(n => { n.style.fontSize = "16px"; });
+  H.reset = el("button", "btn chf", "RESET"); H.reset.type = "button"; H.reset.style.marginTop = "auto"; H.reset.setAttribute("aria-label", "Reset mission tracking");
+  H.reset.onclick = async () => {
+    if (H.reset.dataset.arm !== "1") { H.reset.dataset.arm = "1"; H.reset.textContent = "CONFIRM RESET"; H.reset.style.cssText += ";background:#33230A;color:#FFD08A;box-shadow:inset 0 0 0 1px var(--amber)";
+      resetTimer = setTimeout(disarmReset, 5000); return; }
+    disarmReset();
+    try { await postJson("/api/missions/reset", {}); selLeg = null; toast("Mission tracking reset"); render(); } catch (e) { toast(`Reset failed: ${e.message}`, true); }
+  };
+  H.status = el("div"); H.status.style.cssText = "margin-top:6px;font-size:15px;letter-spacing:.08em;color:var(--amber);min-height:20px";
+  cap.append(H.capLbl, H.free, H.freeNote, H.bar, H.legend, rows, H.reset, H.status); m1.sec.append(cap);
+  H.m2 = mfd(root, "flex", "ACTIVE CONTRACTS", ""); H.m3 = mfd(root, "flex", "CONTRACTS", "");
+  H.b2 = el("div"); H.b3 = el("div");
+  [H.b2, H.b3].forEach(b => { b.style.cssText = "display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow:hidden"; });
+  H.m2.sec.append(H.b2); H.m3.sec.append(H.b3);
+  H.m4 = mfd(root, "460px", "BY DROP-OFF", "UNLOAD HERE"); H.b4 = el("div"); H.b4.style.cssText = "display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow:hidden"; H.m4.sec.append(H.b4);
+  H.m5 = mfd(root, "460px", "SESSION", ""); H.earn = el("div", "num"); H.earn.style.cssText = "font-size:34px;line-height:1;color:var(--green);text-shadow:0 0 10px #3BE07F55;white-space:nowrap";
+  H.earnL = el("div", "lbl", "EARNED THIS SESSION"); H.b5 = el("div"); H.b5.style.cssText = "display:flex;flex-direction:column;gap:4px;flex:1;min-height:0;overflow:hidden";
+  H.m5.sec.append(H.earnL, H.earn, el("div", "lbl", "ENDED CONTRACTS"), H.b5);
+})();
+function disarmReset() { clearTimeout(resetTimer); H.reset.dataset.arm = ""; H.reset.textContent = "RESET"; H.reset.style.background = H.reset.style.color = H.reset.style.boxShadow = ""; }
+const ellip = n => { n.style.cssText += ";min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"; return n; };
+const MAX_LEGS = 6, CARD_BASE = 76, ROW_H = 30, BODY_H = 590;
+const PALETTE = ["#5FF3FF", "#FFB23F", "#C8A6FF", "#3BE07F", "#FF7AB6", "#6FA8FF", "#E8E35F", "#FF8A5F"];   // one per contract, same everywhere
+let selLeg = null, resetTimer = 0;                                            // selected leg id (screen-only)
+const selectLeg = id => { selLeg = selLeg === id ? null : id; render(); };
+const colorOf = (g, ci) => PALETTE[(num(g && g.color) ? g.color : ci || 0) % PALETTE.length];
+const remOf = g => Math.max(0, (num(g.scu_total) ? g.scu_total : 0) - (num(g.scu_done) ? g.scu_done : 0));
+const legShare = (g, cap) => num(g.share) ? g.share : num(cap) && cap > 0 ? remOf(g) / cap : null;
+const pctTxt = r => r == null ? "" : Math.round(r * 100) + "%";
+const legsShown = c => Math.min((c.legs || []).length, MAX_LEGS) + ((c.legs || []).length > MAX_LEGS ? 1 : 0);
+function contractCard(c, ci, cap) {
+  const card = el("div", "ct"); card.style.borderLeftColor = colorOf(c, ci); const legs = Array.isArray(c.legs) ? c.legs : [];
+  const t = ellip(el("span", "disp", c.title || "—")); t.style.cssText += ";font-size:17px;letter-spacing:.05em;color:var(--hi);flex:1";
+  const rem = el("span", "num", num(c.scu_remaining) ? `${fmtScu(c.scu_remaining)} SCU left` : ""); rem.style.cssText = "flex:none;font-size:18px;color:var(--cyan)";
+  const r1 = el("div", "row2"); r1.append(t, rem);
+  const meta = [c.giver, c.kind && String(c.kind).replaceAll("_", " ")].filter(Boolean).join(" · ");
+  const sc = num(c.scu_total) && c.scu_total > 0 ? `${fmtScu(c.scu_done || 0)}/${fmtScu(c.scu_total)} SCU` : "";
+  const m = ellip(el("div", null, meta)); m.style.display = "flex"; m.style.cssText += ";font-size:13px;color:var(--dim);flex:1";
+  const mq = el("span", "num", sc); mq.style.cssText = "flex:none;font-size:13px;color:var(--dim)";
+  const r2 = el("div", "row2"); if (c.source === "telemetry") m.append(el("span", "tag", "via telemetry")); r2.append(m, mq);
+  const list = el("div", "stops");
+  legs.slice(0, MAX_LEGS).forEach(g => {
+    const pick = g.action === "pickup", d = el("div", (g.done ? "legdone" : "cur") + (g.id != null && g.id === selLeg ? " sel" : ""));
+    d.style.setProperty("--lc", colorOf(c, ci));
+    const b = el("b", pick && !g.done ? "pk" : null, g.done ? "✓" : pick ? "↑" : "▸");
+    const txt = [pick ? "PICK UP" : null, g.commodity, g.place].filter(Boolean).join(" · ") || "—";
+    const sp = el("span", null, txt); sp.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis";
+    d.append(b, sp);
+    if (!pick && num(g.scu_total)) {
+      const sh = g.done ? "" : pctTxt(legShare(g, cap));
+      const q = el("span", "num", `${fmtScu(g.scu_done || 0)}/${fmtScu(g.scu_total)}` + (sh ? ` · ${sh}` : "")); q.style.cssText = "flex:none;color:" + (g.done ? "var(--dim)" : "var(--cyan)"); d.append(q);
+    }
+    if (g.id != null) d.onclick = () => selectLeg(g.id);
+    list.append(d);
+  });
+  if (legs.length > MAX_LEGS) list.append(el("div", "more", `+${legs.length - MAX_LEGS} more`));
+  card.append(r1, r2, list); return card;
+}
+function emptyNote(text, color) { const n = el("div", null, text); n.style.cssText = `font-size:16px;letter-spacing:.06em;color:${color || "var(--dim)"};padding:6px 2px`; return n; }
+function renderHaul(linkTxt, linkCol) {
+  const mi = snap.missions || null, status = mi ? mi.status : null, okLog = status === "ok";
+  const active = okLog && Array.isArray(mi.active) ? mi.active : [], ended = okLog && Array.isArray(mi.ended) ? mi.ended : [];
+  const tot = (okLog && mi.totals) || {}, cp = okLog ? mi.capacity : null, drops = okLog && Array.isArray(mi.by_dropoff) ? mi.by_dropoff : [];
+  const msg = !mi ? "Waiting for mission data" : LOG_MSG[status] || (okLog ? "" : "Mission data unavailable");
+  // MFD-01 capacity
+  const free = cp && num(cp.free_scu) ? cp.free_scu : null, over = !!cp && cp.over === true;
+  H.capLbl.textContent = over ? "OVER CAPACITY BY" : "FREE SCU";
+  H.free.textContent = free == null ? "—" : fmtScu(over ? Math.abs(free) : free); H.free.style.color = over ? "var(--red)" : "";
+  H.freeNote.textContent = !okLog ? "" : !cp ? "No ship or capacity known" : over ? "Contracts exceed hold: drop a contract or load less" : "after all accepted deliveries";
+  H.freeNote.style.color = over ? "var(--red)" : "var(--dim)";
+  const capN = cp && num(cp.capacity_scu) ? cp.capacity_scu : null, remN = num(tot.scu_remaining) ? tot.scu_remaining : null;
+  const lg = [];   // undelivered dropoff legs with their contract colour
+  active.forEach((c, ci) => (Array.isArray(c.legs) ? c.legs : []).forEach(g => { if (g.action === "dropoff" && !g.done && remOf(g) > 0) lg.push({ g, c, col: colorOf(c, ci), rem: remOf(g) }); }));
+  if (selLeg != null && !lg.some(x => x.g.id === selLeg)) selLeg = null;
+  $("view-haul").classList.toggle("dim-others", selLeg != null);
+  const legTot = lg.reduce((x, y) => x + y.rem, 0), basis = Math.max(capN || 0, legTot);
+  H.bar.replaceChildren();
+  let acc = 0;
+  lg.forEach(x => {
+    const inCap = capN == null ? x.rem : Math.max(0, Math.min(x.rem, capN - acc)), out = x.rem - inCap; acc += x.rem;
+    [[inCap, false], [out, true]].forEach(([w, red]) => {
+      if (w <= 0) return;
+      const sg = el("button", "seg" + (red ? " red" : "") + (x.g.id === selLeg ? " sel" : "")); sg.type = "button";
+      sg.style.flex = `${w} 1 0`; sg.style.setProperty("--lc", x.col);
+      sg.setAttribute("aria-label", `${x.g.place || "?"} ${x.g.commodity || ""} ${fmtScu(x.rem)} SCU`); sg.onclick = () => selectLeg(x.g.id); H.bar.append(sg);
+    });
+  });
+  if (capN != null && legTot < capN) { const sp = el("div"); sp.style.flex = `${capN - legTot} 1 0`; H.bar.append(sp); }
+  if (over && capN != null && basis > 0) { const mk = el("div"); mk.style.cssText = `position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--hi);left:${capN / basis * 100}%;pointer-events:none`; H.bar.append(mk); }
+  H.legend.replaceChildren();
+  lg.slice(0, 6).forEach(x => {
+    const r = el("div", "lg" + (x.g.id === selLeg ? " sel" : "")); r.style.setProperty("--lc", x.col);
+    const t = el("span", null, [x.g.place, x.g.commodity, `${fmtScu(x.rem)} SCU`].filter(Boolean).join(" · ")); t.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis";
+    const sh = el("span", "num", pctTxt(legShare(x.g, capN))); sh.style.cssText = "flex:none;color:var(--dim)";
+    r.append(el("i"), t, sh); r.onclick = () => selectLeg(x.g.id); H.legend.append(r);
+  });
+  if (lg.length > 6) H.legend.append(el("div", "more", `+${lg.length - 6} more`));
+  H.reset.disabled = !connected;
+  H.shipV.textContent = cp ? (cp.ship_name || cp.class_name || "—") : "—";
+  H.capV.textContent = capN == null ? "—" : `${fmtScu(capN)} SCU`;
+  H.remV.textContent = remN == null ? "—" : `${fmtScu(remN)} SCU`;
+  H.doneV.textContent = num(tot.scu_done) && num(tot.scu_total) ? `${fmtScu(tot.scu_done)} / ${fmtScu(tot.scu_total)} SCU` : "—";
+  H.cntV.textContent = num(tot.contracts) ? String(tot.contracts) : okLog ? String(active.length) : "—";
+  H.status.textContent = okLog ? "" : msg;
+  H.m1.title.textContent = "HAUL";
+  H.m2.sub.textContent = okLog ? `${active.length} ACTIVE` : ""; H.m3.sub.textContent = linkTxt; H.m3.sub.style.color = linkCol;
+  // MFD-02+03 contracts: fill column A then B by estimated height, "+N more" for the rest
+  H.b2.replaceChildren(); H.b3.replaceChildren();
+  if (!okLog) H.b2.append(emptyNote(msg, "var(--amber)"));
+  else if (!active.length) H.b2.append(emptyNote("No active contracts"));
+  else {
+    const cols = [H.b2, H.b3], used = [0, 0]; let ci = 0, i = 0;
+    const hs = active.map(c => CARD_BASE + ROW_H * legsShown(c) + 8), half = hs.reduce((x, y) => x + y, 0) / 2;   // balance the two columns
+    for (; i < active.length; i++) {
+      const h = hs[i], last = i === active.length - 1;
+      if (ci === 0 && used[0] > 0 && (used[0] + h > BODY_H || used[0] + h / 2 > half)) ci = 1;
+      if (used[ci] > 0 && used[ci] + h > BODY_H - (ci === 1 && !last ? 26 : 0)) { if (ci === 1) break; ci = 1; }
+      if (ci === 1 && used[1] > 0 && used[1] + h > BODY_H - (last ? 0 : 26)) break;
+      cols[ci].append(contractCard(active[i], i, capN)); used[ci] += h;
+    }
+    if (i < active.length) { const n = el("div", "more", `+${active.length - i} more contracts`); n.style.cssText = "color:var(--amber);font-size:14px;padding:2px"; H.b3.append(n); }
+  }
+  // MFD-04 by drop-off: destination card, then undelivered legs grouped by place
+  const here = (v => (v.location_hierarchy || []).map(x => String(x).toLowerCase()))(vals());
+  const isHere = p => !!p && here.some(h => h === String(p).toLowerCase() || h.includes(String(p).toLowerCase()));
+  H.b4.replaceChildren();
+  const dest = okLog && mi.destination && typeof mi.destination === "object" ? mi.destination : null;
+  let rowsLeft = 25;
+  if (dest) {
+    const items = Array.isArray(dest.items) ? dest.items : [], box = el("div", "ct"); box.style.cssText += ";border-color:var(--green);border-left-color:var(--green);background:#0A1F17";
+    const l = el("div", null, "DELIVER AT"); l.style.cssText = "font-size:12px;letter-spacing:.2em;color:var(--green)";
+    const t = ellip(el("span", "disp", dest.name || "—")); t.style.cssText += ";font-size:20px;letter-spacing:.05em;color:var(--hi);flex:1";
+    const q = el("span", "num", `${fmtScu(num(dest.scu) ? dest.scu : 0)} SCU`); q.style.cssText = "flex:none;font-size:24px;color:var(--green)";
+    const hd = el("div", "row2"); hd.append(t, q); box.append(l, hd);
+    items.slice(0, 3).forEach(it => {
+      const r = el("div", "row2"); r.style.cssText += ";font-size:14px;border-left:4px solid " + colorOf(it) + ";padding-left:6px";
+      const a1 = ellip(el("span", null, [it.commodity, it.title].filter(Boolean).join(" · ") || "—")); a1.style.flex = "1";
+      const n = el("span", "num", fmtScu(num(it.scu) ? it.scu : 0)); n.style.cssText = "flex:none;color:var(--cyan)"; r.append(a1, n); box.append(r);
+    });
+    if (items.length > 3) box.append(el("div", "more", `+${items.length - 3} more`));
+    H.b4.append(box); rowsLeft -= 3 + Math.min(items.length, 3) + (items.length > 3 ? 1 : 0);
+  }
+  const groups = [], gi = {};
+  lg.forEach(x => { const k = x.g.place || "—"; if (!(k in gi)) { gi[k] = groups.length; groups.push({ place: k, scu: 0, items: [] }); } const gr = groups[gi[k]]; gr.scu += x.rem; gr.items.push(x); });
+  groups.sort((x, y) => y.scu - x.scu);
+  if (!okLog) H.b4.append(emptyNote(msg, "var(--amber)"));
+  else if (!groups.length && !dest) H.b4.append(emptyNote("Nothing left to deliver"));
+  else {
+    let shown = 0;
+    for (const d of groups) {
+      const items = d.items, need = 2 + Math.min(items.length, 4) * 1.5;
+      if (shown > 0 && need > rowsLeft - 1) break;
+      const here1 = isHere(d.place), box = el("div", "ct"); box.style.borderLeftColor = here1 ? "var(--green)" : "";
+      const t = ellip(el("span", "disp", d.place)); t.style.cssText += ";font-size:17px;letter-spacing:.05em;color:var(--hi);flex:1";
+      const q = el("span", "num", `${fmtScu(d.scu)} SCU`); q.style.cssText = "flex:none;font-size:20px;color:var(--cyan)";
+      const hd = el("div", "row2"); hd.append(t, q); box.append(hd);
+      if (here1) { const hh = el("div", null, "◂ YOU ARE HERE: UNLOAD"); hh.style.cssText = "font-size:12px;letter-spacing:.14em;color:var(--green)"; box.append(hh); }
+      const list = el("div", "stops");
+      items.slice(0, 4).forEach(x => {
+        const r = el("div", "cur" + (x.g.id === selLeg ? " sel" : "")); r.style.setProperty("--lc", x.col);
+        const sp = el("span", null, x.g.commodity || "—"); sp.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis";
+        const n = el("span", "num", `${fmtScu(x.rem)}` + (pctTxt(legShare(x.g, capN)) ? ` · ${pctTxt(legShare(x.g, capN))}` : "")); n.style.cssText = "flex:none;color:var(--cyan)";
+        r.append(el("b", null, "▸"), sp, n); r.onclick = () => selectLeg(x.g.id); list.append(r);
+      });
+      if (items.length > 4) list.append(el("div", "more", `+${items.length - 4} more`));
+      box.append(list); H.b4.append(box); rowsLeft -= need + 1; shown++;
+    }
+    if (shown < groups.length) { const n = el("div", "more", `+${groups.length - shown} more drop-offs`); n.style.cssText = "color:var(--amber);font-size:14px"; H.b4.append(n); }
+  }
+  // MFD-05 session
+  H.earn.textContent = okLog ? fmtAuec(num(tot.earned_auec) ? tot.earned_auec : 0) : "—";
+  H.b5.replaceChildren();
+  if (!okLog) H.b5.append(emptyNote(msg, "var(--amber)"));
+  else if (!ended.length) H.b5.append(emptyNote("No contract ended yet"));
+  else ended.slice(0, 10).forEach(e => {
+    const st = e.status === "complete" ? ["✓", "var(--green)"] : e.status === "failed" ? ["✕", "var(--red)"] : ["⊘", "var(--amber)"];
+    const r = el("div", "box"); r.style.cssText += ";flex:none;padding:5px 10px;gap:0";
+    const a = el("div", "row2"), t = ellip(el("span", null, e.title || "—")); t.style.cssText += ";flex:1;font-size:14px;color:var(--ink)";
+    const g = el("b", null, st[0]); g.style.cssText = `flex:none;width:18px;color:${st[1]};font-family:var(--mono)`;
+    const w = el("span", "num", num(e.reward_auec) ? fmtAuec(e.reward_auec) : "—"); w.style.cssText = `flex:none;font-size:14px;color:${num(e.reward_auec) ? "var(--green)" : "var(--mute)"}`;
+    const left = el("div"); left.style.cssText = "display:flex;gap:6px;flex:1;min-width:0"; left.append(g, t); a.append(left, w);
+    const sub = el("div", null, [e.status, e.giver].filter(Boolean).join(" · ").toUpperCase()); sub.style.cssText = `font-size:11px;letter-spacing:.14em;color:${st[1]};padding-left:24px;opacity:.8`; r.append(a, sub); H.b5.append(r);
+  });
+}
+
 /* ---------- view tabs ---------- */
 const tabs = el("div"); tabs.style.cssText = "display:flex;gap:6px";
-const tabBtns = [["ship", "SHIP"], ["on_foot", "ON FOOT"]].map(([id, l]) => {
+let haulSel = false;   // HAUL is a manual choice: it stays until the pilot taps SHIP or ON FOOT (the 20 s peek rule only covers those two)
+const tabBtns = [["ship", "SHIP"], ["on_foot", "ON FOOT"], ["haul", "HAUL"]].map(([id, l]) => {
   const b = el("button", "btn chf tab", l); b.type = "button"; b.dataset.view = id;
-  b.onclick = () => { clearTimeout(peekTimer); if (id === autoView()) peek = null; else { peek = id; peekTimer = setTimeout(() => { peek = null; render(); }, 20000); } render(); };
+  b.onclick = () => { clearTimeout(peekTimer); if (id === "haul") { haulSel = true; peek = null; render(); return; } haulSel = false; if (id === autoView()) peek = null; else { peek = id; peekTimer = setTimeout(() => { peek = null; render(); }, 20000); } render(); };
   tabs.append(b); return b;
 });
 
@@ -598,16 +822,16 @@ function render() {
   const auto = autoView();
   if (lastAuto !== null && auto !== lastAuto) { peek = null; clearTimeout(peekTimer); }
   lastAuto = auto;
-  const view = shownView();
+  const view = haulSel ? "haul" : shownView();
   $("stage").classList.toggle("dim", !ok);
   $("banner").hidden = ok;
   const [bt, bs] = BANNERS[link] || BANNERS.down;
   if (!ok) $("banner").replaceChildren(bt, ...(bs ? [el("small", null, bs)] : []));
-  $("view-ship").hidden = view !== "ship"; $("view-foot").hidden = view !== "on_foot";
-  (view === "ship" ? S.slot1 : F.slot1).append(tabs);
-  tabBtns.forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.view === view)); b.title = peek ? "Peeking: returns to auto in 20 s" : ""; });
+  $("view-ship").hidden = view !== "ship"; $("view-foot").hidden = view !== "on_foot"; $("view-haul").hidden = view !== "haul";
+  (view === "ship" ? S.slot1 : view === "haul" ? H.slot1 : F.slot1).append(tabs);
+  tabBtns.forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.view === view)); b.title = peek && !haulSel ? "Peeking: returns to auto in 20 s" : ""; });
   const linkTxt = ok ? "● LIVE" : "○ " + bt.toUpperCase(), linkCol = ok ? "var(--green)" : "var(--amber)";
-  if (view === "ship") renderShip(v, a, q, ok, linkTxt, linkCol); else renderFoot(v, linkTxt, linkCol);
+  if (view === "ship") renderShip(v, a, q, ok, linkTxt, linkCol); else if (view === "haul") renderHaul(linkTxt, linkCol); else renderFoot(v, linkTxt, linkCol);
 }
 function renderShip(v, a, q, ok, linkTxt, linkCol) {
   const sysOn = POWER.filter(([, k]) => v[k] === true).length;
@@ -742,6 +966,9 @@ function renderQuantum(q, ok) {
   set(Q.dist, "remaining_distance_m", get("distance_remaining"));
   set(Q.pc, "progress", p == null ? null : p + "%");
   const f = get("fuel_percent"); set(Q.fuel, "fuel", f == null ? null : f + "%");
+  const md = snap.missions && snap.missions.status === "ok" ? snap.missions.destination : null;
+  Q.unl.hidden = !md || !num(md.scu);
+  if (md && num(md.scu)) { const n = new Set((md.items || []).map(i => i.mission_id)).size || (md.items || []).length; Q.unl.textContent = `Unload here: ${fmtScu(md.scu)} SCU` + (n ? ` · ${n} contract${n > 1 ? "s" : ""}` : ""); }
   Q.engage.disabled = !canPress("v_toggle_qdrive_engagement");
   Q.engage.textContent = st === "TRAVELING" || st === "ALIGNING" ? "DISENGAGE" : "ENGAGE QT";
 }
