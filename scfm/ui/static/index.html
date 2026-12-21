@@ -106,6 +106,7 @@
       <h2>Hardware</h2>
       <p class="hint">Click an LED to blink it on the hardware. Wrong one blinked? Type the right id, Blink, Save.</p>
       <div class="hw" id="hw"></div>
+      <div class="card" id="xeneon"></div>
       <p class="empty" id="hw-note">No LED-capable VKB devices connected.</p>
       <div class="pages" id="pages"></div>
       <div id="detail"></div>
@@ -251,6 +252,20 @@ function renderDetail(s) {
 function list(node, items, render) {
   node.replaceChildren(...(items.length ? items.map(render) : [el("li", "empty", "none")]));
 }
+function renderXeneon(x) {
+  const box = document.getElementById("xeneon");
+  const d = x && x.display, touch = !!(x && x.touch);
+  box.replaceChildren(el("h3", null, "Corsair Xeneon Edge"));
+  if (!d && !touch) { box.append(el("p", "empty", "Not detected")); return; }
+  const dl = document.createElement("dl");
+  const rows = d ? [["display", d.name], ["resolution", `${d.width}×${d.height}`],
+    ["position", `${d.x}, ${d.y}`], ["primary", d.primary ? "yes" : "no"],
+    ["match", d.match === "name" ? "matched by name" : `matched by ${d.width}×${d.height}`]]
+    : [["display", "Not detected"]];
+  rows.push(["touch", touch ? "connected" : "not connected"]);
+  for (const [k, v] of rows) dl.append(el("dt", null, k), el("dd", null, v));
+  box.append(dl);
+}
 function renderQuantum(q = {}) {
   // An open SSE connection can freeze without firing onerror (e.g. suspended app).
   if (q.status === "live" && !appConnected) q = {status:"disconnected"};
@@ -319,6 +334,7 @@ function render(s) {
   const hwKey = JSON.stringify([hardware, selected]);      // rebuild only on change: keeps clicks intact
   if (hwKey !== renderedHw) { renderedHw = hwKey; document.getElementById("hw").replaceChildren(...hardware.map(card)); }
   document.getElementById("hw-note").hidden = hardware.length > 0;
+  renderXeneon(s.xeneon);
   renderDetail(s);
   const tl = document.getElementById("tlm");
   tl.className = "pill " + ({ live: "ok", waiting: "warn", down: "bad", auth_required: "warn" }[s.link] || "");

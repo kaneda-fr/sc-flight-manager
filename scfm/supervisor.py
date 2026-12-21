@@ -16,6 +16,7 @@ from pathlib import Path
 
 from scfm import preflight
 from scfm.schema.locate import running_exe
+from scfm.display.xeneon import scan_xeneon
 from scfm.ui.server import StatusHub
 from scfm.ui.status import devices_status, overall, schema_status
 from scfm.vkb.device import scan_devices
@@ -29,7 +30,9 @@ class Supervisor:
                  scan: Callable[[], list] = scan_devices,
                  on_level: Callable[[str], None] | None = None,
                  on_report: Callable | None = None,
-                 on_devices: Callable | None = None) -> None:
+                 on_devices: Callable | None = None,
+                 scan_xeneon: Callable[[], dict] = scan_xeneon) -> None:
+        self._scan_xeneon = scan_xeneon
         self._on_report, self._on_devices = on_report, on_devices
         self.hub, self.cache_dir, self.reqs = hub, cache_dir, reqs
         self._find_exe, self._scan, self._on_level = find_exe, scan, on_level
@@ -63,6 +66,10 @@ class Supervisor:
         devices = await asyncio.to_thread(self._scan)
         self.hub.publish(devices=devices_status(devices))
         await self._notify(self._on_devices, devices)
+        try:
+            self.hub.publish(xeneon=await asyncio.to_thread(self._scan_xeneon))
+        except Exception:  # noqa: BLE001 - optional hardware; retried next tick
+            log.exception("xeneon scan failed")
         if self._on_level:
             self._on_level(overall(self.hub.snapshot()))
 
