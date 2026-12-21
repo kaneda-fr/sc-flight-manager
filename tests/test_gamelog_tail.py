@@ -59,3 +59,14 @@ def test_skip_to_end_drops_existing_lines_only(tmp_path):
     assert tail.poll() == ([], False)
     write(p, "new\n")
     assert tail.poll() == (["new"], False)
+
+
+def test_behind_is_set_while_a_long_log_is_still_being_read(tmp_path, monkeypatch):
+    monkeypatch.setattr("scfm.gamelog.tail.MAX_READ", 4)
+    path = tmp_path / "Game.log"
+    path.write_bytes(b"abc\ndef\n")
+    tail = LogTail(path)
+    tail.poll()
+    assert tail.behind
+    tail.poll()
+    assert not tail.behind

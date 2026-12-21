@@ -149,3 +149,50 @@ def test_tracked_contract_from_telemetry_fills_in_after_reset(tmp_path):
     poll(core)
     (c,) = hub.snapshot()["missions"]["active"]
     assert c["source"] == "log" and c["id"] == M1
+
+
+# ---- WP10: where a pickup was done ----
+
+def at(place):
+    return frame(POOL, {"actor": {"state": {"location": {"hierarchy": [
+        {"display_name": "Stanton"}, {"display_name": place}]}}}})
+
+
+PICKUP = [accepted(1, M1, "Haul A"), marker(2, M1, P1),
+          leg_note(3, M1, O1, 0, 10, "Waste", "Port One")]
+
+
+def pickup_place(hub):
+    legs = hub.snapshot()["missions"]["active"][0]["legs"]
+    return next(leg["place"] for leg in legs if leg["id"] == P1)
+
+
+def append(root, *lines):
+    with open(root / "Game.log", "a") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+def test_pickup_completed_live_records_the_innermost_location(tmp_path):
+    hub, core, root, _ = started(tmp_path, PICKUP)
+    core.on_frame(at("Port Nine"))
+    append(root, upserted(5, M1, P1))
+    poll(core)
+    assert pickup_place(hub) == "Port Nine"
+
+
+def test_pickup_completed_in_the_backlog_gets_no_location(tmp_path):
+    hub, core, exe, root, _ = make(tmp_path)
+    asyncio.run(core.on_report(report(exe)))
+    core.on_link("live")
+    core.on_frame(at("Port Nine"))
+    (root / "Game.log").write_text("\n".join(PICKUP + [upserted(5, M1, P1)]) + "\n")
+    poll(core)
+    assert pickup_place(hub) is None
+
+
+def test_replayed_pickup_records_the_location(tmp_path):
+    hub, core, _, _, _ = make(tmp_path)
+    core.on_frame(at("Port Nine"))
+    for line in PICKUP + [upserted(5, M1, P1)]:
+        core.replay_gamelog(line)
+    assert pickup_place(hub) == "Port Nine"

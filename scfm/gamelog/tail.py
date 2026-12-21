@@ -13,6 +13,7 @@ class LogTail:
         self._offset = 0
         self._partial = b""
         self._identity: tuple | None = None
+        self.behind = False      # the last poll stopped before the end of the file
 
     def poll(self) -> tuple[list[str], bool]:
         """(new complete lines, reset). reset is True when the file was truncated or replaced
@@ -25,6 +26,7 @@ class LogTail:
             reset = True
             self._offset, self._partial = 0, b""
         self._identity = identity
+        self.behind = st.st_size - self._offset > MAX_READ
         if st.st_size <= self._offset:
             return [], reset
         with open(self.path, "rb") as f:

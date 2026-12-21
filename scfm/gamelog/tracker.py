@@ -119,6 +119,69 @@ class _Mission:
         return [leg for leg in self.legs.values() if leg.action == "dropoff"]
 
 
+def _pickup_lines(leg: _Leg, undone: int, drops: list[_Leg]) -> list[tuple]:
+    """(commodity, scu) an undone pickup leg loads; (None, None) when the game does not say."""
+    if leg.total is not None:                    # a "Collect n/m SCU" text gave its own numbers
+        return [(leg.commodity, leg.remaining())]
+    if undone != 1 or not drops or any(d.total is None and not d.done for d in drops):
+        return [(None, None)]
+    needed: dict = {}
+    for d in drops:
+        if d.remaining() > 0:
+            needed[d.commodity] = needed.get(d.commodity, 0) + d.remaining()
+    return list(needed.items())
+
+
+def _stations(entries: list, matched: set, progress: dict | None) -> dict:
+    """`stations` (something left to load or unload, most to move first) and
+    `pickups_unplaced`. `entries` are (contract, legs); a contract's index is its colour.
+    `progress` is the tracked contract's objective, `matched` the log missions it can be."""
+    stations: dict[str, dict] = {}              # normalised name -> place, deliveries, pickups
+
+    def station(place: str) -> dict:
+        return stations.setdefault(_norm(place), {"place": place, "deliveries": {}, "pickups": {}})
+
+    for color, (out, legs) in enumerate(entries):
+        for leg in legs:
+            if leg.action == "dropoff" and leg.remaining() > 0:
+                lines = station(leg.place or "Unknown")["deliveries"]
+                key = (out["id"], color, leg.commodity)
+                lines[key] = lines.get(key, 0) + leg.remaining()
+    # Where the tracked "Collect ... from <place>" applies; never to one of several candidates.
+    collect = progress["place"] if progress and progress["action"] == "collect" else None
+    collect_id = next(iter(matched)) if len(matched) == 1 else None
+    unplaced: dict = {}
+    for color, (out, legs) in enumerate(entries):
+        drops = [leg for leg in legs if leg.action == "dropoff"]
+        if out["kind"] != "cargo" and not any(d.total for d in drops):
+            continue                             # a parcel or person, not cargo
+        undone = [leg for leg in legs if leg.action == "pickup" and not leg.done]
+        hint = collect if out["id"] == collect_id and not any(
+            _norm(leg.place) == _norm(collect) for leg in undone) else None
+        for leg in undone:
+            place = leg.place
+            if place is None and hint:
+                place, hint = hint, None
+            lines = station(place)["pickups"] if place else unplaced
+            for commodity, scu in _pickup_lines(leg, len(undone), drops):
+                key = (out["id"], color, commodity)
+                lines[key] = None if scu is None else scu + (lines.get(key) or 0)
+
+    def rows(lines: dict) -> list[dict]:
+        return [{"mission_id": mission, "color": color, "commodity": commodity,
+                 "scu": None if scu is None else _num(scu)}
+                for (mission, color, commodity), scu in lines.items()]
+
+    result = []
+    for s in stations.values():
+        known = [scu for scu in s["pickups"].values() if scu is not None]
+        result.append({"place": s["place"], "load": _num(sum(known)) if known else None,
+                       "unload": _num(sum(s["deliveries"].values())),
+                       "pickups": rows(s["pickups"]), "deliveries": rows(s["deliveries"])})
+    result.sort(key=lambda s: (-((s["load"] or 0) + s["unload"]), s["place"]))
+    return {"stations": result, "pickups_unplaced": rows(unplaced)}
+
+
 class Tracker:
     def __init__(self) -> None:
         self.reset()
@@ -133,7 +196,9 @@ class Tracker:
 
     # ---- events ----
 
-    def apply(self, event: Event) -> None:
+    def apply(self, event: Event, where: str | None = None) -> None:
+        """`where` is the player's innermost location as the event happens; None for old
+        lines read back from the log. A pickup leg that completes keeps it."""
         if isinstance(event, Accepted):
             m = self._mission(event.mission_id)
             if m.title is None:
@@ -149,16 +214,18 @@ class Tracker:
         elif isinstance(event, MissionTag):
             self._mission(event.mission_id).tag_kind = event.mission_type
         elif isinstance(event, Leg):
-            self._apply_leg(event)
+            self._apply_leg(event, where)
         elif isinstance(event, ObjectiveState):
             m = self._mission(event.mission_id)
             leg = m.leg(event.objective_id, None) if m else None
             if leg is not None:
                 self._objective_owner[event.objective_id] = m.id
             if leg is not None and event.completed:
+                was_done = leg.done
                 leg.completed = True
                 if leg.total is not None:
                     leg.done_scu = leg.total
+                self._record_pickup(leg, was_done, where)
         elif isinstance(event, Ended):
             m = self._mission(event.mission_id)
             if m.status is None:
@@ -172,7 +239,12 @@ class Tracker:
                 if 0 <= gap <= REWARD_WINDOW_S:
                     m.reward = event.auec
 
-    def _apply_leg(self, e: Leg) -> None:
+    @staticmethod
+    def _record_pickup(leg: _Leg, was_done: bool, where: str | None) -> None:
+        if leg.action == "pickup" and leg.done and not was_done and leg.place is None:
+            leg.place = where
+
+    def _apply_leg(self, e: Leg, where: str | None) -> None:
         mission_id = e.mission_id or self._objective_owner.get(e.objective_id)
         if mission_id is None:
             return
@@ -181,9 +253,11 @@ class Tracker:
         leg = m.leg(e.objective_id, e.action or "dropoff")
         if leg is None:
             return
+        was_done = leg.done
         leg.done_scu, leg.total = e.done, e.total
         leg.commodity = e.commodity or leg.commodity
         leg.place = e.place or leg.place
+        self._record_pickup(leg, was_done, where)
 
     def _prune(self) -> None:
         ended = sorted((m for m in self._missions.values() if m.status and m.known),
@@ -271,6 +345,7 @@ class Tracker:
                        "scu_done": _num(t_done), "scu_remaining": _num(t_remaining),
                        "earned_auec": sum(m.reward or 0 for m in ended)},
             "by_dropoff": by_dropoff,
+            **_stations(entries, matched, progress),
             "destination": ({"name": destination, "scu": _num(sum(d["scu"] for d in dests)),
                              "items": dests} if dests else None),
             "capacity": cap_out}

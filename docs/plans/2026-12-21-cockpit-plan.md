@@ -329,3 +329,61 @@ destinations that would fit. New layout, three zones instead of five equal panel
 - The CONTRACTS / DESTINATIONS toggle and its localStorage key go away.
 - Selection works as before: tapping a leg, a material line or a bar segment highlights
   the same legs in every zone.
+
+## WP10 — HAUL as one panel, station-centric
+
+User review (2026-12-21): the full-screen HAUL tab takes too much space. HAUL is **one
+section**: the 5th panel of the SHIP view (in place of MISSION & CARGO when at least one
+cargo contract is active; otherwise the mission panel as today) and of the ON FOOT view (in
+place of "Cargo · last ship"). The four flight panels stay unchanged. The HAUL tab goes
+away; the WP9 three-zone page becomes a DETAILS overlay (contracts, session, RESET, manual
+cargo log) opened from the panel, closed by a tap or after 30 s.
+
+**What the pilot needs** (accept → load → fly → unload): free hold space; the station he is
+going to and what he loads / unloads there; the other stations with their load / unload
+totals. Everything else is behind DETAILS.
+
+**Panel (≈600 px wide, 720 high):**
+```
+HAUL                                   3 contracts   [DETAILS]
+FREE 26                      70 / 96   ← hold, no "SCU" anywhere
+[■■■■■■■■■■■■■■■■■■■■■■░░░░░░░░]       ← stacked by contract color
+┌ ⌖ Area18                 ⬆ 12  ⬇ 42 ┐ ← focused station (quantum target by default)
+│ LOAD    ● Waste               12     │
+│         ● Scrap                8     │
+│ UNLOAD  ● Agricultural Supp.  34     │
+│         ● Quantanium           8     │
+└──────────────────────── [⌖ QT] ──────┘ ← back to the quantum target (shown when focus ≠ QT)
+  Seraphim Station          ⬇ 12       ← other stations, tap = focus
+  Port Tressler      ⬆ 46   ⬇ 10
+```
+- No unit text "SCU" at all; numbers only. Load and unload use icons (inline SVG: a crate
+  with an arrow in = load, arrow out = unload; same icons in headers and lists), never "+"
+  / "−".
+- **Focus:** the focused station is the quantum destination while one is set (`missions.
+  destination` match), else the player's current station when it matches a stop
+  (`location_hierarchy`, label "HERE"), else the station with the most to move. Tapping
+  another station focuses it (manual focus); a ⌖ QT button returns to automatic focus and
+  is shown only while the focus is manual. A new quantum destination also returns to
+  automatic focus.
+- Rows ≥ 56 px; numbers ≥ 22 px; contract color dot on every material line.
+
+**Data (backend, `missions.stations`):** one entry per station that has something left to
+load or unload, sorted by total to move:
+`{ "place", "load": n | null, "unload": n, "pickups": [ {mission_id, color, commodity, scu|null} ],
+   "deliveries": [ {mission_id, color, commodity, scu} ] }`, plus
+`missions.pickups_unplaced`: pickups whose station is not known.
+- Unload = undelivered dropoff legs (remaining SCU), as today.
+- **Pickups are only partly in the log:** a pickup leg has no SCU, commodity or station
+  (verified against public trackers: only "Deliver …" lines carry tonnage). Fill what can
+  be known, never guess:
+  - SCU and commodity: for a contract with exactly one pickup leg not yet done, it loads
+    everything its dropoffs still need → one pickup line per commodity with the remaining
+    dropoff SCU. With several pickup legs the amount is unknown (`scu: null`), commodity
+    too.
+  - Station: from the tracked contract's objective text when it reads
+    `Collect … from <place>` (`scu_progress`), or from the player's station
+    (`location_hierarchy` innermost) at the moment the pickup leg goes COMPLETED (then the
+    pickup is done anyway). Otherwise the pickup is listed under `pickups_unplaced`, shown
+    in the panel as "LOAD · station not given by the game".
+  - `load` is the sum of known pickup SCU at that station, null when only unknown amounts.

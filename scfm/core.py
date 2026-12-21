@@ -227,6 +227,7 @@ class Core:
         self._log_status = "no_game"
         self._log_path: Path | None = None
         self._log_tail: LogTail | None = None
+        self._log_caught_up = False         # False while reading lines written in the past
         self._missions_published = None
         self._recording, self._replay_file = recording, replay_file   # WP8
         self._recording_published = None
@@ -433,7 +434,7 @@ class Core:
         """Replay mode: a recorded Game.log line goes to the tracker, as a tail would."""
         event = parse_line(line)
         if event is not None:
-            self._tracker.apply(event)
+            self._tracker.apply(event, where=self._live_place())
             self._publish_missions()
 
     def replay_loop(self) -> None:
@@ -499,6 +500,7 @@ class Core:
             self._tracker.reset()
             self._recorded_reset()
             self._log_path, self._log_tail = path, LogTail(path)
+            self._log_caught_up = False
         try:
             lines, reset = await asyncio.to_thread(self._log_tail.poll)
         except FileNotFoundError:
@@ -511,11 +513,14 @@ class Core:
         if reset:
             self._tracker.reset()
             self._recorded_reset()
+            self._log_caught_up = False
         self._log_status = "ok"
+        where = self._live_place() if self._log_caught_up else None
+        self._log_caught_up = self._log_caught_up or not self._log_tail.behind
         for line in lines:
             event = parse_line(line)
             if event is not None:
-                self._tracker.apply(event)
+                self._tracker.apply(event, where=where)
                 if self._recording is not None:
                     self._recording.gamelog(line)
         self._publish_missions()
@@ -551,6 +556,10 @@ class Core:
     def _where(self, view) -> str | None:
         names = view.location_hierarchy if view else None
         return names.value[-1] if isinstance(names, Known) and names.value else None
+
+    def _live_place(self) -> str | None:
+        """Where the player is now; None without a live link (the last place may be stale)."""
+        return self._where(self.store.cockpit_snapshot()) if self._link == "live" else None
 
     async def cargo_op(self, op: str, scu) -> dict:
         """ValueError on a bad op or amount, CargoUnavailable when no ship is known."""
