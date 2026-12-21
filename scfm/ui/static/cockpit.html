@@ -848,26 +848,21 @@ function autoFocus(st, qn) {                         // quantum target, else the
 function haulBody(P, D, qn) {
   const st = D.stations, un = D.unplaced, body = P.body;
   body.className = "hbody";
-  if (!st.length && !un.length) { body.replaceChildren(el("div", "note", "Nothing left to load or unload")); return; }
+  // Pickups whose station the game does not give stay in the CONTRACTS view only: here they
+  // would cost a full row without telling the pilot where to go.
+  if (!st.length) { body.replaceChildren(el("div", "note", un.length ? "Loads pending · station not given (see CONTRACTS)" : "Nothing left to load or unload")); return; }
   const autoS = autoFocus(st, qn), man = focusManual ? st.find(s => s.place === focusManual) : null;
   if (focusManual && !man) focusManual = null;
   const f = man || autoS, others = st.filter(s => s !== f);
-  const L = { f: f ? Math.max(f.pickups.length, f.deliveries.length) : 0, o: others.length, u: un.length };
+  const L = { f: f ? Math.max(f.pickups.length, f.deliveries.length) : 0, o: others.length };
   const draw = () => {
     const nodes = [];
     if (f) nodes.push(focusCard(f, qn, !!man && man !== autoS, L.f, autoS));
     others.slice(0, L.o).forEach(s => nodes.push(stationRow(s, qn, autoS, D)));
     if (others.length > L.o) nodes.push(el("div", "more", `+${others.length - L.o} more station${others.length - L.o > 1 ? "s" : ""}`));
-    un.slice(0, L.u).forEach(x => {                // one row per pickup whose station the game does not give
-      const r = el("div", "unpl" + (hlC && x.mid !== hlC ? " faded" : "")), t = el("span", "lt grow");
-      t.append(el("span", "lplace" + (x.commodity ? "" : " unk"), x.commodity || "—"), el("span", "lmat", "LOAD · station not given by the game"));
-      r.append(ico("load"), dot(x.col), t, el("span", "num mamt", x.scu == null ? "?" : fmtScu(x.scu)));
-      nodes.push(r);
-    });
-    if (un.length > L.u) nodes.push(el("div", "more", `+${un.length - L.u} more to load · station not given`));
     body.replaceChildren(...nodes);
   };
-  const steps = [() => L.o > 2 && L.o--, () => L.u > 1 && L.u--, () => L.f > 3 && L.f--, () => L.o > 0 && L.o--, () => L.u > 0 && L.u--, () => L.f > 1 && L.f--];
+  const steps = [() => L.o > 2 && L.o--, () => L.f > 3 && L.f--, () => L.o > 0 && L.o--, () => L.f > 1 && L.f--];
   draw();
   while (overflows(body) && steps.find(fn => fn())) draw();
 }
