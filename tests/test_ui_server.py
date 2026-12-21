@@ -309,3 +309,25 @@ def test_action_endpoint_uses_the_same_origin_and_json_guards():
     assert post_to("/api/action", body, on_action=cb, headers={"Content-Type": "text/plain"}) == 415
     assert post_to("/api/action", body) == 404
     assert seen == []
+
+
+def test_cockpit_page_is_served():
+    async def go():
+        c = await client_for(StatusHub())
+        try:
+            r = await c.get("/cockpit")
+            return r.status, await r.text()
+        finally:
+            await c.close()
+    status, html = run(go())
+    assert status == 200 and "2560" in html and "/api/events" in html
+
+
+def test_cockpit_page_refuses_a_foreign_host():
+    async def go():
+        c = await client_for(StatusHub())
+        try:
+            return (await c.get("/cockpit", headers={"Host": "evil.example:80"})).status
+        finally:
+            await c.close()
+    assert run(go()) == 403

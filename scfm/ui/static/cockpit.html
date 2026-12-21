@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SC Flight Manager · Cockpit</title>
+<style>
+  /* Fixed 2560x720 design, scaled to the window (letterboxed). System fonts only: the app may be offline. */
+  :root { --bg:#05080B; --panel:#0D141B; --line:#1E2C38; --ink:#D6E4EE; --dim:#8FA3B3; --mute:#5F7383;
+          --cyan:#3FD0E0; --amber:#F2A33A; --red:#FF6B5E; --green:#49D17D; --violet:#B48CFF; --raise:#121C25; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); }
+  body { font-family:Oxanium, "Segoe UI", system-ui, sans-serif; color:var(--ink); }
+  .num { font-family:"JetBrains Mono", Consolas, ui-monospace, monospace; font-variant-numeric:tabular-nums; }
+  #stage { position:absolute; left:50%; top:50%; width:2560px; height:720px; transform-origin:0 0; padding:24px;
+           display:flex; gap:16px; background:#070B0F; }
+  #stage.dim .panel { filter:grayscale(1) brightness(.45); }
+  #stage.dim button { pointer-events:none; }
+  .panel { flex:none; padding:20px; border:1px solid var(--line); border-radius:10px; background:var(--panel);
+           display:flex; flex-direction:column; gap:12px; min-width:0; }
+  h1, h2 { margin:0; font-size:20px; letter-spacing:.18em; font-weight:600; }
+  .head { display:flex; justify-content:space-between; align-items:baseline; }
+  .sub { font-size:13px; color:var(--dim); letter-spacing:.12em; }
+  .grid { display:grid; gap:8px; }
+  button { font:inherit; cursor:pointer; min-height:48px; border-radius:8px; border:1px solid #2A3B4A;
+           background:var(--raise); color:#B5C6D3; letter-spacing:.06em; padding:0 6px; }
+  button:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
+  button[aria-pressed="true"] { background:#0F2A31; border-color:var(--cyan); color:var(--cyan); }
+  button:disabled { cursor:default; opacity:.4; }
+  button.pending { opacity:.7; }
+  button small { display:block; font-size:11px; opacity:.8; }
+  .na { color:var(--mute) !important; }
+  .bar { height:12px; border-radius:6px; background:#1A2530; overflow:hidden; }
+  .bar > div { height:100%; width:0; }
+  .row { display:flex; justify-content:space-between; font-size:14px; margin-bottom:6px; }
+  .row span:first-child { color:var(--dim); letter-spacing:.08em; }
+  .tile { height:76px; padding:10px 14px; border-radius:8px; background:var(--raise); display:flex;
+          flex-direction:column; justify-content:space-between; }
+  .tile span:first-child { font-size:13px; color:var(--dim); letter-spacing:.1em; }
+  .tile .num { font-size:26px; }
+  .ann { height:62px; border-radius:8px; border:1px solid var(--mute); display:flex; flex-direction:column;
+         align-items:center; justify-content:center; gap:2px; }
+  .ann b { font-size:18px; letter-spacing:.14em; } .ann i { font-style:normal; font-size:11px; color:var(--dim); }
+  .flash { animation:blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:.35; } }
+  .led { height:48px; border-radius:8px; background:var(--raise); display:flex; align-items:center; gap:8px; padding:0 10px; font-size:13px; }
+  .led i { width:14px; height:14px; border-radius:50%; background:#4A5B69; flex:none; }
+  .led i.green { background:var(--green); box-shadow:0 0 8px var(--green); }
+  .led i.red { background:var(--red); box-shadow:0 0 8px var(--red); }
+  .led i.amber { background:var(--amber); box-shadow:0 0 8px var(--amber); }
+  .led i.slow, .led i.fast, .led i.ultra { animation:blink 1s steps(1) infinite; }
+  .led i.fast { animation-duration:.5s; } .led i.ultra { animation-duration:.2s; }
+  #qt { border:1px solid var(--line); border-radius:10px; background:#0A1218; padding:16px; flex:1;
+        display:flex; flex-direction:column; gap:12px; }
+  #qt.active { border-color:var(--violet); }
+  #qt-state { font-size:15px; padding:6px 12px; border-radius:6px; background:#7F95A6; color:#05080B; font-weight:700; letter-spacing:.1em; }
+  #qt-progress { position:relative; height:18px; border-radius:9px; background:#1A2530; overflow:hidden; }
+  #qt-progress > div { height:100%; width:0; background:var(--violet); border-radius:9px; }
+  #heading { position:relative; height:44px; border-radius:8px; background:var(--raise); overflow:hidden;
+             display:flex; justify-content:space-around; align-items:center; font-size:14px; color:var(--dim); }
+  #heading::after { content:""; position:absolute; left:50%; top:0; bottom:0; width:2px; background:var(--cyan); }
+  #banner { position:absolute; left:0; right:0; top:50%; transform:translateY(-50%); z-index:5; text-align:center;
+            font-size:56px; letter-spacing:.2em; color:var(--amber); text-shadow:0 0 24px #000; pointer-events:none; }
+  #banner small { display:block; font-size:22px; color:var(--dim); letter-spacing:.1em; margin-top:10px; }
+  #toast { position:absolute; right:40px; bottom:30px; z-index:6; padding:10px 18px; border-radius:8px; font-size:18px;
+           background:#0F2A31; border:1px solid var(--cyan); color:var(--cyan); }
+  #toast.err { background:#2A1210; border-color:var(--red); color:var(--red); }
+  @media (prefers-reduced-motion:reduce) { .flash, .led i { animation:none !important; } }
+</style>
+</head>
+<body>
+<div id="stage" class="dim">
+  <div id="banner" role="status">Waiting for game</div>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+
+  <section class="panel" style="width:480px" aria-labelledby="h-ship">
+    <div class="head"><h1 id="h-ship">SHIP</h1><span class="sub" id="vehicle">—</span></div>
+    <div class="grid" id="master" style="grid-template-columns:repeat(3,1fr)"></div>
+    <div class="sub">OPERATOR MODE</div>
+    <div class="grid" id="oper" style="grid-template-columns:repeat(7,1fr);gap:6px;margin-top:-6px"></div>
+    <div style="display:flex;gap:20px;align-items:center">
+      <svg width="180" height="180" viewBox="0 0 200 200" role="img" aria-label="Shields by face">
+        <path d="M100 62 L114 96 L114 128 L132 146 L100 138 L68 146 L86 128 L86 96 Z" fill="#1E2C38" stroke="#8FA3B3" stroke-width="1.5"/>
+        <path data-face="0" d="M52 44 A80 80 0 0 1 148 44" fill="none" stroke="#3FD0E0" stroke-width="10" stroke-linecap="round"/>
+        <path data-face="3" d="M156 52 A80 80 0 0 1 156 148" fill="none" stroke="#3FD0E0" stroke-width="10" stroke-linecap="round"/>
+        <path data-face="1" d="M148 156 A80 80 0 0 1 52 156" fill="none" stroke="#3FD0E0" stroke-width="10" stroke-linecap="round"/>
+        <path data-face="2" d="M44 148 A80 80 0 0 1 44 52" fill="none" stroke="#3FD0E0" stroke-width="10" stroke-linecap="round"/>
+      </svg>
+      <div id="shields" style="display:grid;grid-template-columns:auto auto;gap:6px 18px;font-size:15px"></div>
+    </div>
+    <div id="gauges" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
+
+  <section class="panel" style="width:430px" aria-labelledby="h-power">
+    <div class="head"><h2 id="h-power">POWER</h2><span class="sub">Systems on / off</span></div>
+    <div class="grid" id="power" style="grid-template-columns:1fr 1fr"></div>
+    <div class="sub" style="margin-top:6px">BOOST</div>
+    <div class="row"><span id="boost-state">—</span><span class="num" id="boost-val">—</span></div>
+    <div class="bar"><div id="boost-bar" style="background:var(--cyan)"></div></div>
+  </section>
+
+  <section class="panel" style="width:700px" aria-labelledby="h-flight">
+    <h2 id="h-flight">FLIGHT</h2>
+    <div class="grid" id="flight" style="grid-template-columns:repeat(3,1fr);gap:10px"></div>
+    <div id="heading" class="num" role="img" aria-label="Heading unknown"></div>
+    <div id="qt">
+      <div class="head" style="align-items:center"><span style="font-size:18px;letter-spacing:.16em;font-weight:600">QUANTUM</span><span id="qt-state">—</span></div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;gap:16px">
+        <div><div class="row" style="font-size:12px;margin-bottom:4px"><span>SPOOL</span><span class="num" id="qt-spool-v">—</span></div><div class="bar" style="height:8px"><div id="qt-spool" style="background:var(--violet)"></div></div></div>
+        <div><div class="row" style="font-size:12px;margin-bottom:4px"><span>CALIBRATION</span><span class="num" id="qt-cal-v">—</span></div><div class="bar" style="height:8px"><div id="qt-cal" style="background:var(--violet)"></div></div></div>
+      </div>
+      <div style="font-size:14px;display:flex;justify-content:space-between"><span class="sub" style="letter-spacing:.06em">Destination</span><span id="qt-dest">—</span></div>
+      <div id="qt-progress" role="progressbar" aria-label="Quantum travel progress" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+      <div class="num" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;font-size:20px">
+        <div><div class="sub" style="font-size:12px">PROGRESS</div><span id="qt-pct">—</span></div>
+        <div><div class="sub" style="font-size:12px">REMAINING</div><span id="qt-dist">—</span></div>
+        <div><div class="sub" style="font-size:12px">ETA</div><span id="qt-eta">—</span></div>
+        <div><div class="sub" style="font-size:12px">FUEL</div><span id="qt-fuel">—</span></div>
+      </div>
+      <button id="qt-engage" type="button" style="height:52px;border-color:var(--cyan);color:var(--cyan);letter-spacing:.12em">ENGAGE QUANTUM</button>
+    </div>
+  </section>
+
+  <section class="panel" style="width:300px" aria-labelledby="h-caut">
+    <h2 id="h-caut">CAUTIONS</h2>
+    <div class="grid" id="ann" style="grid-template-columns:1fr 1fr"></div>
+  </section>
+
+  <section class="panel" style="flex:1" aria-labelledby="h-page">
+    <div style="padding:10px 12px;border-radius:8px;background:var(--raise);display:flex;flex-direction:column;gap:3px">
+      <div class="head"><span id="pilot" style="font-size:18px;font-weight:600">—</span><span id="crime" style="font-size:13px;letter-spacing:.08em">—</span></div>
+      <span id="loc" style="font-size:13px;color:var(--dim)">—</span>
+      <div class="head" style="font-size:13px"><span id="contract">—</span><span id="contract-n" class="num" style="color:var(--dim)">—</span></div>
+    </div>
+    <div class="head"><h2 id="h-page">PAGE</h2><span class="sub" id="link-pill">—</span></div>
+    <div class="grid" id="pages" style="grid-template-columns:1fr 1fr"></div>
+    <div class="grid" id="controls" style="grid-template-columns:repeat(4,1fr)"></div>
+    <div class="sub">SEM LEDS</div>
+    <div class="grid" id="sem" style="grid-template-columns:repeat(4,1fr)"></div>
+  </section>
+</div>
+
+<script>
+"use strict";
+// Every button maps to one allowlisted action (scfm/telemetry/actions.py). A press is one tap; nothing is optimistic.
+const MASTER = [["NAV", "NAVIGATION", "v_master_mode_set_nav"], ["SCM", "SCM", "v_master_mode_set_scm"],
+                ["STEALTH", "STEALTH", null]];                       // no setter: read-only
+const OPERATOR = [["FLIGHT", "FLIGHT", "v_set_flight_mode"], ["GUNS", "COMBAT", "v_set_guns_mode"],
+  ["QT", "QUANTUM_NAVIGATION", "v_set_quantum_mode"], ["SCAN", "SCANNING", "v_set_scan_mode"],
+  ["MINE", "MINING", "v_set_mining_mode"], ["SALV", "SALVAGE", "v_set_salvage_mode"],
+  ["REFUEL", "REFUEL", "v_set_refuel_mode"]];
+const POWER = [["POWERPLANT", "power_powerplants", "v_power_toggle"], ["ENGINES", "power_engines", "v_power_toggle_thrusters"],
+  ["WEAPONS", "power_weapons", "v_power_toggle_weapons"], ["SHIELDS", "power_shield_generators", "v_power_toggle_shields"],
+  ["COOLERS", "power_coolers", null], ["LIFE SUPPORT", "power_life_support", null], ["GRAVITY", "power_gravity_generators", null],
+  ["SENSORS", "power_sensors", null], ["SHIELD EMIT.", "power_shield_emitters", null]];
+const active = x => x ? x.active === true : null;
+const CONTROLS = [   // [label, action, availability key, pressed(values), state text(values)]
+  ["GEAR", "v_toggle_landing_system", "gear", v => v.gear == null ? null : ["DEPLOYED", "DEPLOYING"].includes(v.gear), v => v.gear && v.gear.toLowerCase()],
+  ["LIGHTS", "v_lights", "lights_enabled", v => v.lights_enabled, v => v.lights_enabled == null ? null : v.lights_enabled ? "on" : "off"],
+  ["LAMP", "toggle_flashlight", null, null, () => "action only"],
+  ["VTOL", "v_vtol_toggle", "vtol", v => v.vtol == null ? null : v.vtol === "DEPLOYED", v => v.vtol && v.vtol.toLowerCase()],
+  ["DECOUPLE", "v_ifcs_vector_decoupling_toggle", "ifcs_coupled", v => v.ifcs_coupled ? v.ifcs_coupled.active === false : null,
+   v => v.ifcs_coupled ? (v.ifcs_coupled.active ? "coupled" : "decoupled") : null],
+  ["CRUISE", "v_ifcs_throttle_swap_mode", "ifcs_cruise_mode", v => active(v.ifcs_cruise_mode), v => v.ifcs_cruise_mode ? (v.ifcs_cruise_mode.active ? "on" : "off") : null],
+  ["SPD LIM", "v_ifcs_speed_limiter_toggle", "ifcs_speed_limiter", v => active(v.ifcs_speed_limiter), v => v.ifcs_speed_limiter ? (v.ifcs_speed_limiter.active ? "on" : "off") : null],
+  ["FLT READY", "v_flightready", null, null, () => "action only"],
+  ["ATC", "v_atc_request", null, null, () => "action only"],
+  ["DOCKING", "v_toggle_docking_request", null, null, () => "action only"],
+  ["HAIL", "v_target_hail", null, null, () => "action only"],
+];
+const PAGES = [["combat", "Combat"], ["hauling", "Hauling"], ["salvage", "Salvage"], ["mining", "Mining"]];
+const ANN = [["pwr", "PWR"], ["wpn", "WPN"], ["thr", "THR"], ["shld", "SHLD"], ["cool", "COOL"], ["qdrv", "QDRV"],
+             ["radr", "RADR"], ["prox", "PROX"], ["hit", "HIT"], ["misl", "MISL"]];
+const SEM_ROWS = [["A1", "A1"], ["A2", "A2"], ["B1", "B1"], ["B2", "B2"], ["B3", "B3"], ["G1", "G-L"], ["G2", "G-C"], ["G3", "G-R"]];
+const BANNERS = { waiting: ["Waiting for game", ""], auth_required: ["Passphrase required", "Enter it in the main SC Flight Manager window"],
+                  down: ["Disconnected", ""] };
+
+const $ = id => document.getElementById(id);
+const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+let snap = {}, connected = false, pendingAction = null, toastTimer = 0;
+const vals = () => (snap.cockpit || {}).values || {}, av = () => (snap.cockpit || {}).availability || {};
+const isNA = key => av()[key] === "unsupported";
+function show(node, key, text, unit) {                    // unknown "—", unsupported muted "n/a"
+  const na = isNA(key);
+  node.classList.toggle("na", na);
+  node.textContent = na ? "n/a" : text == null ? "—" : unit ? text + unit : text;
+}
+const pct = r => r == null ? null : Math.round(r * 100);
+const live = () => connected && snap.link === "live" && (snap.cockpit || {}).status === "live";
+const canPress = action => live() && !!action && ((snap.actions || {}).available || []).includes(action);
+
+function toast(text, err) {
+  const t = $("toast"); t.textContent = text; t.className = err ? "err" : ""; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2500);
+}
+async function trigger(button, action) {
+  if (pendingAction) return;
+  pendingAction = action; button.classList.add("pending");
+  try {
+    const r = await fetch("/api/action", { method: "POST", headers: { "Content-Type": "application/json" },
+                                           body: JSON.stringify({ action }) });
+    if (!r.ok) throw new Error((await r.text()) || r.statusText);
+    const { result } = await r.json();
+    toast(result === "ok" ? "Sent" : `Not sent: ${result.replaceAll("_", " ")}`, result !== "ok");
+  } catch (e) { toast(`Failed: ${e.message}`, true); }
+  finally { pendingAction = null; button.classList.remove("pending"); }
+}
+async function setPage(page) {
+  try {
+    const r = await fetch("/api/page", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ page }) });
+    if (!r.ok) throw new Error((await r.text()) || r.statusText);
+  } catch (e) { toast(`Page change failed: ${e.message}`, true); }
+}
+function actionButton(label, action) {
+  const b = el("button", null, label); b.type = "button";
+  if (action) b.onclick = () => trigger(b, action);
+  return b;
+}
+function paint(b, { pressed, enabled, label, state }) {
+  b.disabled = !enabled;
+  if (pressed == null) b.removeAttribute("aria-pressed"); else b.setAttribute("aria-pressed", String(!!pressed));
+  if (label) b.setAttribute("aria-label", label);
+  if (state !== undefined) b.querySelector("small").textContent = state == null ? "—" : state;
+}
+
+const masterBtns = MASTER.map(([l, , a]) => { const b = actionButton(l, a); b.style.height = "64px"; b.style.fontSize = "18px"; $("master").append(b); return b; });
+const operBtns = OPERATOR.map(([l, , a]) => { const b = actionButton(l, a); b.style.fontSize = "12px"; $("oper").append(b); return b; });
+const powerBtns = POWER.map(([l, , a]) => { const b = actionButton(l, a); b.style.height = "54px"; b.append(el("small")); $("power").append(b); return b; });
+const ctlBtns = CONTROLS.map(([l, a]) => { const b = actionButton(l, a); b.style.height = "54px"; b.append(el("small")); $("controls").append(b); return b; });
+const pageBtns = PAGES.map(([id, l]) => { const b = el("button", null, l); b.type = "button"; b.style.height = "60px"; b.onclick = () => setPage(id); $("pages").append(b); return b; });
+const flightTiles = ["SPEED", "ALTITUDE", "RADAR ALT", "VERT SPEED", "G-FORCE", "HEADING"].map(l => {
+  const t = el("div", "tile"), v = el("span", "num"); t.append(el("span", null, l), v); $("flight").append(t); return v; });
+const annNodes = ANN.map(([, l]) => { const d = el("div", "ann"), b = el("b", null, l), i = el("i", null, "—"); d.append(b, i); $("ann").append(d); return [d, b, i]; });
+const semNodes = SEM_ROWS.map(([, l]) => { const d = el("div", "led"), i = el("i"); d.append(i, el("span", null, l)); $("sem").append(d); return i; });
+const gaugeNodes = [["HULL", "var(--green)"], ["HYDROGEN", "var(--cyan)"], ["QUANTUM FUEL", "var(--violet)"]].map(([l, c]) => {
+  const w = el("div"), r = el("div", "row"), v = el("span", "num"), bar = el("div", "bar"), fill = el("div");
+  fill.style.background = c; r.append(el("span", null, l), v); bar.append(fill); w.append(r, bar); $("gauges").append(w); return [v, fill]; });
+const shieldVals = ["Front", "Rear", "Left", "Right", "Overall"].map(l => {
+  const k = el("span", null, l), v = el("span", "num"); k.style.color = "var(--dim)"; $("shields").append(k, v); return v; });
+$("qt-engage").onclick = () => trigger($("qt-engage"), "v_toggle_qdrive_engagement");
+
+function render() {
+  const v = vals(), a = av(), q = snap.quantum || {};
+  const ok = live(), link = connected ? (snap.link || "waiting") : "down";
+  $("stage").classList.toggle("dim", !ok);
+  $("banner").hidden = ok;
+  const [bt, bs] = BANNERS[link] || BANNERS.down;
+  if (!ok) $("banner").replaceChildren(bt, ...(bs ? [el("small", null, bs)] : []));
+  $("link-pill").textContent = ok ? "● LIVE" : "○ " + bt.toUpperCase();
+  $("link-pill").style.color = ok ? "var(--green)" : "var(--amber)";
+
+  $("vehicle").textContent = [v.vehicle_manufacturer, v.vehicle_name].filter(Boolean).join(" ") || "—";
+  MASTER.forEach(([, value, action], i) => paint(masterBtns[i], { pressed: v.master_mode == null ? null : v.master_mode === value,
+    enabled: canPress(action), label: action ? undefined : "Stealth master mode (read only)" }));
+  OPERATOR.forEach(([l, value, action], i) => paint(operBtns[i], { pressed: v.operator_mode == null ? null : v.operator_mode === value,
+    enabled: canPress(action), label: `Operator mode ${l}` }));
+  const faces = v.shield_faces || [];
+  document.querySelectorAll("[data-face]").forEach(p => {   // 4 faces: Front, Back, Left, Right
+    const r = faces.length === 4 ? faces[+p.dataset.face] : null;
+    p.style.opacity = r == null ? .15 : .35 + .65 * r; p.setAttribute("stroke", r != null && r < .5 ? "#F2A33A" : "#3FD0E0");
+  });
+  [0, 1, 2, 3].forEach(i => show(shieldVals[i], "shield_faces", faces.length === 4 ? pct(faces[i]) : null, "%"));
+  show(shieldVals[4], "shield_level", pct(v.shield_level), "%");
+  [["health", v.health], ["hydrogen_fuel", v.hydrogen_fuel], ["quantum_fuel", v.quantum_fuel]].forEach(([k, r], i) => {
+    show(gaugeNodes[i][0], k, pct(r), "%"); gaugeNodes[i][1].style.width = (pct(r) ?? 0) + "%";
+  });
+
+  POWER.forEach(([l, key, action], i) => paint(powerBtns[i], { pressed: v[key], enabled: canPress(action),
+    label: `${l} power${action ? "" : " (read only)"}`, state: isNA(key) ? "n/a" : v[key] == null ? null : v[key] ? "on" : "off" }));
+  show($("boost-state"), "boost_engaged", v.boost_engaged == null ? null : v.boost_engaged ? "Engaged" : "Ready");
+  show($("boost-val"), "boost_reserves", pct(v.boost_reserves), "%"); $("boost-bar").style.width = (pct(v.boost_reserves) ?? 0) + "%";
+
+  const km = m => Math.abs(m) >= 1000 ? (m / 1000).toFixed(1) + " km" : m.toFixed(0) + " m";
+  const spd = v.speed;
+  show(flightTiles[0], "speed", spd == null ? null : spd >= 1000 ? (spd / 1000).toFixed(1) + " km/s" : spd.toFixed(0) + " m/s");
+  show(flightTiles[1], "altitude", v.altitude == null ? null : km(v.altitude));
+  show(flightTiles[2], "radar_altitude", v.radar_altitude == null ? null : km(v.radar_altitude));
+  show(flightTiles[3], "vertical_speed", v.vertical_speed == null ? null : (v.vertical_speed > 0 ? "+" : "") + v.vertical_speed.toFixed(0) + " m/s");
+  show(flightTiles[4], "g_meter", v.g_meter ? v.g_meter.current.toFixed(1) + " g" : null);
+  show(flightTiles[5], "heading", v.heading == null ? null : Math.round(v.heading) + "°");
+  const hd = $("heading"); hd.replaceChildren();
+  if (v.heading != null) {
+    const h = Math.round(v.heading);
+    [-30, -20, -10, 0, 10, 20, 30].forEach(d => { const n = el("span", null, String(((h + d) % 360 + 360) % 360)); if (d === 0) { n.style.color = "var(--ink)"; n.style.fontWeight = "700"; } hd.append(n); });
+    hd.setAttribute("aria-label", `Heading ${h}°`);
+  } else hd.setAttribute("aria-label", "Heading unknown");
+
+  renderQuantum(q, ok);
+
+  ANN.forEach(([k, name], i) => {
+    const [d, b, t] = annNodes[i], s = (v.annunciators || {})[k], unsup = (a.annunciators || {})[k] === "unsupported";
+    const major = s && s.startsWith("MAJOR"), minor = s && s.startsWith("MINOR"), off = s === "OFF";
+    const color = unsup || s == null ? "#5F7383" : major ? "#FF6B5E" : minor ? "#F2A33A" : off ? "#4A5B69" : "#49D17D";
+    d.style.borderColor = b.style.color = color; d.style.background = major ? "#2A1210" : minor ? "#2A1D0B" : "#0F1A15";
+    d.classList.toggle("flash", !!s && s.endsWith("FLASHING"));
+    t.textContent = unsup ? "n/a" : s == null ? "—" : off ? "off" : major ? "major" : minor ? "minor" : "nominal";
+    d.setAttribute("aria-label", `${name} ${t.textContent}`);
+  });
+
+  show($("pilot"), "player_name", v.player_name);
+  const cs = $("crime");
+  show(cs, "crime_stat", v.crime_stat == null ? null : `CRIMESTAT ${v.crime_stat}` + (v.crime_stat === 0 ? " · CLEAN" : ""));
+  cs.style.color = v.crime_stat === 0 ? "var(--green)" : v.crime_stat > 0 ? "var(--red)" : "";
+  const where = [(v.location_hierarchy || []).join(" › "), v.jurisdiction].filter(Boolean).join(" · ");
+  show($("loc"), "location_hierarchy", where || null);
+  if (v.armistice_zone) { const z = el("span", null, " · armistice zone"); z.style.color = "var(--green)"; $("loc").append(z); }
+  const c = v.tracked_contract;
+  show($("contract"), "tracked_contract", c ? (c.objective || c.title) : null);
+  show($("contract-n"), "tracked_contract", c && c.total ? `objectives ${c.completed}/${c.total}` : null);
+
+  PAGES.forEach(([id], i) => { pageBtns[i].setAttribute("aria-pressed", String(snap.page === id)); pageBtns[i].disabled = !connected; });
+  CONTROLS.forEach(([l, action, key, pressed, text], i) => {
+    const pv = pressed ? pressed(v) : null;
+    paint(ctlBtns[i], { pressed: pv, enabled: canPress(action), label: l, state: key && isNA(key) ? "n/a" : text(v) });
+  });
+  const byPos = Object.fromEntries(Object.values(snap.leds || {}).map(x => [x.position, x]));
+  SEM_ROWS.forEach(([pos], i) => {
+    const l = byPos[pos];
+    semNodes[i].className = l && l.color !== "off" ? `${l.color} ${l.pattern}` : "";
+    semNodes[i].title = l ? l.reason : "";
+  });
+}
+function renderQuantum(q, ok) {
+  const states = { OFF: "DRIVE OFF", IDLE: "READY", ALIGNING: "ALIGNING", TRAVELING: "TRAVELING", COOLDOWN: "COOLDOWN" };
+  const qa = q.availability || {}, na = k => qa[k] === "unsupported";
+  const st = ok && q.status === "live" ? q.state : null;
+  const pill = $("qt-state");
+  pill.textContent = q.status === "unsupported" ? "n/a" : states[st] || "—";
+  pill.style.background = { IDLE: "#49D17D", ALIGNING: "#F2A33A", TRAVELING: "#B48CFF" }[st] || "#7F95A6";
+  pill.classList.toggle("flash", st === "ALIGNING");
+  $("qt").classList.toggle("active", st === "ALIGNING" || st === "TRAVELING");
+  const get = k => ok ? q[k] : null;
+  const set = (node, k, text) => { node.classList.toggle("na", na(k)); node.textContent = na(k) ? "n/a" : text == null ? "—" : text; };
+  const bar = (fill, label, k, x) => { set(label, k, x == null ? null : x + "%"); fill.style.width = (x ?? 0) + "%"; };
+  bar($("qt-spool"), $("qt-spool-v"), "spool_ratio", get("spool_percent"));
+  bar($("qt-cal"), $("qt-cal-v"), "calibration_ratio", get("calibration_percent"));
+  set($("qt-dest"), "destination", get("destination"));
+  const p = get("progress_percent"), pb = $("qt-progress");
+  pb.firstElementChild.style.width = (p ?? 0) + "%";
+  if (p == null) pb.removeAttribute("aria-valuenow"); else pb.setAttribute("aria-valuenow", p);
+  set($("qt-pct"), "progress", p == null ? null : p + "%");
+  set($("qt-dist"), "remaining_distance_m", get("distance_remaining"));
+  set($("qt-eta"), "eta_seconds", get("time_remaining"));
+  const f = get("fuel_percent");
+  set($("qt-fuel"), "fuel", f == null ? null : f + "%");
+  $("qt-engage").disabled = !canPress("v_toggle_qdrive_engagement");
+  $("qt-engage").textContent = st === "TRAVELING" || st === "ALIGNING" ? "DISENGAGE QUANTUM" : "ENGAGE QUANTUM";
+}
+
+function fit() {   // scale the fixed design into the window, centred
+  const s = Math.min(innerWidth / 2560, innerHeight / 720);
+  $("stage").style.transform = `translate(${-1280 * s}px, ${-360 * s}px) scale(${s})`;
+}
+addEventListener("resize", fit); fit();
+
+const es = new EventSource("/api/events");   // same stream as the status page
+es.onopen = () => { connected = true; render(); };
+es.onerror = () => { connected = false; render(); };
+es.onmessage = ev => { snap = JSON.parse(ev.data); render(); };
+render();
+</script>
+</body>
+</html>

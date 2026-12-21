@@ -69,9 +69,10 @@ the runtime list, never assumed.
   annunciators), Pilot/Page/Controls/SEM (identity, location, contract, job page, gear, VTOL,
   lights, lamp, decouple, cruise, speed limiter, SEM LED mirror).
 - Unknown shows "—", Unsupported shows a muted "n/a"; nothing invented.
-- Shell: `--cockpit` opens a second pywebview window on `/cockpit`, frameless, sized
-  2560×720, on the display given by `--cockpit-display N` when pywebview exposes screens.
-  Untestable here; say so.
+- Shell: when the Xeneon Edge is detected (WP4), a second frameless pywebview window opens
+  on `/cockpit` at its position and size. Auto-detection only: no flag, no manual display
+  choice. Not detected: no cockpit window; the tray item "Open cockpit" appears only when a
+  Xeneon is detected. Untestable here; say so.
 
 ## WP4 — Xeneon Edge detection
 
@@ -87,7 +88,6 @@ to the VKB devices.
   "touch: connected".
 - Inventory published on the hub with the VKB devices; re-scanned with the existing device
   scan. The hardware panel shows a Xeneon card (display + touch state).
-- `--cockpit` with no `--cockpit-display` opens the cockpit window on the detected Xeneon;
-  without one it opens on the primary display, sized 2560×720 scaled down.
+- The cockpit window opens automatically on the detected Xeneon; nothing opens otherwise.
 - The enumeration functions are injected so tests use fakes; the ctypes calls are untested
   here.

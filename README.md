@@ -117,6 +117,20 @@ drive (`v_toggle_qdrive_engagement`); power (`v_power_toggle`, `v_power_toggle_s
 `v_ifcs_throttle_swap_mode`, `v_ifcs_speed_limiter_toggle`, `v_flightready`); comms
 (`v_atc_request`, `v_toggle_docking_request`, `v_target_hail`).
 
+## Cockpit screen (Xeneon Edge)
+
+Plug in the Corsair Xeneon Edge and the cockpit opens on it: a frameless window on the
+detected display (2560×720), live over the same status stream, touch targets of 48 px or
+more. There are no flags and no manual display choice; detection only. If no Xeneon Edge is
+found, no cockpit window opens (a log line says so) and the tray item "Open cockpit" is
+hidden. Close the window and use "Open cockpit" in the tray to bring it back. The page is
+also at `http://127.0.0.1:<port>/cockpit` in any browser (the port is printed with
+`--headless`).
+
+Buttons send the game actions listed above, only when pressed, and only when the game lists
+them; highlights come from telemetry, never from the press. The pywebview window placement
+is untested off Windows.
+
 ## Tests
 
 ```

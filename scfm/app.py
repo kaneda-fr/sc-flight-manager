@@ -1,6 +1,7 @@
 """Entry point: `scfm` (or `uv run scfm`).
 
   scfm                   tray + window
+  (a plugged-in Xeneon Edge is detected automatically and the cockpit opens on it)
   scfm --minimized       tray only until you open the window
   scfm --headless        status page only, no GUI (development, any OS)
   scfm --exe <path>      use this StarCitizen.exe instead of the running one
@@ -91,9 +92,14 @@ def main(argv=None) -> None:
                 pass
             return
 
+        from scfm.display.xeneon import find_xeneon, list_displays
+        from scfm.ui.placement import plan_cockpit_window
         from scfm.ui.shell import Shell
+        # Xeneon Edge is auto-detected only; this runs on the main thread, not the loop
+        cockpit_spec = plan_cockpit_window(find_xeneon(list_displays()))
         shell = Shell(url, on_reprobe=lambda: loop.call_soon_threadsafe(sup.request_reprobe),
-                      start_hidden=args.minimized)
+                      start_hidden=args.minimized, cockpit_url=url + "cockpit",
+                      cockpit_spec=cockpit_spec)
         if stop.is_set():
             return
         shell.run()

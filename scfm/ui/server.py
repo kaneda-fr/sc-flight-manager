@@ -103,6 +103,9 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
     async def page(_request):
         return web.FileResponse(STATIC / "index.html")
 
+    async def cockpit(_request):
+        return web.FileResponse(STATIC / "cockpit.html")
+
     async def status(_request):
         return web.json_response(hub.snapshot())
 
@@ -180,7 +183,8 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
         return web.json_response({"result": result})
 
     app = web.Application(middlewares=[_loopback_only])
-    app.add_routes([web.get("/", page), web.get("/api/status", status),
+    app.add_routes([web.get("/", page), web.get("/cockpit", cockpit),
+                    web.get("/api/status", status),
                     web.get("/api/events", events), web.post("/api/page", set_page),
                     web.post("/api/identify", identify), web.post("/api/ledmap", set_ledmap),
                     web.post("/api/telemetry/passphrase", set_passphrase),
