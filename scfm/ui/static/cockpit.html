@@ -228,6 +228,9 @@
   .hcnt .num { font-size:28px; color:var(--hi); }
   .hcnt .lbl { font-size:16px; }
   .btn.det { padding:0 16px; font-size:16px; }
+  .rsum { flex:0 1 auto; min-width:0; font-size:18px; color:var(--hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hbody.two > div.rlist { overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
+  .hmsg.err { color:var(--amber); } .hmsg.busy { color:var(--cyan); }
   .hhero { display:flex; align-items:center; gap:12px; flex:none; }
   .hfree { display:flex; align-items:center; gap:12px; white-space:nowrap; font-size:34px; line-height:40px; color:var(--hi); }
   .hused { margin-left:auto; display:flex; align-items:center; gap:8px; font-size:26px; color:var(--ink); white-space:nowrap; }
@@ -926,28 +929,42 @@ const F = {};
 })();
 
 
-/* ---------- haul route (planner developed on another branch; `result` stays null here) ---------- */
-const haulRoute = { result: null };
-// The ONE mapping from a POST /api/haul/route answer to the station rows: fix field names here.
+/* ---------- haul route (POST /api/haul/route, scfm/haul_route.py) ---------- */
+let haulRoute = null;   // screen-only, shared by both views: {key, message, result}; null = no route shown
+// The ONE mapping from the planner's answer to the station rows: fix field names here.
 function routeStops(result) {
   return arr(result && result.stops).filter(s => s && s.place).map(s => {
     const v = s.services || {}, known = x => typeof x === "boolean" ? x : null;
-    return { place: String(s.place), flightS: num(s.flight_s) ? s.flight_s : null, source: s.flight_source || "unavailable",
+    return { place: String(s.place), flightS: num(s.flight_time_seconds) ? s.flight_time_seconds : null, source: s.flight_time_source || "unavailable",
       services: { flight: known(v.flight), hangar: known(v.hangar_cargo), external: known(v.external_cargo) } };
   });
 }
-// Stations in visit order, each tagged with its first stop of the route; stations the route skips keep their order, at the end.
+// Stations in visit order, each tagged with its first stop of the route (`n` lists every visit: the route may
+// come back once a delivery becomes eligible); stations the route skips keep their order, at the end.
 function routeOrder(stations) {
-  const stops = routeStops(haulRoute.result);
+  const stops = routeStops(haulRoute && haulRoute.result);
   if (!stops.length) return stations;
-  const at = s => { const i = stops.findIndex(x => normName(x.place) === normName(s.place)); return i < 0 ? null : { n: i + 1, ...stops[i] }; };
-  return stations.map(s => ({ ...s, stop: at(s) })).sort((a, b) => (a.stop ? a.stop.n : Infinity) - (b.stop ? b.stop.n : Infinity));
+  const at = s => {
+    const visits = stops.flatMap((x, i) => normName(x.place) === normName(s.place) ? [i + 1] : []);
+    return visits.length ? { ...stops[visits[0] - 1], first: visits[0], n: visits.join("·") } : null;
+  };
+  return stations.map(s => ({ ...s, stop: at(s) })).sort((a, b) => (a.stop ? a.stop.first : Infinity) - (b.stop ? b.stop.first : Infinity));
 }
+// Whole-route figures, shown once in the HAUL header: distance and the sum of the leg times ("+?" = a leg has none).
+function routeTotal(result) {
+  const stops = routeStops(result), known = stops.filter(x => x.flightS != null);
+  if (!stops.length) return "";
+  const gm = num(result.distance_gm) ? `${new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(result.distance_gm)} Gm` : "— Gm";
+  const time = !known.length ? "—" : (known.some(x => x.source === "reference") ? "~" : "") +
+    durTxt(known.reduce((a, x) => a + x.flightS, 0)) + (known.length < stops.length ? "+?" : "");
+  return `${gm} · ${time}`;
+}
+const durTxt = sec => { const s = Math.round(sec), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; };
 function flightTxt(stop) {
   if (stop.source === "here" || stop.flightS === 0) return "here";
   if (stop.flightS == null || stop.source === "unavailable") return "—";
-  const s = Math.round(stop.flightS), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
-  return (stop.source === "reference" ? "~" : "") + (h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`);
+  return (stop.source === "reference" ? "~" : "") + durTxt(stop.flightS);
 }
 const SERVICES = [   // [key, name, our own 24x24 line drawing]
   ["flight", "Flight service", "M14.5 3.5a5 5 0 0 0-4.6 6.9L3.5 16.8a2.2 2.2 0 0 0 3.1 3.1l6.4-6.4a5 5 0 0 0 6.9-4.6l-3 2-3.4-1-1-3.4Z"],
@@ -1014,20 +1031,20 @@ function haulData() {
 }
 const haulActive = () => haulData().active.some(c => c.kind === "cargo");
 const loadTxt = s => !s.pickups.length ? null : s.loadN == null ? "?" : fmtScu(s.loadN) + (s.loadQ ? "+?" : "");
-function qtName() {                                  // quantum target: the tracker's destination, else the drive's live one
-  const mi = snap.missions, d = mi && mi.status === "ok" && mi.destination;
-  if (d && d.name) return String(d.name);
+function qtName() {                                  // the tracker can retain an earlier destination after arrival
   const q = snap.quantum || {};
   return live() && q.status === "live" && (q.state === "ALIGNING" || q.state === "TRAVELING") && q.destination ? String(q.destination) : null;
 }
-function isHere(place) {                             // a location name of the player is this station
+function hereDepth(place) {                          // how deep in the player's location names this station is; -1 = not there
   const p = normName(place);
-  return !!p && (vals().location_hierarchy || []).some(h => { const n = normName(h); return n === p || n.includes(p); });
+  if (!live() || !p) return -1;
+  return arr(vals().location_hierarchy).findLastIndex(h => { const n = normName(h); return n === p || n.includes(p); });
 }
+const isHere = place => hereDepth(place) >= 0;
 
 /* ---------- HAUL panel: the last panel of both views while a cargo contract is active ---------- */
 let haulMode = (() => { try { return localStorage.getItem("scfm.haul.mode") === "contracts" ? "contracts" : "haul"; } catch (e) { return "haul"; } })();
-let focusManual = null, lastQt = null, hlC = null;   // screen-only state; hlC = the contract opened in CONTRACTS
+let focusManual = null, lastQt = null, lastHaulPlace = null, hlC = null;   // screen-only state; hlC = the contract opened in CONTRACTS
 let idleTimer = null;
 function armIdle() {                                 // an opened contract closes 30 s after the last touch
   clearTimeout(idleTimer);
@@ -1036,6 +1053,32 @@ function armIdle() {                                 // an opened contract close
 document.addEventListener("pointerdown", armIdle, true);
 function openContract(id) { hlC = id; armIdle(); render(); }
 function setHaulMode(m) { haulMode = m; try { localStorage.setItem("scfm.haul.mode", m); } catch (e) { /* storage off */ } render(); }
+function haulRouteKey(D) {                           // what a route was calculated from: any change makes it stale
+  const cargo = D.active.filter(c => c.kind === "cargo").map(c => [c.id, arr(c.legs).filter(Boolean)
+    .map(g => [g.id, g.action, g.place, g.done, g.from_pickup])]);
+  return JSON.stringify([live(), vals().location_hierarchy, cargo]);
+}
+async function toggleHaulRoute() {
+  if (haulRoute) { haulRoute = null; render(); return; }
+  const request = { key: haulRouteKey(haulData()), message: "Calculating cargo route…", result: null };
+  haulRoute = request;
+  render();
+  try {
+    const result = await postJson("/api/haul/route", {});
+    if (haulRoute !== request) return;               // closed or gone stale while waiting
+    request.result = result; request.message = "";
+  } catch (error) {
+    if (haulRoute !== request) return;
+    request.message = error.message; request.failed = true;
+  }
+  render();
+}
+function routeButtonFace(b, open) {
+  const s = sv("svg", { width: 22, height: 22, viewBox: "0 0 24 24", "aria-hidden": "true" });
+  s.innerHTML = `<path d="${open ? "M6 6l12 12M18 6 6 18" : "M6 19a2 2 0 1 0 .1 0M18 5a2 2 0 1 0 .1 0M8 19h8.5a3.5 3.5 0 0 0 0-7h-9a3.5 3.5 0 0 1 0-7H16"}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+  b.replaceChildren(s, open ? "CLOSE ROUTE" : "ROUTE");
+  b.setAttribute("aria-label", open ? "Close cargo route" : "Calculate cargo route");
+}
 function mkHaulPanel(root) {
   const p = mfd(root, "flex", "HAUL"); p.sec.classList.add("hp"); p.sec.hidden = true;
   p.title.remove(); p.sub.remove();
@@ -1044,16 +1087,18 @@ function mkHaulPanel(root) {
   bH.onclick = () => setHaulMode("haul"); bC.onclick = () => { if (haulMode === "contracts") hlC = null; setHaulMode("contracts"); };
   const cnt = el("div", "hcnt"), cn = el("span", "num"); cnt.append(cn, el("span", "lbl", "ACTIVE"));
   const det = el("button", "btn det", "DETAILS"); det.type = "button"; det.onclick = openDetails;
-  p.head.append(tg, cnt, det);
+  const sum = el("span", "num rsum"), plan = el("button", "btn det"); plan.type = "button"; plan.onclick = toggleHaulRoute;
+  p.head.append(tg, cnt, sum, plan, det);
   const hero = mkHero(); hero.word = true;
   const bar = el("div", "hbar"), msg = el("div", "note"), body = el("div", "hbody");
   msg.style.color = "var(--amber)";
+  const rmsg = el("div", "note hmsg"); rmsg.setAttribute("role", "status"); rmsg.hidden = true;
   // on foot only: the ship view shows the route fuel on the QUANTUM ring
   const route = el("div", "hroute"), track = el("div", "track"), rKeep = el("i"), rNeed = el("i"), rText = el("span", "num");
   rKeep.style.cssText = "left:0;background:var(--violet)"; rNeed.style.background = "repeating-linear-gradient(135deg,#C8A6FF 0 3px,#2A1F48 3px 7px)";
   track.append(rKeep, rNeed); route.append(qtIco(24), el("span", "lbl", "QT FUEL"), track, rText); route.hidden = true;
-  p.body.append(hero.row, bar, route, msg, body);
-  return { ...p, bH, bC, cn, hero, bar, msg, body, route, rKeep, rNeed, rText, sig: "" };
+  p.body.append(hero.row, bar, route, msg, rmsg, body);
+  return { ...p, bH, bC, cn, sum, plan, rmsg, hero, bar, msg, body, route, rKeep, rNeed, rText, sig: "" };
 }
 function chips(s, qn) {
   const out = [];
@@ -1116,9 +1161,18 @@ function stationRow(s, qn, autoS, D) {
   r.onclick = () => { focusManual = autoS && s.place === autoS.place ? null : s.place; render(); };
   return r;
 }
-function autoFocus(st, qn) {                         // quantum target, else the station the player is at, else the most to move
-  if (qn) { const s = st.find(s => sameName(s.place, qn)); if (s) return s; }
-  return st.find(s => isHere(s.place)) || st[0] || null;
+// Quantum target, else the station the player is at. Without either: the route's first stop while a route is
+// shown, else the last automatic focus, the tracker's retained destination, the most to move.
+function autoFocus(st, qn, remembered) {
+  let hit = null;
+  if (qn) hit = st.find(s => sameName(s.place, qn));
+  else {
+    let depth = -1;
+    for (const s of st) { const d = hereDepth(s.place); if (d > depth) { depth = d; hit = s; } }
+  }
+  if (hit) return hit;
+  if (st.length && st[0].stop) return st[0];
+  return st.find(s => normName(s.place) === normName(lastHaulPlace)) || st.find(s => sameName(s.place, remembered)) || st[0] || null;
 }
 function miniRow(c, ci) {                           // HAUL mode: an active contract, tap to open it in CONTRACTS
   const r = el("button", "mini"); r.type = "button"; r.style.setProperty("--lc", colorOf(c, ci)); r.title = c.title || "";
@@ -1126,8 +1180,8 @@ function miniRow(c, ci) {                           // HAUL mode: an active cont
   r.onclick = () => { setHaulMode("contracts"); openContract(c.id); };
   return r;
 }
-function haulBody(P, D, qn) {                         // two columns: focus card + contracts, then the other stations
-  const st = routeOrder(D.stations), un = D.unplaced, body = P.body;
+function haulBody(P, D, qn, st, autoS) {              // two columns: focus card + contracts, then the other stations
+  const un = D.unplaced, body = P.body;
   body.className = "hbody two";
   const left = el("div"), right = el("div"), list = el("div", "clist");
   body.replaceChildren(left, right);
@@ -1137,7 +1191,7 @@ function haulBody(P, D, qn) {                         // two columns: focus card
   // Pickups whose station the game does not give stay in the CONTRACTS view only: here they
   // would cost a full row without telling the pilot where to go.
   if (!st.length) { left.append(el("div", "note", un.length ? "Loads pending · station not given (see CONTRACTS)" : "Nothing left to load or unload"), list); fitList(); return; }
-  const autoS = autoFocus(st, qn), man = focusManual ? st.find(s => s.place === focusManual) : null;
+  const man = focusManual ? st.find(s => s.place === focusManual) : null;
   if (focusManual && !man) focusManual = null;
   const f = man || autoS, others = st.filter(s => s !== f);
   let lines = Math.max(f.pickups.length, f.deliveries.length), shown = others.length;
@@ -1148,7 +1202,8 @@ function haulBody(P, D, qn) {                         // two columns: focus card
   const drawOthers = () => right.replaceChildren(...others.slice(0, shown).map(s => stationRow(s, qn, autoS, D)),
     ...(others.length > shown ? [el("div", "more", `+${others.length - shown} more station${others.length - shown > 1 ? "s" : ""}`)] : []));
   drawOthers();
-  while (shown > 0 && overflows(right)) { shown--; drawOthers(); }
+  if (f.stop) right.className = "rlist";             // a route is never cut short: it scrolls
+  else while (shown > 0 && overflows(right)) { shown--; drawOthers(); }
 }
 function endedGlyph(e) { return e.status === "complete" ? ["✓", "var(--green)"] : e.status === "failed" ? ["✕", "var(--red)"] : ["⊘", "var(--amber)"]; }
 function shortTitle(c) {                             // the parsed rank and size are shown as their own fields
@@ -1185,23 +1240,23 @@ function endedRow(e) {
   r.append(g, el("span", "grow", e.title || "—"), reward(e));
   return r;
 }
-function contractDetail(P, c, ci, D) {
+function contractDetail(P, c, ci, D, order, autoS) {
   const body = P.body, old = body.querySelector(".legs"), top = old && old.dataset.id === String(c.id) ? old.scrollTop : 0;
   const back = el("button", "btn back", "◂ ALL CONTRACTS"); back.type = "button"; back.onclick = () => openContract(null);
   const head = el("div", "chead"), t = contractTitle(c), right = el("span", "tot"), gv = el("span", "lmat", giverLine(c) || "—");
   t.insertBefore(gv, t.children[1] || null);
   right.append(sizeTag(c), reward(c)); head.append(t, right);
   const legs = el("div", "legs"); legs.dataset.id = String(c.id); legs.style.setProperty("--lc", colorOf(c, ci));
-  const focus = st => !st.place ? null : () => { const order = routeOrder(D.stations), s = order.find(x => sameName(x.place, st.place)), autoS = autoFocus(order, qtName());
+  const focus = st => !st.place ? null : () => { const s = order.find(x => sameName(x.place, st.place));
     focusManual = s && s !== autoS ? s.place : null; setHaulMode("haul"); };
   legs.append(...legNodes(c, D, { onStation: focus, onLine: () => null }));
   body.className = "hbody";
   body.replaceChildren(back, head, legs);
   legs.scrollTop = top;
 }
-function contractsBody(P, D) {
+function contractsBody(P, D, order, autoS) {
   const ci = D.active.findIndex(c => c.id === hlC);
-  if (ci >= 0) return contractDetail(P, D.active[ci], ci, D);
+  if (ci >= 0) return contractDetail(P, D.active[ci], ci, D, order, autoS);
   const body = P.body;
   body.className = "hbody list";
   const rows = D.active.map(contractRow);
@@ -1216,8 +1271,12 @@ function contractsBody(P, D) {
 function renderHaulPanel(P) {
   const D = haulData(), qn = qtName();
   if (hlC && !D.active.some(c => c.id === hlC)) hlC = null;
+  const key = haulRoute && haulRouteKey(D);
+  if (haulRoute && haulRoute.key !== key) haulRoute = { key, message: "Cargo or location changed. Calculate the route again.", result: null, failed: true };
+  const order = routeOrder(D.stations), autoS = autoFocus(order, qn, D.ok && D.mi.destination ? D.mi.destination.name : null);
+  if (autoS) lastHaulPlace = autoS.place;
   const route = autoView() === "on_foot" ? routeFuel() : null;
-  const sig = JSON.stringify([D.mi, route, haulRoute.result, vals().location_hierarchy, qn, focusManual, haulMode, hlC, connected, P.sec.clientWidth, P.sec.clientHeight,
+  const sig = JSON.stringify([D.mi, route, haulRoute, vals().location_hierarchy, qn, autoS && autoS.place, focusManual, haulMode, hlC, connected, P.sec.clientWidth, P.sec.clientHeight,
     haulMode === "contracts" ? Math.floor(Date.now() / 30000) : 0]);
   if (sig === P.sig) return;                         // telemetry frames must not rebuild rows under a finger
   P.sig = sig;
@@ -1225,6 +1284,12 @@ function renderHaulPanel(P) {
   P.bH.setAttribute("aria-pressed", String(haulMode === "haul")); P.bC.setAttribute("aria-pressed", String(haulMode === "contracts"));
   P.cn.textContent = String(num(D.tot.contracts) ? D.tot.contracts : D.active.length);
   paintHero(P.hero, D, true);
+  const inHaul = haulMode === "haul", res = haulRoute && haulRoute.result;
+  P.plan.hidden = !inHaul; routeButtonFace(P.plan, !!haulRoute);
+  P.sum.textContent = inHaul ? routeTotal(res) : ""; P.sum.hidden = !P.sum.textContent;
+  P.sum.title = "Estimated route distance (UEX) and flight time. ~ includes reference cruise at 0.2c, without spool, acceleration or landing.";
+  P.rmsg.textContent = haulRoute ? haulRoute.message : ""; P.rmsg.hidden = !inHaul || !P.rmsg.textContent;
+  P.rmsg.className = "note hmsg " + (haulRoute && haulRoute.failed ? "err" : "busy");
   P.route.hidden = !route;
   if (route) {
     const keep = Math.max(0, Math.min(100, route.left_percent));
@@ -1243,7 +1308,7 @@ function renderHaulPanel(P) {
   });
   if (capN != null && acc < capN) { const sp = el("span"); sp.style.flex = `${capN - acc} 1 0`; P.bar.append(sp); }
   if (D.over && capN != null && acc > 0) { const mk = el("b"); mk.style.left = `${capN / acc * 100}%`; P.bar.append(mk); }
-  if (haulMode === "contracts") contractsBody(P, D); else haulBody(P, D, qn);
+  if (inHaul) haulBody(P, D, qn, order, autoS); else contractsBody(P, D, order, autoS);
 }
 
 /* ---------- DETAILS overlay (the WP9 page): hold, capacity override, session + RESET, contracts ---------- */
@@ -1271,7 +1336,7 @@ function armDetails() { clearTimeout(detailsTimer); detailsTimer = setTimeout(cl
     if (H.reset.dataset.arm !== "1") { H.reset.dataset.arm = "1"; H.reset.textContent = "CONFIRM RESET"; H.reset.style.cssText += ";background:#33230A;color:#FFD08A;box-shadow:inset 0 0 0 1px var(--amber)";
       resetTimer = setTimeout(disarmReset, 5000); return; }
     disarmReset();
-    try { await postJson("/api/missions/reset", {}); selIds = []; focusManual = null; hlC = null; toast("Mission tracking reset"); render(); } catch (e) { toast(`Reset failed: ${e.message}`, true); }
+    try { await postJson("/api/missions/reset", {}); selIds = []; focusManual = null; lastHaulPlace = null; haulRoute = null; hlC = null; toast("Mission tracking reset"); render(); } catch (e) { toast(`Reset failed: ${e.message}`, true); }
   };
   m1.body.append(H.hero.row, H.bar, H.cap.row, H.status, sh, H.ended, H.reset);
   H.m2 = mfd(root, "flex", "CONTRACTS");

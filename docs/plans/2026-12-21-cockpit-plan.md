@@ -116,8 +116,8 @@ done/total count. So:
   aboard is a manual log: the pilot taps load/unload on the touchscreen. Both are saved per
   class name in `<cache>/cargo.json` (read and written off the event loop). Hub key `cargo`:
   `{class_name, ship_name, capacity_scu, capacity_source: "override"|"table"|null,
-  loaded_scu, over_capacity, log: [{at, delta, loaded_scu, where}] (last 10)}`; it follows
-  the last ship the player was in. `POST /api/cargo` (same JSON/CSRF guard as the other
+  loaded_scu, over_capacity, log: [{at, delta, loaded_scu, where}] (last 10), hull}`; it follows
+  the last ship the player was in (`hull`: see WP15). `POST /api/cargo` (same JSON/CSRF guard as the other
   POSTs) takes `{op: "load"|"unload"|"set_loaded"|"set_capacity"|"clear_capacity", scu}`;
   `scu` is finite, 0–100000; loaded never goes below 0; 409 when no ship is known yet.
 
@@ -369,12 +369,47 @@ FREE 26                      70 / 96   ← hold, no "SCU" anywhere
 - No unit text "SCU" at all; numbers only. Load and unload use icons (inline SVG: a crate
   with an arrow in = load, arrow out = unload; same icons in headers and lists), never "+"
   / "−".
-- **Focus:** the focused station is the quantum destination while one is set (`missions.
-  destination` match), else the player's current station when it matches a stop
-  (`location_hierarchy`, label "HERE"), else the station with the most to move. Tapping
+- **Focus:** a matching live quantum destination takes priority. With no live quantum
+  destination, a matching current station takes focus (`location_hierarchy`, label
+  "HERE"). Otherwise keep the last automatic focus while it still has cargo work.
+  When opening the panel without a previous focus, use the retained destination if
+  it matches a stop, then the station with the most to move. Tapping
   another station focuses it (manual focus); a ⌖ QT button returns to automatic focus and
   is shown only while the focus is manual. A new quantum destination also returns to
   automatic focus.
+- **Route:** the HAUL `ROUTE` button calculates the shortest ordered set of pending pickup
+  and delivery visits using estimates from the current station. It groups eligible work at
+  a station and keeps each known pickup ahead of its deliveries. The route can visit a
+  station again when a delivery becomes eligible later. Counts are objectives. Cargo
+  capacity and the size and placement of individual crates remain separate hold checks.
+  The result is cleared when current location or pending objectives change.
+- Only pressing the button loads the public UEX terminal catalog and estimates between
+  terminal IDs. The server keeps successful responses for 12 hours in memory. Catalog
+  matches use live commodity terminals and refuse ambiguous names. An unknown pickup,
+  an unresolved station or a missing distance produces a message to the pilot. Planning
+  covers up to eight cargo stations and 18 pending objectives per run. [UEX terminal
+  distances](https://uexcorp.space/api/documentation/id/get_terminals_distances/)
+- Station rows follow the visit order and show the inbound flight time (WP16). The first flight uses
+  the in-game quantum ETA at calculation time when its destination matches. Other
+  same-system flights show a reference cruise time at 0.2c, excluding spool-up,
+  acceleration, deceleration and landing. A leg between systems has no reference ETA.
+  [RSI quantum telemetry](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/api/sc-game-telemetry-v1/messages/vehiclequantumtravel/)
+- Services are looked up by the exact location ID in the public UEX catalogs for stations,
+  cities, outposts and points of interest. The catalog check found 59 live space stations
+  (30 Stanton, 23 Pyro, 6 Nyx), 5 cities, 121 outposts and 232 points of interest.
+  Flight means refuelling or repairs. A freight elevator at a city or space station
+  indicates hangar cargo. External cargo denotes a cargo loading dock. Positive freight
+  and loading-dock flags from a live commodity terminal at the same location fill gaps
+  in the location catalog, such as the external cargo docks at Baijini Point and Nyx
+  Gateway (Pyro). After matching the two catalogs, 48 space stations listed flight services,
+  45 listed hangar cargo and 15 listed external cargo. Unknown includes a missing listing
+  or an elevator at a ground site whose hangar placement is unspecified. The service lookup
+  is optional so an unavailable catalog still leaves a usable route.
+  [UEX space stations](https://uexcorp.space/api/documentation/id/get_space_stations/),
+  [UEX terminals](https://uexcorp.space/api/documentation/id/get_terminals),
+  [Star Docs hauling guide](https://docs.sc/topics/careers/missions/hauling/),
+  [External freight elevators](https://www.outflierssc.com/cargo/external-freight-elevators),
+  [SCANZ hauling guide](https://scanz.space/news/guides/scanz-red-wind-rep-rookie-master)
 - Station rows 48 px (tappable, like the CONTRACTS rows); material lines in the focused card
   42 px (read-only); numbers ≥ 22 px; contract color dot on every material line. The focus
   card plus 3 other stations always fit; when space runs out, material lines are trimmed
@@ -620,8 +655,12 @@ columns when needed and hides the empty "— aUEC" there. No scrolling up to the
 reads "route X% · Y% left" (on foot: a bar in HAUL). Nothing publishes it yet, so it is hidden.
 The field shape is the page's assumption; the planner must match it or `routeFuel()` change.
 
-**Pending merge: route order.** With `haulRoute.result` set (it is always null on this
-branch), HAUL station rows are numbered in visit order with the flight time from the previous
-stop ("~" = reference estimate) and flight service / hangar cargo / external cargo icons (dim =
-no, "?" = unknown). `routeStops(result)` is the only mapping from the planner's answer. A place
-visited twice is listed once, at its first stop.
+**Route (planner, see "Route" under WP13).** The HAUL header carries `ROUTE` (`CLOSE ROUTE`
+while open), HAUL mode only, and once the plan is in, the total distance and flight time (`~` =
+includes a reference estimate, `+?` = a leg has no time). "Calculating cargo route…", the
+planner's error and the stale notice are one line above the stations. Stations are numbered in
+visit order (a revisit is listed once, badge "1·3") with the flight time from the previous stop
+("~" = reference estimate, "here") and flight service / hangar cargo / external cargo icons (dim
+= no, "?" = unknown). While a route is shown the station column scrolls instead of dropping rows,
+and with no quantum target or current station the focus is the first stop. `routeStops(result)`
+is the only mapping from the planner's answer. The planner gives no QT fuel figure.

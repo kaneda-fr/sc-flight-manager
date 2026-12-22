@@ -445,3 +445,37 @@ def test_missions_reset_endpoint_uses_the_guards():
                    on_missions_reset=reset) == 403
     assert post_to("/api/missions/reset", {}, headers={"Content-Type": "text/plain"},
                    on_missions_reset=reset) == 415
+
+
+def test_haul_route_is_explicit_and_uses_the_local_snapshot(monkeypatch):
+    from scfm.haul_route import UexDistances
+
+    seen = []
+
+    async def plan(self, snapshot):
+        seen.append(snapshot)
+        return {"distance_gm": 0, "stops": [{"place": "Alpha", "pickups": 1, "deliveries": 0}]}
+
+    monkeypatch.setattr(UexDistances, "plan", plan)
+
+    async def go():
+        hub = StatusHub()
+        hub.publish(link="live", cockpit={"values": {"location_hierarchy": ["Alpha"]}})
+        async with TestClient(TestServer(make_app(hub))) as client:
+            assert (await client.post("/api/haul/route", json={}, headers={"Origin": "http://evil.example"})).status == 403
+            assert (await client.post("/api/haul/route", json={"origin": "Other"})).status == 400
+            response = await client.post("/api/haul/route", json={})
+            assert response.status == 200 and (await response.json())["distance_gm"] == 0
+        assert seen == [hub.snapshot()]
+
+    run(go())
+
+
+def test_haul_route_without_location_reports_clear_error():
+    async def go():
+        async with TestClient(TestServer(make_app(StatusHub()))) as client:
+            response = await client.post("/api/haul/route", json={})
+            assert response.status == 409
+            assert "known current location" in await response.text()
+
+    run(go())

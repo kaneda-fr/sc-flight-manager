@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 from aiohttp import web
 
 from scfm.cargo import CargoUnavailable
+from scfm.haul_route import RouteUnavailable, UexDistances
 from scfm.mission import MissionUnavailable
 from scfm.telemetry.actions import ActionUnavailable
 
@@ -106,6 +107,8 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
              on_cargo: Callable[[str, object], Awaitable[dict]] | None = None,
              on_mission: Callable[[str | None], Awaitable[dict]] | None = None,
              on_missions_reset: Callable[[], Awaitable[dict]] | None = None) -> web.Application:
+    haul_distances = UexDistances()
+
     async def page(_request):
         return web.FileResponse(STATIC / "index.html")
 
@@ -217,6 +220,15 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
         await _json_body(request, on_missions_reset is not None)
         return web.json_response(await on_missions_reset())
 
+    async def haul_route(request):
+        if await _json_body(request, True):
+            raise web.HTTPBadRequest(text="expected an empty JSON object")
+        try:
+            result = await haul_distances.plan(hub.snapshot())
+        except RouteUnavailable as e:
+            raise web.HTTPConflict(text=str(e)) from None
+        return web.json_response(result)
+
     async def check(request):
         await _json_body(request, on_check is not None)
         return web.json_response({"request": on_check()}, status=202)
@@ -230,6 +242,7 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
                     web.post("/api/action", trigger_action),
                     web.post("/api/cargo", cargo), web.post("/api/mission", mission),
                     web.post("/api/missions/reset", missions_reset),
+                    web.post("/api/haul/route", haul_route),
                     web.post("/api/check", check)])
     return app
 

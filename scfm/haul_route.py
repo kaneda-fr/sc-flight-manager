@@ -1,0 +1,347 @@
+"""Distance-first planning for the currently tracked cargo objectives."""
+from __future__ import annotations
+
+import asyncio
+import heapq
+import math
+import re
+import time
+from collections import defaultdict, deque
+from dataclasses import dataclass
+from itertools import count
+from typing import Protocol
+
+import aiohttp
+
+
+_STATION_LIMIT = 8
+_OBJECTIVE_LIMIT = 18
+_CACHE_SECONDS = 12 * 60 * 60
+_REFERENCE_SPEED_M_S = 0.2 * 299_792_458
+_LOCATION_TYPES = (
+    ("id_space_station", "space_stations"), ("id_outpost", "outposts"),
+    ("id_poi", "poi"), ("id_city", "cities"),
+)
+_PLACE_FIELDS = ("space_station_name", "outpost_name", "poi_name", "city_name")
+_NAME_FIELDS = ("name", "nickname", "displayname", "fullname")
+
+
+class RouteUnavailable(ValueError):
+    """The available mission or distance data cannot support a complete plan."""
+
+
+class DistanceSource(Protocol):
+    async def terminals(self) -> list[dict]: ...
+    async def distance(self, origin: int, destination: int) -> float | None: ...
+    async def locations(self, endpoint: str) -> list[dict]: ...
+
+
+def _name(value: str | None) -> str:
+    return re.sub(r"[^a-z0-9]+", "", value.casefold()) if isinstance(value, str) else ""
+
+
+@dataclass(frozen=True)
+class _Objective:
+    place: str
+    pickup: bool
+    prerequisite: int = 0
+
+
+def _objectives(missions: dict) -> list[_Objective]:
+    objectives = []
+    for contract in missions.get("active", []):
+        if contract["kind"] != "cargo":
+            continue
+        pending = [leg for leg in contract["legs"] if not leg["done"]]
+        pickups = {}
+        for leg in sorted(pending, key=lambda leg: leg["action"] != "pickup"):
+            place = leg.get("place")
+            if not place or _name(place) == "unknown":
+                raise RouteUnavailable("A cargo objective has an unknown station.")
+            if leg["action"] == "pickup":
+                pickups[leg["id"]] = 1 << len(objectives)
+                objectives.append(_Objective(place, True))
+            elif leg["action"] == "dropoff":
+                source = leg.get("from_pickup")
+                if (pickups and not source) or (
+                    source and not any(p["id"] == source and p["action"] == "pickup" for p in contract["legs"])
+                ):
+                    raise RouteUnavailable("The pickup for a delivery is unknown.")
+                objectives.append(_Objective(place, False, pickups.get(source, 0)))
+    if not objectives:
+        raise RouteUnavailable("No pending cargo pickups or deliveries.")
+    if len(objectives) > _OBJECTIVE_LIMIT:
+        raise RouteUnavailable(f"Route planning supports up to {_OBJECTIVE_LIMIT} pending objectives.")
+    return objectives
+
+
+def _terminal_matches(terminals: list[dict]) -> dict[str, int]:
+    by_name = defaultdict(list)
+    for row in terminals:
+        place = next((row[field] for field in _PLACE_FIELDS if row.get(field)), row.get("name"))
+        site = (row.get("star_system_name"), row.get("orbit_name"), row.get("moon_name"), _name(place))
+        record = (site, row.get("has_freight_elevator") != 1, row["id"])
+        for field in (*_PLACE_FIELDS, *_NAME_FIELDS):
+            key = _name(row.get(field))
+            if key:
+                by_name[key].append(record)
+    return {key: min((non_cargo, identity) for _, non_cargo, identity in rows)[1]
+            for key, rows in by_name.items() if len({site for site, _, _ in rows}) == 1}
+
+
+def _location_key(terminal: dict) -> tuple[str, int] | None:
+    for field, endpoint in _LOCATION_TYPES:
+        identity = terminal.get(field)
+        if type(identity) is int and identity > 0:
+            return endpoint, identity
+    return None
+
+
+async def _location_services(source: DistanceSource, terminals: dict[int, dict],
+                             visits: list[int]) -> dict[int, dict[str, bool | None]]:
+    keys = {terminal: _location_key(terminals[terminal]) for terminal in visits}
+    lookups = {key[0] for key in keys.values() if key is not None}
+    catalogs = {}
+
+    async def load(endpoint: str) -> None:
+        catalogs[endpoint] = {
+            row["id"]: row for row in await source.locations(endpoint)
+            if row.get("is_available_live") == 1 and type(row.get("id")) is int
+        }
+
+    try:
+        async with asyncio.timeout(3):
+            async with asyncio.TaskGroup() as group:
+                for endpoint in sorted(lookups):
+                    group.create_task(load(endpoint))
+    except TimeoutError:
+        pass  # Keep the route and any service catalogs that responded.
+
+    # UEX's terminal catalog can list cargo facilities omitted by the location catalog.
+    cargo_flags = ("has_freight_elevator", "has_loading_dock")
+    positives = defaultdict(set)
+    for row in terminals.values():
+        key = _location_key(row)
+        if key is not None:
+            positives[key].update(flag for flag in cargo_flags if row.get(flag) == 1)
+
+    result = {}
+    for terminal, key in keys.items():
+        endpoint, identity = key or ("", 0)
+        row = catalogs.get(endpoint, {}).get(identity, {})
+        flight = (row.get("has_refuel"), row.get("has_repair"))
+        freight, dock = (1 if flag in positives.get(key, ()) else row.get(flag) for flag in cargo_flags)
+        result[terminal] = {
+            "flight": True if 1 in flight else False if flight == (0, 0) else None,
+            "hangar_cargo": False if freight == 0 else
+                            True if freight == 1 and endpoint in ("space_stations", "cities") else None,
+            "external_cargo": True if dock == 1 else False if dock == 0 else None,
+        }
+    return result
+
+
+def _flight_time(origin: dict, destination: dict, distance: float, here: bool,
+                 live: dict | None) -> tuple[int | None, str]:
+    if here:
+        return 0, "here"
+    eta = live.get("eta_seconds") if live else None
+    if type(eta) in (float, int) and math.isfinite(eta) and eta >= 0:
+        return math.ceil(eta), "live"
+    start, end = origin.get("star_system_name"), destination.get("star_system_name")
+    if not start or not end or start != end:
+        return None, "unavailable"
+    return max(1, math.ceil(distance * (1e9 / _REFERENCE_SPEED_M_S))), "reference"
+
+
+def _best_route(origin: int, places: dict[int, str], jobs: dict[int, list[tuple[int, _Objective]]],
+                distances: dict[tuple[int, int], float]) -> dict:
+    def work_at(terminal: int, mask: int) -> tuple[int, int, int]:
+        loads = deliveries = 0
+        for bit, job in jobs.get(terminal, []):
+            if not (mask & bit) and (not job.prerequisite or mask & job.prerequisite):
+                mask |= bit
+                loads += int(job.pickup)
+                deliveries += int(not job.pickup)
+        return mask, loads, deliveries
+
+    start, _, _ = work_at(origin, 0)
+    goal = (1 << sum(len(values) for values in jobs.values())) - 1
+    sequence = count()
+    queue = [(0.0, next(sequence), start, origin, (origin,))]
+    cheapest = {(start, origin): 0.0}
+    while queue:
+        distance, _, mask, terminal, path = heapq.heappop(queue)
+        if distance != cheapest[mask, terminal]:
+            continue
+        if mask == goal:
+            mask = 0
+            stops = []
+            for visit in path:
+                mask, loads, deliveries = work_at(visit, mask)
+                if loads or deliveries:
+                    stops.append({"terminal": visit, "place": places[visit],
+                                  "pickups": loads, "deliveries": deliveries})
+            return {"distance_gm": round(distance, 3), "stops": stops}
+        for target in jobs:
+            completed, _, _ = work_at(target, mask)
+            if target == terminal or completed == mask:
+                continue
+            total = distance + distances[terminal, target]
+            if total < cheapest.get((completed, target), math.inf):
+                cheapest[completed, target] = total
+                heapq.heappush(queue, (total, next(sequence), completed, target, (*path, target)))
+    raise RouteUnavailable("No complete pickup and delivery order was found.")
+
+
+async def plan_haul_route(snapshot: dict, source: DistanceSource) -> dict:
+    cockpit = snapshot.get("cockpit") or {}
+    missions = snapshot.get("missions") or {}
+    hierarchy = (cockpit.get("values") or {}).get("location_hierarchy") or []
+    if snapshot.get("link") != "live" or cockpit.get("status") != "live" or not hierarchy:
+        raise RouteUnavailable("Start from a known current location.")
+    if missions.get("status") != "ok":
+        raise RouteUnavailable("Cargo contracts are unavailable.")
+    objectives = _objectives(missions)
+    catalog = [row for row in await source.terminals()
+               if row.get("is_available_live") == 1 and row.get("type") == "commodity"
+               and type(row.get("id")) is int]
+    matches = _terminal_matches(catalog)
+    origin = next((matches[_name(place)] for place in reversed(hierarchy) if _name(place) in matches), None)
+    if origin is None:
+        raise RouteUnavailable("No terminal match for the current location.")
+
+    jobs = defaultdict(list)
+    places = {}
+    for index, objective in enumerate(objectives):
+        destination = matches.get(_name(objective.place))
+        if destination is None:
+            raise RouteUnavailable(f"No terminal match for {objective.place}.")
+        places.setdefault(destination, objective.place)
+        jobs[destination].append((1 << index, objective))
+    for rows in jobs.values():
+        rows.sort(key=lambda row: not row[1].pickup)
+    if len(jobs) > _STATION_LIMIT:
+        raise RouteUnavailable(f"Route planning supports up to {_STATION_LIMIT} distinct cargo stations.")
+
+    pairs = [(place, target) for place in dict.fromkeys((origin, *jobs))
+             for target in jobs if place != target]
+    estimates = await asyncio.gather(*(source.distance(*pair) for pair in pairs))
+    if any(value is None for value in estimates):
+        raise RouteUnavailable("Distance estimates are missing for some stations.")
+    distances = dict(zip(pairs, estimates, strict=True))
+    route = await asyncio.to_thread(_best_route, origin, places, jobs, distances)
+    terminals = {row["id"]: row for row in catalog}
+    stops = route["stops"]
+    services = await _location_services(source, terminals, [stop["terminal"] for stop in stops])
+    quantum = snapshot.get("quantum") or {}
+    live_target = (matches.get(_name(quantum.get("destination")))
+                   if quantum.get("status") == "live" and quantum.get("state") == "TRAVELING" else None)
+    previous = origin
+    for stop in stops:
+        terminal = stop.pop("terminal")
+        here = previous == terminal
+        distance = 0 if here else distances[previous, terminal]
+        flight_time, estimate_source = _flight_time(
+            terminals[previous], terminals[terminal], distance, here,
+            quantum if terminal == live_target else None,
+        )
+        stop.update(leg_distance_gm=round(distance, 3), flight_time_seconds=flight_time,
+                    flight_time_source=estimate_source, services=services[terminal])
+        if not here:
+            live_target = None
+        previous = terminal
+    return route
+
+
+class UexDistances:
+    """Public terminal, location and distance data cached in memory."""
+
+    def __init__(self) -> None:
+        self._catalog: tuple[float, list[dict]] = (0, [])
+        self._locations: dict[str, tuple[float, list[dict]]] = {}
+        self._distances: dict[tuple[int, int], tuple[float, float]] = {}
+        self._requests: deque[float] = deque()
+        self._slots = asyncio.Semaphore(6)
+        self._plan_lock = asyncio.Lock()
+        self._paused_until = 0.0
+
+    async def _get(self, session: aiohttp.ClientSession, endpoint: str,
+                   query: dict[str, int] | None = None):
+        async with self._slots:
+            now = time.monotonic()
+            while self._requests and self._requests[0] <= now - 60:
+                self._requests.popleft()
+            if len(self._requests) >= 100 or now < self._paused_until:
+                return None
+            self._requests.append(now)
+            try:
+                async with session.get(f"https://api.uexcorp.uk/2.0/{endpoint}", params=query,
+                                       allow_redirects=False) as response:
+                    if response.status == 429:
+                        self._paused_until = time.monotonic() + 60
+                    if response.status != 200:
+                        return None
+                    result = await response.json()
+                    if isinstance(result, dict) and result.get("status") == "requests_limit_reached":
+                        self._paused_until = time.monotonic() + 60
+                    return result.get("data") if isinstance(result, dict) and result.get("status") == "ok" else None
+            except (aiohttp.ClientError, TimeoutError, ValueError):
+                return None
+
+    async def plan(self, snapshot: dict) -> dict:
+        if self._plan_lock.locked():
+            raise RouteUnavailable("A cargo route is already being calculated.")
+        async with self._plan_lock:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=6)) as session:
+                source = _UexSession(self, session)
+                try:
+                    async with asyncio.timeout(29):
+                        return await plan_haul_route(snapshot, source)
+                except TimeoutError:
+                    raise RouteUnavailable("The distance service did not respond in time.") from None
+
+
+class _UexSession:
+    def __init__(self, provider: UexDistances, session: aiohttp.ClientSession) -> None:
+        self.provider, self.session = provider, session
+
+    async def terminals(self) -> list[dict]:
+        now = time.monotonic()
+        expires, catalog = self.provider._catalog
+        if now < expires:
+            return catalog
+        result = await self.provider._get(self.session, "terminals")
+        if not isinstance(result, list) or not result or not all(isinstance(row, dict) for row in result):
+            raise RouteUnavailable("The UEX terminal catalog is unavailable. Try again shortly.")
+        self.provider._catalog = (now + _CACHE_SECONDS, result)
+        return result
+
+    async def locations(self, endpoint: str) -> list[dict]:
+        now = time.monotonic()
+        cached = self.provider._locations.get(endpoint)
+        if cached and now < cached[0]:
+            return cached[1]
+        result = await self.provider._get(self.session, endpoint)
+        if not isinstance(result, list) or not all(isinstance(row, dict) for row in result):
+            return []
+        self.provider._locations[endpoint] = (now + _CACHE_SECONDS, result)
+        return result
+
+    async def distance(self, origin: int, destination: int) -> float | None:
+        now = time.monotonic()
+        key = (origin, destination)
+        cached = self.provider._distances.get(key)
+        if cached and now < cached[0]:
+            return cached[1]
+        result = await self.provider._get(self.session, "terminals_distances",
+                                          {"id_terminal_origin": origin, "id_terminal_destination": destination})
+        try:
+            distance = float(result["distance"])
+        except (KeyError, TypeError, ValueError):
+            return None
+        if not math.isfinite(distance) or distance < 0:
+            return None
+        if len(self.provider._distances) >= 2048:
+            self.provider._distances.pop(next(iter(self.provider._distances)))
+        self.provider._distances[key] = (now + _CACHE_SECONDS, distance)
+        return distance

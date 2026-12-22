@@ -716,6 +716,9 @@ not a loopback name get 403 — so a web page cannot reach the app by DNS rebind
 explicit opt-in and **requires a token once phase B exists** — phase B adds endpoints that
 inject game input, and those must never be reachable unauthenticated from the network.
 Phase A sends no game actions; its local write endpoints configure LEDs and credentials.
+The one outbound call is the cargo route planner (`POST /api/haul/route`, cockpit ROUTE button): only on a
+press, it asks the public UEX API (`api.uexcorp.uk`) for station and terminal data and distances, sending
+terminal ids, never the player handle, ids or passphrase.
 
 ### 11.3 Pages
 
