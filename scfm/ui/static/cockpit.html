@@ -257,6 +257,10 @@
   .hbody.two { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); grid-template-rows:minmax(0,1fr); gap:12px; }
   .hbody.two > div { min-width:0; min-height:0; overflow:hidden; display:flex; flex-direction:column; gap:6px; }
   .hbody.two > div > * { flex:none; }
+  /* HAUL panel: one column, the next-stop card on top, the other destinations under it */
+  .hbody.two.vert { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); gap:8px; }
+  .hbody.two.vert > div.dests { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); grid-auto-rows:max-content; align-content:start; gap:6px 8px; }
+  .hbody.two.vert > div.dests > .more { grid-column:1/-1; }
   .hbody.two > div > .clist { margin-top:auto; display:flex; flex-direction:column; gap:4px; }
   .hbody.scroll { overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
   .fc { border-radius:6px; background:#08141C; border:1px solid var(--line); }
@@ -264,9 +268,7 @@
   .fch { height:48px; display:flex; align-items:center; gap:10px; padding:0 12px; border-bottom:1px solid #1D2F45; }
   .sname { font-size:19px; color:var(--hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .fch .sname { font-size:21px; font-weight:600; }
-  .schip { flex:none; font-size:15px; font-weight:700; letter-spacing:.08em; padding:1px 7px; border-radius:4px; }
-  .schip.qt { color:#E6DAFF; background:#2A1C4A; box-shadow:inset 0 0 0 1px var(--violet); }
-  .schip.here { color:#05030A; background:var(--green); }
+  .schip { flex:none; display:flex; }                /* icon only: quantum destination, current location */
   .sides { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); }
   .sides.one { grid-template-columns:minmax(0,1fr); }
   .side { display:flex; flex-direction:column; min-width:0; padding:0 10px 4px; }
@@ -549,6 +551,11 @@ function headingSvg(hdg, na) {                              // 4 px per degree, 
   const t = na ? "n/a" : hdg == null ? "—" : `${(hdg % 360 + 360) % 360}°`;
   return s + `<path d="M${cx - 34} 0H${cx + 34}V28H${cx + 6}L${cx} 36L${cx - 6} 28H${cx - 34}Z" fill="#07202B" stroke="#5FF3FFAA"/>` +
     `<text x="${cx}" y="22" text-anchor="middle" font-size="22" fill="${na || hdg == null ? COL.mute : "#E6F6FA"}">${t}</text>`;
+}
+function hereIco(size = 22) {                       // map pin: where the player is
+  const s = sv("svg", { width: size, height: size, viewBox: "0 0 24 24", class: "ico", "aria-hidden": "true" });
+  s.innerHTML = '<g fill="none" stroke="#3BE07F" stroke-width="2" stroke-linejoin="round"><path d="M12 22s7-6.6 7-12.5A7 7 0 0 0 5 9.5C5 15.4 12 22 12 22Z"/><circle cx="12" cy="9.5" r="2.5" fill="#3BE07F"/></g>';
+  return s;
 }
 function qtIco(size = 22) {
   const s = sv("svg", { width: size, height: size, viewBox: "0 0 24 24", class: "ico", "aria-hidden": "true" });
@@ -1144,8 +1151,9 @@ function mkHaulPanel(root) {
 }
 function chips(s, qn) {
   const out = [];
-  if (qn && sameName(s.place, qn)) out.push(el("span", "schip qt", "⌖ QT"));
-  if (isHere(s.place)) out.push(el("span", "schip here", "HERE"));
+  const chip = (svg, label) => { const c = el("span", "schip"); c.setAttribute("role", "img"); c.setAttribute("aria-label", label); c.title = label; c.append(svg); return c; };
+  if (qn && sameName(s.place, qn)) out.push(chip(qtIco(26), "Quantum destination"));
+  if (isHere(s.place)) out.push(chip(hereIco(26), "Current location"));
   return out;
 }
 function totals(s) {
@@ -1225,9 +1233,9 @@ function focusCard(s, qn, manual, nRows, autoS) {
   card.append(h, sides);
   return card;
 }
-function haulBody(P, D, qn, st, autoS) {              // next stop with what to load and unload there, the other destinations beside it
+function haulBody(P, D, qn, st, autoS) {              // next stop with what to load and unload there, the other destinations under it
   const un = D.unplaced, body = P.body;
-  body.className = "hbody two";
+  body.className = "hbody two vert";
   const left = el("div"), right = el("div");
   body.replaceChildren(left, right);
   // Pickups whose station the game does not give stay in the CONTRACTS view only: here they
@@ -1239,14 +1247,14 @@ function haulBody(P, D, qn, st, autoS) {              // next stop with what to 
   let lines = Math.max(f.pickups.length, f.deliveries.length);
   const drawCard = () => left.replaceChildren(focusCard(f, qn, !!man && man !== autoS, lines, autoS));
   drawCard();
-  while (lines > 1 && overflows(left)) { lines--; drawCard(); }
   // material lines per row: each row starts with all of them; while the column overflows, the row with the most
   // loses one (the later stop first), so the nearest stops keep their detail
   let shown = others.length;
   const ns = others.map(s => Math.max(s.pickups.length, s.deliveries.length));
   const drawOthers = () => right.replaceChildren(...others.slice(0, shown).map((s, i) => stationRow(s, qn, autoS, D, ns[i])),
     ...(others.length > shown ? [el("div", "more", `+${others.length - shown} more station${others.length - shown > 1 ? "s" : ""}`)] : []));
-  if (f.stop) right.className = "rlist";             // a route is never cut short: it scrolls
+  const routed = st.some(s => s.stop);               // even when the focus (HERE) is not one of its stops
+  right.className = routed ? "dests rlist" : "dests"; // two columns, visit order left to right; a route is never cut short: it scrolls
   drawOthers();
   while (overflows(right)) {                         // material lines go first, then (no route) whole rows
     let k = -1;
@@ -1254,7 +1262,9 @@ function haulBody(P, D, qn, st, autoS) {              // next stop with what to 
     if (k < 0) break;
     ns[k]--; drawOthers();
   }
-  if (!f.stop) while (shown > 0 && overflows(right)) { shown--; drawOthers(); }
+  // the card gives up material lines only when not even one more destination row would show under it
+  while (others.length && lines > 1 && right.clientHeight < 64) { lines--; drawCard(); }
+  if (!routed) while (shown > 0 && overflows(right)) { shown--; drawOthers(); }
 }
 function endedGlyph(e) { return e.status === "complete" ? ["✓", "var(--green)"] : e.status === "failed" ? ["✕", "var(--red)"] : ["⊘", "var(--amber)"]; }
 function shortTitle(c) {                             // the parsed rank and size are shown as their own fields

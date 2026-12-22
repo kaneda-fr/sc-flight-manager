@@ -739,3 +739,14 @@ Each other destination in HAUL is one line: order badge, name, flight time, serv
 totals. When the column has room, each row also lists its materials (commodity and amount, load and
 unload side by side), as many lines per side as fit; material lines are dropped before whole rows.
 With a route the column still scrolls and is never cut.
+
+## WP21 — HAUL in one column
+
+The HAUL body is a single column: the next-stop card (LOAD and UNLOAD side by side, full width) on
+top, the other destinations under it as one-line rows in two columns (visit order left to right, then down). Room goes first to the card's
+material lines, then to the rows; a row's materials show only when they fit. The card gives up lines
+only when no destination row would show under it. With a route shown (even when the focused station
+is not a route stop) the rows scroll and are never cut.
+
+The HERE and ⌖ QT text chips on stations are icons: a green map pin for the current location, the
+violet quantum target for the quantum destination (labelled for screen readers).
