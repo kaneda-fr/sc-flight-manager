@@ -650,10 +650,48 @@ shown elsewhere, and hull/shields were the player's own ship).
 **CONTRACTS view:** the lower body no longer holds 10 rows in one column, so it goes to two
 columns when needed and hides the empty "— aUEC" there. No scrolling up to the game's cap.
 
-**Pending backend: planned route QT fuel.** When `snap.missions` or `snap.quantum` carries
-`route_qt_fuel: {route_percent, left_percent}`, the QUANTUM ring hatches the planned share and
-reads "route X% · Y% left" (on foot: a bar in HAUL). Nothing publishes it yet, so it is hidden.
-The field shape is the page's assumption; the planner must match it or `routeFuel()` change.
+**Route QT fuel (`scfm/qt_fuel.py`).** The telemetry has no consumption figure, so it is
+learned from the player's own jumps. At the first `TRAVELING` frame the meter records ship
+class, `quantum_fuel` (already a 0–1 fraction) and `remaining_distance_m`; at the first frame
+after `TRAVELING` it reads the fuel again. Rate = fuel used / Gm travelled. If the last
+`remaining_distance_m` seen while traveling is over 5% of the start, only start − last is
+counted (early exit). Dropped: distance under 0.5 Gm, fuel not lower, fuel rising mid-jump
+(refuel), ship class changed or unreadable, no later distance reading, telemetry link lost,
+state unreadable, or a rate outside 0.0001–0.2 per Gm. A destination change restarts the
+measurement. Assumptions, not verified in game: fuel is not drawn before the first
+`TRAVELING` frame, consumption is linear in distance, and the rate band. Each ship class
+keeps an EWMA (α 0.3) and a sample count in `<cache>/qt_fuel.json` (class names only; replays
+are not saved).
+
+**Live estimate.** While traveling, once 0.5 Gm has been covered and fuel has dropped, the fuel
+used so far / Gm covered so far is a provisional rate. With a stored rate it is blended in with
+weight w = min(1, Gm covered / 20); without one it is used alone, so a ship's first jump already
+gives a figure. It is not used on a frame with unreadable fuel or distance, a refuelled or
+ship-changed jump, or outside the rate band. It is never saved: only arrival commits a sample,
+and an aborted or interrupted jump falls back to the stored rate (an early exit that measures
+cleanly still commits its travelled part, as above). This also assumes fuel drains during the
+jump rather than all at once.
+
+The hub's `quantum` value carries `fuel_per_gm` (fraction per Gm for the last ship class seen,
+or null), `fuel_samples` (stored samples) and `fuel_rate_live` (true while provisional). With a route shown, the page computes route = `fuel_per_gm` ×
+distance still to fly and left = current `quantum_fuel` − route: the QUANTUM ring hatches it and
+reads "route X% · Y% left" (on foot: a bar in HAUL), amber under 10% left, red
+"route X% · refuel" below zero. Without a sample the ring shows nothing and a dim line under the
+HAUL header says "QT fuel: learning (needs a jump)" ("QT fuel: measuring…" while traveling).
+
+Distance still to fly is the sum of `leg_distance_gm` over the route's stops whose station still
+has pending work (is still listed). Which visit of a twice-visited station is done is unknown,
+so every visit of a pending station counts. While `TRAVELING` to one of those stops, its first
+counted leg is replaced by the live `remaining_distance_m`. A pending leg without a distance
+shows nothing. The legs are those of the planned order, so flying stops out of order makes the
+figure approximate until the route is recalculated.
+
+**Services at the current location.** The top rail shows flight service / hangar cargo /
+external cargo (the route rows' icons and states) after the breadcrumb, for the deepest place in
+`location_hierarchy` that matches a UEX commodity terminal (the route origin's matching). The
+server publishes `location_services: {place, flight, hangar_cargo, external_cargo}` or null when
+the location changes; away from a known station, without live telemetry or when UEX cannot be
+read it is null and nothing is shown (a failure is retried after a minute).
 
 **Route (planner, see "Route" under WP13).** The HAUL header carries `ROUTE` (`CLOSE ROUTE`
 while open), HAUL mode only, and once the plan is in, the total distance and flight time (`~` =
@@ -663,7 +701,7 @@ visit order (a revisit is listed once, badge "1·3") with the flight time from t
 ("~" = reference estimate, "here") and flight service / hangar cargo / external cargo icons (dim
 = no, "?" = unknown). While a route is shown the station column scrolls instead of dropping rows,
 and with no quantum target or current station the focus is the first stop. `routeStops(result)`
-is the only mapping from the planner's answer. The planner gives no QT fuel figure.
+is the only mapping from the planner's answer. The planner gives no QT fuel figure; see "Route QT fuel".
 The route stays up while it is flown: location changes and completed legs keep it (finished
 stations drop out of the list). It goes stale only when the cargo contracts or their legs change
 (accepted, abandoned, re-planned); then `ROUTE` recalculates in one press.

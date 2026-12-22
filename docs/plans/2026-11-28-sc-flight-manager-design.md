@@ -716,9 +716,14 @@ not a loopback name get 403 — so a web page cannot reach the app by DNS rebind
 explicit opt-in and **requires a token once phase B exists** — phase B adds endpoints that
 inject game input, and those must never be reachable unauthenticated from the network.
 Phase A sends no game actions; its local write endpoints configure LEDs and credentials.
-The one outbound call is the cargo route planner (`POST /api/haul/route`, cockpit ROUTE button): only on a
-press, it asks the public UEX API (`api.uexcorp.uk`) for station and terminal data and distances, sending
-terminal ids, never the player handle, ids or passphrase.
+The only outbound calls go to the public UEX API (`api.uexcorp.uk`), for station and terminal data: the cargo
+route planner (`POST /api/haul/route`, cockpit ROUTE button; also distances, by terminal id) and the services of
+the current location, which the running app looks up on its own when the location changes (terminal and location
+catalogs, cached 12 h; no press needed). Neither sends the player handle, ids, passphrase or location names: the
+catalogs are fetched whole and matched locally.
+The route's quantum fuel is local only: fuel per Gm is learned from the player's own jumps (`scfm/qt_fuel.py`,
+`<cache>/qt_fuel.json`) and published as `quantum.fuel_per_gm` / `fuel_samples` / `fuel_rate_live` (a provisional rate during a jump); method and limits in the
+cockpit plan, "Route QT fuel".
 
 ### 11.3 Pages
 

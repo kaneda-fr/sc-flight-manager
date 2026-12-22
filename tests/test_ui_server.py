@@ -479,3 +479,50 @@ def test_haul_route_without_location_reports_clear_error():
             assert "known current location" in await response.text()
 
     run(go())
+
+
+def test_the_current_locations_services_are_published_when_it_changes(monkeypatch):
+    from scfm.haul_route import RouteUnavailable, UexDistances
+    from scfm.ui.server import serve
+
+    asked = []
+
+    async def location_services(self, snapshot):
+        place = snapshot["cockpit"]["values"]["location_hierarchy"][-1]
+        asked.append(place)
+        if place == "Broken":
+            raise RouteUnavailable("catalog down")
+        return {"place": place, "flight": True, "hangar_cargo": False, "external_cargo": None}
+
+    monkeypatch.setattr(UexDistances, "location_services", location_services)
+
+    def at(hub, place, **extra):
+        hub.publish(link="live", cockpit={"status": "live", "values": {
+            "location_hierarchy": ["Stanton", place], **extra}})
+
+    async def settle():
+        for _ in range(20):
+            await asyncio.sleep(0)
+
+    async def go():
+        hub = StatusHub()
+        runner, _ = await serve(hub)
+        try:
+            await settle()
+            assert hub.snapshot()["location_services"] is None and asked == []
+            at(hub, "Lorville")
+            await settle()
+            assert hub.snapshot()["location_services"]["place"] == "Lorville"
+            at(hub, "Lorville", speed=5)            # same place: not asked again
+            await settle()
+            assert asked == ["Lorville"]
+            at(hub, "Broken")
+            await settle()
+            assert hub.snapshot()["location_services"] is None
+            hub.publish(link="down")
+            await settle()
+            assert hub.snapshot()["location_services"] is None
+        finally:
+            await runner.cleanup()
+
+    run(go())

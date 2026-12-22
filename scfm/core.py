@@ -28,6 +28,7 @@ from scfm.mission import MissionOverrides, MissionUnavailable, contract_key, res
 from scfm.policy import POSITIONS, evaluate, to_configs
 from scfm.policy.led import off
 from scfm.policy.evaluate import PAGES
+from scfm.qt_fuel import QtFuelMeter, load_rates, save_rates
 from scfm.state import StateStore, translate, translate_cockpit
 from scfm.state.cockpit import ContractDetails
 from scfm.state.tri import Known
@@ -197,6 +198,7 @@ class Core:
                  profile_finder=find_profile, profile_stamper=profile_stamp,
                  actions_factory=ActionClient.for_pool,
                  cargo_path=None, mission_path=None, cargo_table: dict | None = None,
+                 qt_fuel_path=None,
                  recording=None, replay_file: Path | None = None) -> None:
         self.hub, self._clock, self._factory, self._tick = hub, clock, client_factory, tick
         self._writer_factory, self._open, self._sem_pid, self._tap = (
@@ -223,6 +225,10 @@ class Core:
         self._cargo_status = None
         self._cargo_published = False       # nothing published yet (None is a value too)
         self._cargo_lock = asyncio.Lock()
+        self.qt_fuel = QtFuelMeter()
+        self._qt_fuel_path = qt_fuel_path
+        self._qt_fuel_lock = asyncio.Lock()
+        self._qt_fuel_saves: set[asyncio.Task] = set()
         self._tracker = Tracker()           # WP7: missions from Game.log
         self._log_status = "no_game"
         self._log_path: Path | None = None
@@ -315,11 +321,39 @@ class Core:
                 except Exception:  # noqa: BLE001
                     log.exception("recording failed")
             state = translate(msg, self._unsupported)
+            view = translate_cockpit(msg, self._unsupported)
             self._frame_received_at = time.time()
-            self.store.update(state, self._clock(), translate_cockpit(msg, self._unsupported))
+            self.store.update(state, self._clock(), view)
+            self._measure_qt_fuel(state, view)
             self.refresh()
         except Exception:  # noqa: BLE001
             log.exception("frame handling failed")
+
+    def _measure_qt_fuel(self, state, view) -> None:
+        """Learn fuel per Gm from the raw frame; a new sample is saved off the loop."""
+        try:
+            name = view.vehicle_class_name
+            learned = self.qt_fuel.observe(state, name.value if isinstance(name, Known) else None)
+        except Exception:  # noqa: BLE001 - the estimate must not cost the LEDs
+            log.exception("quantum fuel measurement failed")
+            return
+        # a replayed jump must not be saved as the player's own
+        if not learned or self._qt_fuel_path is None or self._replay_file is not None:
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        task = loop.create_task(self._save_qt_fuel())
+        self._qt_fuel_saves.add(task)
+        task.add_done_callback(self._qt_fuel_saves.discard)
+
+    async def _save_qt_fuel(self) -> None:
+        async with self._qt_fuel_lock:
+            try:
+                await save_rates(self.qt_fuel, self._qt_fuel_path)
+            except OSError:
+                log.exception("saving the quantum fuel rates failed")
 
     def on_link(self, state: str) -> None:
         try:
@@ -339,6 +373,8 @@ class Core:
         if state != previous:
             self._waiting_since = self._clock() if state == "waiting" else None
         self._link = state
+        if state != "live":
+            self.qt_fuel.abandon()
         if state == "live" and previous != "live":
             self._refresh_actions()
         elif state != "live" and self._actions is not None and previous == "live":
@@ -403,6 +439,7 @@ class Core:
             book.follow(seen["class_name"], seen["ship_name"])
         self.cargo = book
         await self.missions.load(self._mission_path)
+        await load_rates(self.qt_fuel, self._qt_fuel_path)
         self._publish_cargo()
         self.refresh()
 
@@ -441,6 +478,7 @@ class Core:
         """Replay mode: the recording starts over, so does what it built."""
         self._tracker.reset()
         self._dest_name = None
+        self.qt_fuel.abandon()
         self._publish_missions()
 
     # ---- missions from Game.log (WP7) ----
@@ -687,6 +725,8 @@ class Core:
             self.store.clear()     # menus for too long: stale state must not look live
         state = self.store.snapshot(now)
         quantum = quantum_status(state, self._link, self._frame_received_at)
+        (quantum["fuel_per_gm"], quantum["fuel_samples"],
+         quantum["fuel_rate_live"]) = self.qt_fuel.estimate()
         if quantum != self._quantum_published:
             self._quantum_published = quantum
             self.hub.publish(quantum=quantum)
@@ -936,6 +976,7 @@ class Core:
             return
         self._closed = True
         await self._stop_client()
+        await asyncio.gather(*self._qt_fuel_saves, return_exceptions=True)
         if self._recording is not None:
             await asyncio.to_thread(self._recording.close)
         dark = to_configs({pos: off("app stopped") for pos in POSITIONS}, led_ids=self._sem_ids())

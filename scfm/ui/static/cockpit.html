@@ -95,6 +95,7 @@
   #rail .div { width:1px; height:28px; background:var(--line); flex:none; }
   .crumbs { flex:1; min-width:0; display:flex; align-items:center; gap:10px; font-size:18px; color:#A9CFD8; white-space:nowrap; overflow:hidden; }
   .crumbs b { color:var(--hi); font-weight:700; } .crumbs .sep { color:var(--dim); }
+  .crumbs .svcs { flex:none; margin:0 8px; padding:6px 0; }          /* room for the "?" badge */
   .crumbs .arm { color:var(--green); font-weight:600; letter-spacing:.1em; }
   #rail .pill.state { margin-left:0; font-size:16px; color:var(--cyan); }
   #rail .lamp-link { color:var(--amber); } #rail .lamp-link.ok { color:var(--green); }
@@ -540,12 +541,30 @@ function qtIco(size = 22) {
   s.innerHTML = '<g fill="none" stroke="#C8A6FF" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1"/><path d="M12 1V5M12 19V23M1 12H5M19 12H23"/></g>';
   return s;
 }
-// Planned QT fuel for the haul route: {route_percent, left_percent}. No backend publishes it yet (plan WP16), so it stays hidden.
-function routeFuel() {
-  const r = (snap.missions && snap.missions.route_qt_fuel) || (snap.quantum && snap.quantum.route_qt_fuel);
-  return r && Number.isFinite(r.route_percent) && Number.isFinite(r.left_percent) ? r : null;
+// Distance still to fly on the shown route: the legs into stops whose station still has work. Which visit of a
+// twice-visited station is done is unknown, so every visit of a pending station counts. While in quantum travel to
+// one of them, its first counted leg is the live remaining distance. null = a leg has no distance.
+function routeLeftGm() {
+  const pending = new Set(haulData().stations.map(s => normName(s.place)));
+  const stops = routeStops(haulRoute.result).filter(x => pending.has(normName(x.place)));
+  const q = snap.quantum || {};
+  const next = q.status === "live" && q.state === "TRAVELING" && num(q.remaining_distance_m)
+    ? stops.find(x => sameName(x.place, q.destination)) : null;
+  if (next) next.legGm = q.remaining_distance_m / 1e9;
+  return stops.every(x => x.legGm != null) ? stops.reduce((a, x) => a + x.legGm, 0) : null;
 }
-const routeText = r => `route ${Math.round(r.route_percent)}% · ${Math.round(r.left_percent)}% left`;
+// QT fuel for what is left of the shown route: the backend's learned fraction per Gm (scfm/qt_fuel.py) times
+// that distance, against the fuel aboard. No route, no sample yet or unknown fuel: nothing.
+function routeFuel() {
+  const rate = (snap.quantum || {}).fuel_per_gm, fuel = vals().quantum_fuel;
+  if (!haulRoute || !haulRoute.result || !num(rate) || !num(fuel)) return null;
+  const gm = routeLeftGm();
+  if (gm == null) return null;
+  const need = rate * gm;
+  return { route_percent: need * 100, left_percent: (fuel - need) * 100 };
+}
+const routeText = r => `route ${Math.round(r.route_percent)}% · ${r.left_percent < 0 ? "refuel" : `${Math.round(r.left_percent)}% left`}`;
+const routeColor = r => r.left_percent < 0 ? "var(--red)" : r.left_percent < 10 ? "var(--amber)" : "";
 
 /* ---------- load / unload icons (crate + arrow in = load, arrow out = unload) ---------- */
 const ICO = { load: ["M12 1.5V16", "M7.5 11.5L12 16L16.5 11.5", "#FFB23F", "Load"], unload: ["M12 17V2.5", "M7.5 7L12 2.5L16.5 7", "#3BE07F", "Unload"] };
@@ -767,6 +786,9 @@ function paintRail(v, ship, ok, linkTitle) {
   const loc = v.location_hierarchy || [], nodes = [], sep = t => el("span", "sep", t);
   loc.forEach((p, i) => { if (i) nodes.push(sep("›")); nodes.push(el(i === loc.length - 1 ? "b" : "span", null, p)); });
   if (!loc.length) { const n = el("span"); show(n, "location_hierarchy", null); nodes.push(n); }
+  // services of the station the player is at (published by the server from the UEX catalog); absent elsewhere
+  const here = snap.location_services;
+  if (ok && here && loc.includes(here.place)) nodes.push(serviceIcons({ services: { flight: here.flight, hangar: here.hangar_cargo, external: here.external_cargo } }));
   if (ship) {                                        // on foot both are in JURISDICTION
     if (v.jurisdiction) nodes.push(sep("·"), el("span", null, v.jurisdiction));
     if (v.armistice_zone) nodes.push(sep("·"), el("span", "arm", "ARMISTICE"));
@@ -936,6 +958,7 @@ function routeStops(result) {
   return arr(result && result.stops).filter(s => s && s.place).map(s => {
     const v = s.services || {}, known = x => typeof x === "boolean" ? x : null;
     return { place: String(s.place), flightS: num(s.flight_time_seconds) ? s.flight_time_seconds : null, source: s.flight_time_source || "unavailable",
+      legGm: num(s.leg_distance_gm) ? s.leg_distance_gm : null,
       services: { flight: known(v.flight), hangar: known(v.hangar_cargo), external: known(v.external_cargo) } };
   });
 }
@@ -1090,6 +1113,8 @@ function mkHaulPanel(root) {
   const cnt = el("div", "hcnt"), cn = el("span", "num"); cnt.append(cn, el("span", "lbl", "ACTIVE"));
   const det = el("button", "btn det", "DETAILS"); det.type = "button"; det.onclick = openDetails;
   const sum = el("span", "num rsum"), plan = el("button", "btn det"); plan.type = "button"; plan.onclick = toggleHaulRoute;
+  const learn = el("span", "lbl", "QT fuel: learning (needs a jump)"); learn.hidden = true;                 // under the header: in it, it would cut the route total
+  learn.style.flex = "none";
   p.head.append(tg, cnt, sum, plan, det);
   const hero = mkHero(); hero.word = true;
   const bar = el("div", "hbar"), msg = el("div", "note"), body = el("div", "hbody");
@@ -1099,8 +1124,8 @@ function mkHaulPanel(root) {
   const route = el("div", "hroute"), track = el("div", "track"), rKeep = el("i"), rNeed = el("i"), rText = el("span", "num");
   rKeep.style.cssText = "left:0;background:var(--violet)"; rNeed.style.background = "repeating-linear-gradient(135deg,#C8A6FF 0 3px,#2A1F48 3px 7px)";
   track.append(rKeep, rNeed); route.append(qtIco(24), el("span", "lbl", "QT FUEL"), track, rText); route.hidden = true;
-  p.body.append(hero.row, bar, route, msg, rmsg, body);
-  return { ...p, bH, bC, cn, sum, plan, rmsg, hero, bar, msg, body, route, rKeep, rNeed, rText, sig: "" };
+  p.body.append(hero.row, bar, route, learn, msg, rmsg, body);
+  return { ...p, bH, bC, cn, sum, learn, plan, rmsg, hero, bar, msg, body, route, rKeep, rNeed, rText, sig: "" };
 }
 function chips(s, qn) {
   const out = [];
@@ -1278,7 +1303,9 @@ function renderHaulPanel(P) {
   const order = routeOrder(D.stations), autoS = autoFocus(order, qn, D.ok && D.mi.destination ? D.mi.destination.name : null);
   if (autoS) lastHaulPlace = autoS.place;
   const route = autoView() === "on_foot" ? routeFuel() : null;
-  const sig = JSON.stringify([D.mi, route, haulRoute, vals().location_hierarchy, qn, autoS && autoS.place, focusManual, haulMode, hlC, connected, P.sec.clientWidth, P.sec.clientHeight,
+  const learning = !num((snap.quantum || {}).fuel_per_gm) && !isNA("quantum_fuel");
+  const measuring = (snap.quantum || {}).state === "TRAVELING";
+  const sig = JSON.stringify([D.mi, route, learning, measuring, haulRoute, vals().location_hierarchy, qn, autoS && autoS.place, focusManual, haulMode, hlC, connected, P.sec.clientWidth, P.sec.clientHeight,
     haulMode === "contracts" ? Math.floor(Date.now() / 30000) : 0]);
   if (sig === P.sig) return;                         // telemetry frames must not rebuild rows under a finger
   P.sig = sig;
@@ -1290,13 +1317,15 @@ function renderHaulPanel(P) {
   P.plan.hidden = !inHaul; routeButtonFace(P.plan, !!haulRoute && !haulRoute.failed);
   P.sum.textContent = inHaul ? routeTotal(res) : ""; P.sum.hidden = !P.sum.textContent;
   P.sum.title = "Estimated route distance (UEX) and flight time. ~ includes reference cruise at 0.2c, without spool, acceleration or landing.";
+  P.learn.hidden = !inHaul || !res || !learning;
+  P.learn.textContent = measuring ? "QT fuel: measuring…" : "QT fuel: learning (needs a jump)";
   P.rmsg.textContent = haulRoute ? haulRoute.message : ""; P.rmsg.hidden = !inHaul || !P.rmsg.textContent;
   P.rmsg.className = "note hmsg " + (haulRoute && haulRoute.failed ? "err" : "busy");
   P.route.hidden = !route;
   if (route) {
     const keep = Math.max(0, Math.min(100, route.left_percent));
     P.rKeep.style.width = keep + "%"; P.rNeed.style.left = keep + "%"; P.rNeed.style.width = Math.max(0, Math.min(100 - keep, route.route_percent)) + "%";
-    P.rText.textContent = routeText(route); P.rText.style.color = route.left_percent < 0 ? "var(--red)" : "";
+    P.rText.textContent = routeText(route); P.rText.style.color = routeColor(route);
   }
   P.msg.textContent = "Hold size unknown · set it in DETAILS";
   P.msg.hidden = D.capN != null || haulMode === "contracts";   // no spare line there: "used / —" already says it
@@ -1580,7 +1609,7 @@ function renderShip(v, a, q, ok) {
   const route = routeFuel();
   S.gauges.forEach(g => g.g.set(v[g.k] ?? null, g.col, isNA(g.k), g.k === "quantum_fuel" && route ? Math.max(0, route.left_percent) / 100 : null));
   S.route.hidden = !route;
-  if (route) { S.route.textContent = routeText(route); S.route.style.color = route.left_percent < 0 ? "var(--red)" : ""; }
+  if (route) { S.route.textContent = routeText(route); S.route.style.color = routeColor(route); }
 
   const RO_TEXT = " (read only: the game has no action for it)";
   POWER.forEach(([l, key, action], i) => {

@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
+import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -98,6 +100,46 @@ def _is_int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 
 
+log = logging.getLogger(__name__)
+
+_SERVICES_RETRY_S = 60
+
+
+async def _watch_location_services(hub: StatusHub, distances: UexDistances) -> None:
+    """Publish `location_services` for wherever the player is, asking only when the place
+    changes (or a minute after a failure). Any failure publishes None."""
+    queue = hub.subscribe()
+    hub.publish(location_services=None)
+    asked: tuple = ()
+    retry_at = None
+    try:
+        while True:
+            try:
+                snap = await asyncio.wait_for(queue.get(), _SERVICES_RETRY_S)
+            except TimeoutError:
+                snap = hub.snapshot()
+            cockpit = snap.get("cockpit") or {}
+            live = snap.get("link") == "live" and cockpit.get("status") == "live"
+            place = tuple((cockpit.get("values") or {}).get("location_hierarchy") or ()) if live else ()
+            if place == asked and (retry_at is None or time.monotonic() < retry_at):
+                continue
+            asked, retry_at = place, None
+            if hub.snapshot().get("location_services") is not None:
+                hub.publish(location_services=None)     # never show the previous place's
+            if not place:
+                continue
+            try:
+                services = await distances.location_services(snap)
+            except Exception as error:  # noqa: BLE001 - optional icons must not cost anything else
+                log.debug("location services unavailable: %s", error)
+                retry_at = time.monotonic() + _SERVICES_RETRY_S
+                continue
+            if services is not None:
+                hub.publish(location_services=services)
+    finally:
+        hub.unsubscribe(queue)
+
+
 def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
              on_identify: Callable[[str, int], None] | None = None,
              on_ledmap: Callable[[str, str, int | None], None] | None = None,
@@ -106,8 +148,9 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
              on_check: Callable[[], int | None] | None = None,
              on_cargo: Callable[[str, object], Awaitable[dict]] | None = None,
              on_mission: Callable[[str | None], Awaitable[dict]] | None = None,
-             on_missions_reset: Callable[[], Awaitable[dict]] | None = None) -> web.Application:
-    haul_distances = UexDistances()
+             on_missions_reset: Callable[[], Awaitable[dict]] | None = None,
+             distances: UexDistances | None = None) -> web.Application:
+    haul_distances = distances or UexDistances()
 
     async def page(_request):
         return web.FileResponse(STATIC / "index.html")
@@ -259,8 +302,19 @@ async def serve(hub: StatusHub, port: int = 0,
                 on_missions_reset: Callable[[], Awaitable[dict]] | None = None
                 ) -> tuple[web.AppRunner, int]:
     """Start on 127.0.0.1; port 0 picks a free one. Returns (runner, port)."""
-    runner = web.AppRunner(make_app(hub, on_page, on_identify, on_ledmap, on_passphrase, on_action,
-                                 on_check, on_cargo, on_mission, on_missions_reset))
+    distances = UexDistances()
+    app = make_app(hub, on_page, on_identify, on_ledmap, on_passphrase, on_action,
+                   on_check, on_cargo, on_mission, on_missions_reset, distances)
+
+    async def location_watcher(_app):
+        # here, not in make_app: only the running app may contact UEX on its own
+        task = asyncio.create_task(_watch_location_services(hub, distances))
+        yield
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    app.cleanup_ctx.append(location_watcher)
+    runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", port)
     await site.start()

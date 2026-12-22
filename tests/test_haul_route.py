@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from scfm.haul_route import RouteUnavailable, plan_haul_route
+from scfm.haul_route import RouteUnavailable, location_services, plan_haul_route
 
 
 class Distances:
@@ -65,6 +65,8 @@ def test_distance_optimum_respects_pickup_order_and_can_revisit_a_stop():
     visits = [(stop["place"], stop["pickups"], stop["deliveries"]) for stop in plan["stops"]]
     assert visits == [("Charlie", 1, 0), ("Bravo", 1, 0), ("Charlie", 0, 1), ("Alpha", 0, 1)]
     assert [stop["leg_distance_gm"] for stop in plan["stops"]] == [1, 1, 1, 1]
+    # the page sums the legs still to fly, so they must add up to the total
+    assert sum(stop["leg_distance_gm"] for stop in plan["stops"]) == plan["distance_gm"]
 
 
 def test_merges_eligible_work_at_current_stop_and_excludes_completed_pickup():
@@ -146,3 +148,33 @@ def test_incomplete_cargo_is_not_turned_into_an_itinerary(legs, message):
     with pytest.raises(RouteUnavailable, match=message):
         asyncio.run(plan_haul_route(snapshot("Alpha", legs), distances))
     assert distances.requests == []
+
+
+# ---- services of the current location (top rail) ----
+
+def here(*hierarchy, link="live"):
+    return {"link": link, "cockpit": {"status": "live",
+                                      "values": {"location_hierarchy": list(hierarchy)}}}
+
+
+def bravo_station(**flags):
+    return Distances(["Bravo"], {}, catalogs={"space_stations": [
+        {"id": 1, "is_available_live": 1, "has_refuel": 1, "has_repair": 0, **flags}]})
+
+
+def test_current_location_services_come_from_the_deepest_known_place():
+    distances = bravo_station(has_freight_elevator=1, has_loading_dock=0)
+    assert asyncio.run(location_services(here("Stanton", "Bravo", "Admin Office"), distances)) == {
+        "place": "Bravo", "flight": True, "hangar_cargo": True, "external_cargo": False}
+
+
+@pytest.mark.parametrize("state", [
+    here("Stanton", "Nowhere"), here(), here("Bravo", link="waiting"), {},
+])
+def test_no_services_away_from_a_known_station(state):
+    assert asyncio.run(location_services(state, bravo_station())) is None
+
+
+def test_an_unreadable_service_catalog_gives_nothing_rather_than_unknowns():
+    with pytest.raises(RouteUnavailable):
+        asyncio.run(location_services(here("Bravo"), Distances(["Bravo"], {})))

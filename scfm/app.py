@@ -86,7 +86,8 @@ def main(argv=None) -> None:
                 replay_file=args.replay,
                 ledmap=LedMap(args.cache / "led_map.json"),
                 passphrase=os.environ.get("SCFM_TELEMETRY_PASSPHRASE", ""),
-                cargo_path=args.cache / "cargo.json", mission_path=args.cache / "missions.json")
+                cargo_path=args.cache / "cargo.json", mission_path=args.cache / "missions.json",
+                qt_fuel_path=args.cache / "qt_fuel.json")
     sup = Supervisor(hub, args.cache, PHASE_A + COCKPIT + ACTOR + ACTIONS,
                      find_exe=(lambda: args.exe) if args.exe else running_exe,
                      on_level=lambda level: shell.set_level(level) if shell else None,

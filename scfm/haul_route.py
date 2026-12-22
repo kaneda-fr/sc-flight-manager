@@ -193,18 +193,48 @@ def _best_route(origin: int, places: dict[int, str], jobs: dict[int, list[tuple[
     raise RouteUnavailable("No complete pickup and delivery order was found.")
 
 
-async def plan_haul_route(snapshot: dict, source: DistanceSource) -> dict:
+def _commodity_terminals(rows: list[dict]) -> list[dict]:
+    return [row for row in rows if row.get("is_available_live") == 1
+            and row.get("type") == "commodity" and type(row.get("id")) is int]
+
+
+def _current_hierarchy(snapshot: dict) -> list:
+    """Where the player is, outermost first; empty without live telemetry."""
     cockpit = snapshot.get("cockpit") or {}
+    if snapshot.get("link") != "live" or cockpit.get("status") != "live":
+        return []
+    return (cockpit.get("values") or {}).get("location_hierarchy") or []
+
+
+async def location_services(snapshot: dict, source: DistanceSource) -> dict | None:
+    """Services of the station the player is at (the deepest known place), or None when
+    not at one. RouteUnavailable when UEX cannot be read."""
+    hierarchy = _current_hierarchy(snapshot)
+    if not hierarchy:
+        return None
+    catalog = _commodity_terminals(await source.terminals())
+    matches = _terminal_matches(catalog)
+    place = next((place for place in reversed(hierarchy) if _name(place) in matches), None)
+    if place is None:
+        return None
+    terminals = {row["id"]: row for row in catalog}
+    terminal = matches[_name(place)]
+    key = _location_key(terminals[terminal])
+    if key is not None and not await source.locations(key[0]):
+        raise RouteUnavailable("The UEX service catalog is unavailable.")
+    services = await _location_services(source, terminals, [terminal])
+    return {"place": place, **services[terminal]}
+
+
+async def plan_haul_route(snapshot: dict, source: DistanceSource) -> dict:
     missions = snapshot.get("missions") or {}
-    hierarchy = (cockpit.get("values") or {}).get("location_hierarchy") or []
-    if snapshot.get("link") != "live" or cockpit.get("status") != "live" or not hierarchy:
+    hierarchy = _current_hierarchy(snapshot)
+    if not hierarchy:
         raise RouteUnavailable("Start from a known current location.")
     if missions.get("status") != "ok":
         raise RouteUnavailable("Cargo contracts are unavailable.")
     objectives = _objectives(missions)
-    catalog = [row for row in await source.terminals()
-               if row.get("is_available_live") == 1 and row.get("type") == "commodity"
-               and type(row.get("id")) is int]
+    catalog = _commodity_terminals(await source.terminals())
     matches = _terminal_matches(catalog)
     origin = next((matches[_name(place)] for place in reversed(hierarchy) if _name(place) in matches), None)
     if origin is None:
@@ -287,6 +317,10 @@ class UexDistances:
                     return result.get("data") if isinstance(result, dict) and result.get("status") == "ok" else None
             except (aiohttp.ClientError, TimeoutError, ValueError):
                 return None
+
+    async def location_services(self, snapshot: dict) -> dict | None:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=6)) as session:
+            return await location_services(snapshot, _UexSession(self, session))
 
     async def plan(self, snapshot: dict) -> dict:
         if self._plan_lock.locked():
