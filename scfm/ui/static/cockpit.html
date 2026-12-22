@@ -269,6 +269,13 @@
   .sideh { height:34px; display:flex; align-items:center; gap:8px; }
   .sidet { margin-left:auto; font-size:26px; color:var(--hi); }
   .side.load .sidet { color:#FFD08A; } .side.unload .sidet { color:#9CF0C3; }
+  /* HAUL is destinations only (no material lines), so its rows can be big */
+  .hbody.two .srow { height:64px; font-size:22px; }
+  .hbody.two .srow .tot .num { font-size:28px; }
+  .hbody.two .srow.routed { height:84px; }
+  .srow.focus { box-shadow:inset 0 0 0 1px var(--cyan); background:#0E2A38; }
+  .srow.focus.qt { box-shadow:inset 0 0 0 1px var(--violet); }
+  .srow.focus.here { box-shadow:inset 0 0 0 1px var(--green); }
   .mline { height:42px; display:flex; align-items:center; gap:8px; border-top:1px solid #16303D; min-width:0; }
   .mline.faded { opacity:.4; }
   .mname { flex:1; min-width:0; font-size:17px; line-height:20px; color:var(--ink); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
@@ -1139,42 +1146,6 @@ function totals(s) {
   if (s.unloadN > 0) { const w = el("span", "tot"); w.append(ico("unload"), el("span", "num", fmtScu(s.unloadN))); t.append(w); }
   return t;
 }
-function matLine(x) {                                // contract dot, commodity, amount ("?" when unknown)
-  const r = el("div", "mline" + (hlC && x.mid !== hlC ? " faded" : ""));
-  const d = el("i", "dot"); d.style.setProperty("--lc", x.col);
-  const name = el("span", "mname", x.commodity || "—");
-  if (!x.commodity) name.classList.add("unk");
-  r.append(d, name, el("span", "num mamt", x.scu == null ? "?" : fmtScu(x.scu)));
-  return r;
-}
-function sideCol(kind, items, total, shown) {        // LOAD (left) or UNLOAD (right) sub-column of the focused card
-  const c = el("div", "side " + kind), h = el("div", "sideh");
-  h.append(ico(kind));
-  if (total != null && items.length > 1) h.append(el("span", "num sidet", total));   // one line: its amount is the total
-  c.append(h);
-  items.slice(0, shown).forEach(x => c.append(matLine(x)));
-  if (items.length > shown) c.append(el("div", "more", `+${items.length - shown} more`));
-  return c;
-}
-function focusCard(s, qn, manual, nRows, autoS) {
-  const qt = qn && sameName(s.place, qn), here = isHere(s.place);
-  const card = el("div", "fc" + (qt ? " qt" : here ? " here" : ""));
-  const h = el("div", "fch");
-  h.append(...(s.stop ? [orderBadge(s.stop)] : []), ...chips(s, qn), el("span", "disp sname grow", s.place));
-  if (s.stop) h.append(el("span", "rtime fix", flightTxt(s.stop)), serviceIcons(s.stop));
-  const sides = el("div", "sides");
-  if (s.pickups.length) sides.append(sideCol("load", s.pickups, loadTxt(s), nRows));       // an empty side gives its width to the other
-  if (s.deliveries.length) sides.append(sideCol("unload", s.deliveries, s.unloadN > 0 ? fmtScu(s.unloadN) : null, nRows));
-  sides.classList.toggle("one", sides.children.length < 2);
-  if (manual) {                                      // back to the automatic focus (the quantum target when one is set)
-    const b = el("button", "btn qtb fcback", qn ? "⌖ QT" : "⌖ AUTO"); b.type = "button";
-    b.setAttribute("aria-label", autoS ? `Focus ${qn ? "the quantum target" : "automatically"}: ${autoS.place}` : "Back to automatic focus");
-    b.onclick = () => { focusManual = null; render(); };
-    h.append(b);
-  }
-  card.append(h, sides);
-  return card;
-}
 function stationRow(s, qn, autoS, D) {
   const r = el("button", "srow"); r.type = "button";
   const name = [...chips(s, qn), el("span", "sname grow", s.place), totals(s)];
@@ -1201,36 +1172,40 @@ function autoFocus(st, qn, remembered) {
   if (st.length && st[0].stop) return st[0];
   return st.find(s => normName(s.place) === normName(lastHaulPlace)) || st.find(s => sameName(s.place, remembered)) || st[0] || null;
 }
-function miniRow(c, ci) {                           // HAUL mode: an active contract, tap to open it in CONTRACTS
-  const r = el("button", "mini"); r.type = "button"; r.style.setProperty("--lc", colorOf(c, ci)); r.title = c.title || "";
-  const d = dot(colorOf(c, ci)); r.append(d, el("span", "grow", shortTitle(c)), sizeTag(c), toUnload(c));
-  r.onclick = () => { setHaulMode("contracts"); openContract(c.id); };
-  return r;
-}
-function haulBody(P, D, qn, st, autoS) {              // two columns: focus card + contracts, then the other stations
+function haulBody(P, D, qn, st, autoS) {              // destinations only: one row per station, the focus first
   const un = D.unplaced, body = P.body;
   body.className = "hbody two";
-  const left = el("div"), right = el("div"), list = el("div", "clist");
+  const left = el("div"), right = el("div");
   body.replaceChildren(left, right);
-  const rows = D.active.map(miniRow);
-  const drawList = n => list.replaceChildren(...rows.slice(0, n), ...(rows.length > n ? [el("div", "more", `+${rows.length - n} more`)] : []));
-  const fitList = () => { let n = rows.length; drawList(n); while (n > 0 && overflows(left)) drawList(--n); };
   // Pickups whose station the game does not give stay in the CONTRACTS view only: here they
   // would cost a full row without telling the pilot where to go.
-  if (!st.length) { left.append(el("div", "note", un.length ? "Loads pending · station not given (see CONTRACTS)" : "Nothing left to load or unload"), list); fitList(); return; }
+  if (!st.length) { left.append(el("div", "note", un.length ? "Loads pending · station not given (see CONTRACTS)" : "Nothing left to load or unload")); return; }
   const man = focusManual ? st.find(s => s.place === focusManual) : null;
   if (focusManual && !man) focusManual = null;
-  const f = man || autoS, others = st.filter(s => s !== f);
-  let lines = Math.max(f.pickups.length, f.deliveries.length), shown = others.length;
-  const drawCard = () => { left.replaceChildren(focusCard(f, qn, !!man && man !== autoS, lines, autoS), list); drawList(Math.min(1, rows.length)); };
-  drawCard();                                        // material lines go first, so one contract row always stays
-  while (lines > 1 && overflows(left)) { lines--; drawCard(); }
-  fitList();
-  const drawOthers = () => right.replaceChildren(...others.slice(0, shown).map(s => stationRow(s, qn, autoS, D)),
-    ...(others.length > shown ? [el("div", "more", `+${others.length - shown} more station${others.length - shown > 1 ? "s" : ""}`)] : []));
-  drawOthers();
-  if (f.stop) right.className = "rlist";             // a route is never cut short: it scrolls
-  else while (shown > 0 && overflows(right)) { shown--; drawOthers(); }
+  const f = man || autoS;
+  const order = f && !f.stop ? [f, ...st.filter(s => s !== f)] : st;   // a route keeps its visit order
+  const row = s => {
+    const r = stationRow(s, qn, autoS, D);
+    if (s === f) {
+      r.classList.add("focus"); if (qn && sameName(s.place, qn)) r.classList.add("qt"); else if (isHere(s.place)) r.classList.add("here");
+      if (man && man !== autoS) {                     // back to the automatic focus (the quantum target when one is set)
+        const b = el("button", "btn qtb fcback", qn ? "⌖ QT" : "⌖ AUTO"); b.type = "button";
+        b.setAttribute("aria-label", autoS ? `Focus ${qn ? "the quantum target" : "automatically"}: ${autoS.place}` : "Back to automatic focus");
+        b.onclick = e => { e.stopPropagation(); focusManual = null; render(); };
+        r.append(b);
+      }
+    }
+    return r;
+  };
+  if (f && f.stop) { left.className = right.className = "rlist"; }   // a route is never cut short: it scrolls
+  let shown = order.length;
+  const draw = () => {
+    const vis = order.slice(0, shown), h = Math.ceil(vis.length / 2), rest = order.length - shown;
+    left.replaceChildren(...vis.slice(0, h).map(row));
+    right.replaceChildren(...vis.slice(h).map(row), ...(rest > 0 ? [el("div", "more", `+${rest} more station${rest > 1 ? "s" : ""}`)] : []));
+  };
+  draw();
+  if (!(f && f.stop)) while (shown > 1 && (overflows(left) || overflows(right))) { shown--; draw(); }
 }
 function endedGlyph(e) { return e.status === "complete" ? ["✓", "var(--green)"] : e.status === "failed" ? ["✕", "var(--red)"] : ["⊘", "var(--amber)"]; }
 function shortTitle(c) {                             // the parsed rank and size are shown as their own fields

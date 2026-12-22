@@ -705,3 +705,13 @@ is the only mapping from the planner's answer. The planner gives no QT fuel figu
 The route stays up while it is flown: location changes and completed legs keep it (finished
 stations drop out of the list). It goes stale only when the cargo contracts or their legs change
 (accepted, abandoned, re-planned); then `ROUTE` recalculates in one press.
+
+## WP17 — HAUL shows destinations only
+
+The HAUL panel lists one row per station (destination or pickup) with its load and unload totals,
+in two columns, and nothing else: no material lines under the focused station and no contract list
+(the CONTRACTS view and DETAILS keep those). The focused station (quantum target, else where you are,
+else the first route stop) comes first and is outlined (violet for the QT target, green for HERE);
+a tapped station can be focused with a way back (⌖ QT / ⌖ AUTO). With a route shown the rows keep the
+visit order and carry the order badge, flight time and services. Rows are 64 px (84 px with a route),
+names 22 px, totals 28 px. This supersedes the WP10/A2 focus card with LOAD/UNLOAD sub-columns.
