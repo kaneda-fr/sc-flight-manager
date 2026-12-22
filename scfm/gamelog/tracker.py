@@ -337,6 +337,12 @@ class Tracker:
 
     # ---- output ----
 
+    def last_ended_accepted_at(self) -> str | None:
+        """When the most recently ended contract was accepted: the start of the last run when the
+        app never saw it active (it read the log after the hand-in)."""
+        ended = [m for m in self._missions.values() if m.known and m.status and m.ended_at]
+        return max(ended, key=lambda m: _seconds(m.ended_at) or 0).accepted_at if ended else None
+
     def ended_since(self, stamp: str | None) -> tuple:
         """(SCU delivered, contracts completed) by the contracts that ended at or after
         `stamp`; (0, 0) without one."""

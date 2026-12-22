@@ -120,3 +120,26 @@ def test_no_active_contract_is_no_run(tmp_path):
     out = fl(hub)
     assert out["run_started_at"] is None
     assert out["delivered_scu"] == 0 and out["contracts_done"] == 0 and out["earned_auec"] == 0
+
+
+def test_the_last_run_stays_until_a_new_contract(tmp_path):
+    ended = "eeeeeeee-0000-0000-0000-000000000005"
+    lines = [accepted(3, ended, "Haul E"), marker(3, ended, "dropoff_e"),
+             leg_note(4, ended, "dropoff_e", 0, 9, "Gold", "Port Three"),
+             mission_ended(8, ended), award(9, 700)]
+    hub, *_ = started(tmp_path, lines)            # the run's only contract has ended: none active
+    out = fl(hub)
+    run_start = out["run_started_at"]
+    assert run_start and run_start.startswith("2026-") and out["run_over"] is True
+    assert out["run_ended_at"] and out["run_ended_at"] >= run_start
+    assert out["delivered_scu"] == 9 and out["contracts_done"] == 1
+
+
+def test_a_new_contract_starts_a_new_run(tmp_path):
+    ended = "eeeeeeee-0000-0000-0000-000000000005"
+    hub, *_ = started(tmp_path, [accepted(3, ended, "Haul E"), marker(3, ended, "dropoff_e"),
+                                 mission_ended(8, ended), award(9, 700), *HAUL[:0],
+                                 accepted(20, M1, "Haul A"), marker(20, M1, O1)])
+    out = fl(hub)
+    assert out["run_over"] is False and out["run_ended_at"] is None
+    assert out["contracts_done"] == 0             # the earlier run is not in this one

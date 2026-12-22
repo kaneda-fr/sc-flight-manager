@@ -1062,8 +1062,8 @@ function paintGround() {
   const f = snap.flight_log, since = num(f.landed_for_s) ? f.landed_for_s + (Date.now() - flAt) / 1000 : null;
   const set = (node, s) => { const [text, unit] = fmtDur(s); node.replaceChildren(text, ...(unit ? [el("small", null, unit)] : [])); };
   set(S.fd.landed, since); set(S.fd.airborne, f.airborne_s);
-  const started = Date.parse(f.run_started_at);
-  set(S.fd.run, Number.isNaN(started) ? null : (Date.now() - started) / 1000);
+  const started = Date.parse(f.run_started_at), ended = f.run_over ? Date.parse(f.run_ended_at) : NaN;
+  set(S.fd.run, Number.isNaN(started) ? null : ((Number.isNaN(ended) ? Date.now() : ended) - started) / 1000);   // frozen once handed in
   S.fd.delivered.v.textContent = f.run_started_at ? fmtScu(f.delivered_scu) : "—";
   S.fd.done.v.textContent = f.run_started_at ? String(f.contracts_done) : "—";
   S.fd.earned.v.textContent = num(f.earned_auec) ? f.earned_auec.toLocaleString("en-US") : "—";
@@ -1975,12 +1975,15 @@ function renderQuantum(q, ok) {
   // Drive off, cooling down or state unknown: greyed out.
   const abort = st === "TRAVELING";                  // ABORT only once in quantum; aligning is when you engage
   const can = canPress("v_toggle_qdrive_engagement");
-  Q.engage.disabled = !can || !(abort || st === "IDLE" || st === "ALIGNING");
+  // ENGAGE only once aligned on a target and calibrated (100 %); ABORT while in quantum
+  const cal = get("calibration_percent"), calibrated = st === "ALIGNING" && num(cal) && cal >= 99.5;
+  Q.engage.disabled = !can || !(abort || calibrated);
   Q.engage.classList.toggle("abort", abort);
   Q.guard.classList.toggle("abort", abort && !Q.engage.disabled); Q.guard.classList.toggle("off", Q.engage.disabled);
   // greyed: say why on the key itself
   Q.engage.textContent = !Q.engage.disabled ? (abort ? "ABORT QT" : "ENGAGE QT")
-    : st === "OFF" ? "DRIVE OFF" : st === "COOLDOWN" ? "COOLDOWN" : !st ? "NO QT DATA" : !can ? "QT UNAVAILABLE" : "ENGAGE QT";
+    : st === "OFF" ? "DRIVE OFF" : st === "COOLDOWN" ? "COOLDOWN" : !st ? "NO QT DATA" : !can ? "QT UNAVAILABLE"
+    : st === "IDLE" ? "NO TARGET" : st === "ALIGNING" ? `CALIBRATING ${num(cal) ? Math.floor(cal) + "%" : ""}`.trim() : "ENGAGE QT";
   Q.engage.setAttribute("aria-label", (abort ? "Abort quantum travel" : "Engage quantum travel") +
     (Q.engage.disabled ? `, not available${st ? " (" + (states[st] || st).toLowerCase() + ")" : ""}` : ""));
 }

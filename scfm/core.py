@@ -238,6 +238,7 @@ class Core:
         self._missions_published = None
         self.flight = FlightLog()           # WP29: landed / airborne times of the game session
         self._flight_published = None
+        self._last_run: str | None = None   # start of the latest run, kept after it ends
         self._log_seen = False              # a Game.log was read before: another one is a restart
         self._recording, self._replay_file = recording, replay_file   # WP8
         self._mock = mock                    # the replay file is synthetic (mock mode)
@@ -489,6 +490,7 @@ class Core:
     def replay_loop(self) -> None:
         """Replay mode: the recording starts over, so does what it built."""
         self._tracker.reset()
+        self._last_run = None
         self._dest_name = None
         self.qt_fuel.abandon()
         self.flight.reset()
@@ -502,6 +504,16 @@ class Core:
         missions = self._missions_published or {}
         active = missions.get("active", [])
         started = min((m["accepted_at"] for m in active if m["accepted_at"]), default=None)
+        # once its last contract is handed in, the run stays shown until a new one is accepted
+        if started is None and self._last_run is None:
+            self._last_run = self._tracker.last_ended_accepted_at()
+        over = started is None and self._last_run is not None
+        if started is not None:
+            self._last_run = started
+        elif over:
+            started = self._last_run
+        ended_at = max((m["ended_at"] for m in missions.get("ended", [])
+                        if over and m.get("ended_at") and m["ended_at"] >= started), default=None)
         delivered, done = self._tracker.ended_since(started)
         landed_for = self.flight.landed_for(now)
         payload = {
@@ -510,6 +522,7 @@ class Core:
             "landed_for_s": None if landed_for is None else int(landed_for),
             "airborne_s": int(self.flight.airborne_s),
             "run_started_at": started,
+            "run_over": over, "run_ended_at": ended_at,
             # a telemetry-only entry is left out: it can repeat a contract that just ended
             "delivered_scu": delivered + (sum(m["scu_done"] for m in active
                                               if m["source"] == "log") if started else 0),
@@ -548,6 +561,7 @@ class Core:
         """Forget every tracked contract; the log is read on from its current end."""
         async with self._mission_lock:
             self._tracker.reset()
+            self._last_run = None
             self._dest_name = None
             if self._log_tail is not None:
                 try:
@@ -578,6 +592,7 @@ class Core:
                 self.flight.reset()
             self._log_seen = True
             self._tracker.reset()
+            self._last_run = None
             self._recorded_reset()
             self._log_path, self._log_tail = path, LogTail(path)
             self._log_caught_up = False
@@ -593,6 +608,7 @@ class Core:
         if reset:
             self.flight.reset()
             self._tracker.reset()
+            self._last_run = None
             self._recorded_reset()
             self._log_caught_up = False
         self._log_status = "ok"
@@ -615,6 +631,7 @@ class Core:
         if path is None and self._log_path is not None:
             self._log_path = self._log_tail = None
             self._tracker.reset()
+            self._last_run = None
             self._recorded_reset()
         self._log_status = status
         self._publish_missions()

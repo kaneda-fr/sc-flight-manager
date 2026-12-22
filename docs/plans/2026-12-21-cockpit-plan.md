@@ -839,8 +839,9 @@ the fallback.
 
 ## WP25 — the quantum button follows the drive
 
-ENGAGE QT is pressable when the drive is ready (`IDLE`) or aligning, and the game lists the action;
-it then has a brighter violet outline and glow. Only once in quantum travel (`TRAVELING`) does the
+ENGAGE QT is pressable only once aligned on a target with calibration complete (`ALIGNING`, 100 %),
+and the game lists the action; it then has a brighter violet outline and glow. Before that it is
+greyed and says NO TARGET (drive ready, no target) or CALIBRATING n%. Only once in quantum travel (`TRAVELING`) does the
 same toggle read ABORT QT, in red. Drive off, cooling down, unknown state or action unavailable: greyed out, and the
 aria-label says why.
 
@@ -855,7 +856,7 @@ gives the state).
 
 The QT key is a guarded launch key: taller (66 px), in a striped guard frame. ENGAGE QT is violet
 and glowing when the drive is ready; ABORT QT is red and pulses slowly (no pulse with reduced
-motion); greyed, the key says why: DRIVE OFF, COOLDOWN, NO QT DATA or QT UNAVAILABLE.
+motion); greyed, the key says why: DRIVE OFF, COOLDOWN, NO TARGET, CALIBRATING n%, NO QT DATA or QT UNAVAILABLE.
 
 ## WP27 — the HAUL bar shows the whole job
 
@@ -898,6 +899,11 @@ underneath.
   aUEC is every reward in Game.log this game session (`missions.totals.earned_auec`), not only the run's.
 
 The core publishes this as the hub key `flight_log` (`scfm/flight_log.py`), durations in whole seconds.
+
+**WP29 addendum — the last run stays.** Once the run's last contract is handed in, RUN (frozen at
+the hand-in), delivered and contracts done stay shown until a new contract is accepted
+(`flight_log.run_over`, `run_ended_at`). If the app read the log only after the hand-in, the run
+starts when the most recently ended contract was accepted.
 
 ## WP30 — the HAUL header gives the route's peak
 
