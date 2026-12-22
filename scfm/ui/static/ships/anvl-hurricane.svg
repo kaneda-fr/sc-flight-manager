@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="anvl-hurricane-title">
+  <title id="anvl-hurricane-title">Hurricane — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/anvl-hurricane/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 104 66 107 84 114 95 127 105 132 118 132 123 123 123 114 116 114 131 108 136 105
+    132 100 136 95 132 92 136 86 131 86 116 77 123 68 123 68 118 73 105 86 95 93 84 96 66Z
+    M100 91A5 5 0 1 1 100 101A5 5 0 1 1 100 91Z"/>
+</svg>

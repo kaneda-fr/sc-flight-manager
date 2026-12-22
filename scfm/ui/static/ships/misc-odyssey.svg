@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="misc-odyssey-title">
+  <title id="misc-odyssey-title">Odyssey — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/misc-odyssey/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 106 64 110 69 112 79 114 84 120 88 120 97 126 104 125 128 116 129 114 134 108 137
+    100 136 92 137 86 134 84 129 75 128 74 104 80 97 80 88 86 84 88 79 90 69 94 64Z M92
+    86H108V119H92Z"/>
+</svg>

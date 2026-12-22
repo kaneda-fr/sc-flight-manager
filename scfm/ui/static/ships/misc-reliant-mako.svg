@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="misc-reliant-mako-title">
+  <title id="misc-reliant-mako-title">Reliant Mako — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/misc-reliant-mako/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 106 66 108 77 113 80 116 86 128 86 131 94 130 103 119 105 115 112 115 130 109 136
+    100 136 91 136 85 130 85 112 81 105 70 103 69 94 72 86 84 86 87 80 92 77 94 66Z M100 68
+    105 74 105 86H95V74Z M125 94V101"/>
+</svg>

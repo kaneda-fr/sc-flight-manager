@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="anvl-liberator-title">
+  <title id="anvl-liberator-title">Liberator — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/anvl-liberator/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 122 62 124 78 127 82 127 108 124 112 124 136 117 138 112 135 100 135 88 135 83 138
+    76 136 76 112 73 108 73 82 76 78 78 62Z M83 68H117V99H83Z M85 104H115V128H85Z"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="gama-syulen-title">
+  <title id="gama-syulen-title">Syulen — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/gama-syulen/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 68 113 78 116 96 135 112 137 123 129 123 108 111 105 121 100 138 95 121 92 111 71 123
+    63 123 65 112 84 96 87 78Z M100 82 110 96 100 109 90 96Z"/>
+</svg>

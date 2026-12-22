@@ -804,15 +804,51 @@ stop order (leftmost unloads first; stations off the route last; without a route
 of the rows), separated by a gap. Inside a block there is one segment per commodity (contracts
 added together), coloured by commodity: a hash of the normalised name into ten fixed colours, grey
 when unknown. The same colours are on the material dots of the card and rows. Each block at least
-32 px wide has its stop number under it. CONTRACTS mode keeps contract colours and one run.
+32 px wide has its stop number on it, as a small dark tab at the block's start (chamfered corner, light
+digits; not the round list badge); the bar is 26 px tall in HAUL mode to hold it. CONTRACTS mode keeps contract colours and one run.
 
 **QUANTUM ring.** The hatched slice is the next leg only, off the top of the current level: the
 jump under way while aligning or travelling (`remaining_distance_m`), else the leg into the first
 pending route stop that is not where the player is; times the learned `fuel_per_gm`. Violet stripes
 at half opacity with a thin separator. More than the fuel aboard: the whole level is striped red
 and the percentage is red; less than 10 % left after the leg: the arc and percentage are amber. The
-percentage stays the current level. The "route n%" line under the ring and the on-foot route fuel
-bar stay whole-route figures.
+percentage stays the current level. The line under the ring gives the same leg ("next leg n% · m%
+left", same colours); the whole route's need moves to the maintenance screen (roadmap). The on-foot
+route fuel bar in HAUL stays a whole-route figure.
 
 **Header.** The ship title is the ship's name only ("C2 HERCULES"), without the manufacturer; the
 full name stays in the element's title and aria-label.
+
+## WP24 — ship silhouettes per model
+
+The centre of the SHIP view's shield display draws the current ship's model; WP15's hull type is
+the fallback.
+
+- **Drawings:** `scfm/ui/static/ships/<mfr>-<model>.svg` (223 files, PR 1): our own simplified top-view
+  line drawings, nose up, viewBox `50 50 100 100`. Most name FleetYards as their visual reference in
+  a comment. No game or marketing art is embedded.
+- **Mapping** (`scfm/ship_art.py`, published as `cargo.art`): an explicit, hand-checked table of
+  class name to file. A class not in it is tried again with its edition or livery suffixes stripped
+  (`_Collector_*`, `_Exec_*`, `_FW_25`, `_TSG`, `_BIS295x`, `_Showdown`, `_Display`,
+  `_CitizenCon2018`, `_Boarded_ShatteredBlade`, `_Pirate`, `_PU_AI_*`, `_Wikelo_*`); else `null`.
+  Without a drawing: ARGO CSV Cargo, Drake Mule, Greycat UTV, Tumbril Cyclone.
+- **Serving:** `GET /static/ships/<slug>.svg`, only for slugs in the table, behind the Host check.
+- **Cockpit:** fetched once per slug; only the paths' `d` data is inlined, filled like the generic
+  hull, 1.6 px non-scaling stroke, centred and scaled to stay inside the inner shield ring. No art,
+  or a fetch or parse error: the hull-type drawing. The aria-label is "Shields by face, <ship name>".
+
+## Roadmap (agreed, not built)
+
+- **FLIGHT DATA when landed.** Speed and altitude mean nothing on a pad, so the module shows instead:
+  time landed here, time on the current run (since the oldest active contract was accepted), flight
+  time this game session (airborne time, reset when the game restarts), and a run summary (SCU
+  delivered, contracts finished, aUEC earned from Game.log rewards). More can be added later.
+- **QUANTUM DRIVE as a maintenance screen when landed.** Repair from hull health; refuel for quantum
+  fuel: *needed* when the fuel aboard does not cover the next leg, or the legs up to the first route
+  station with a refuel service; *recommended* below 30 %. Hydrogen: recommended below 30 % only (no
+  consumption model). Countermeasures against the highest count seen this session (the game gives no
+  maximum). Each need shows whether the station here offers the service (UEX). Ammunition and
+  component health are not in the 5.0 telemetry and are not shown.
+- **Partial loading** of a pickup to fit the hold (WP22 keeps pickups whole).
+- **Music playlist control** (Spotify, for example) from the cockpit.
+

@@ -251,12 +251,18 @@
   .hbar i.red { background:repeating-linear-gradient(135deg, var(--red) 0 3px, #3A1216 3px 8px); }
   .hbar.hl i:not(.on) { opacity:.25; }
   .hbar b { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--hi); }
-  /* HAUL hold bar: a block per unload station (s = the gap between two), split by commodity, stop numbers under it */
+  /* HAUL hold bar: a block per unload station (s = the gap between two), split by commodity, stop number on it */
   .hbar.grp i { border-right:0; box-shadow:inset -1px 0 0 #02050A; }
   .hbar s { position:absolute; top:0; bottom:0; width:4px; transform:translateX(-50%); background:#0B1925; }
   .hload { flex:none; display:flex; flex-direction:column; gap:3px; }
   .hstops { position:relative; height:20px; }
   .hstops .rord { position:absolute; top:0; transform:translateX(-50%); min-width:20px; height:20px; border-radius:10px; font-size:14px; }
+  .hbar.grp { height:26px; }                 /* room for the stop number on each block */
+  /* stop number on its block: a dark HUD tab at the block's start, chamfered top-right, light tabular digits */
+  .hbar .bnum { position:absolute; top:3px; bottom:3px; margin-left:4px; padding:0 7px 0 6px; display:flex; align-items:center;
+                font-size:15px; font-weight:700; line-height:1; letter-spacing:.04em; font-variant-numeric:tabular-nums;
+                color:#E6F6FA; background:rgba(2,5,10,.74); border-left:2px solid #E6F6FA;
+                clip-path:polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%); z-index:1; pointer-events:none; }
   .hroute { flex:none; display:flex; align-items:center; gap:12px; min-height:32px; color:var(--violet); }
   .hroute .track { flex:1; position:relative; height:10px; border-radius:5px; overflow:hidden; background:#1D1736; }
   .hroute .track i { position:absolute; top:0; bottom:0; }
@@ -827,6 +833,58 @@ const HULLS = {   // nose up, centred at (100,100), inside the r=56 ring
   capital: "M100 62 L105 74 L107 94 L112 100 V118 L109 122 V138 H91 V122 L88 118 V100 L93 94 L95 74 Z",
 };
 
+/* ---------- per-model outlines (static/ships/<cargo.art>.svg); without one, the hull type above ---------- */
+const ART = new Map();   // slug -> the drawing's path data; undefined while loading, null if unusable
+const ART_R = 47;        // farthest point from the centre, inside the dashed inner ring (r=49)
+function loadArt(slug) {
+  if (ART.has(slug)) return;
+  ART.set(slug, undefined);
+  fetch(`/static/ships/${encodeURIComponent(slug)}.svg`)
+    .then(res => { if (!res.ok) throw new Error(res.status); return res.text(); })
+    .then(text => {
+      const doc = new DOMParser().parseFromString(text, "image/svg+xml");
+      if (doc.querySelector("parsererror")) throw new Error("bad svg");
+      const ds = [...doc.querySelectorAll("path")].map(p => p.getAttribute("d")).filter(Boolean);
+      ART.set(slug, ds.length ? ds : null);
+    })
+    .catch(() => ART.set(slug, null))
+    .finally(paintSilhouette);
+}
+// Only the `d` strings are taken from the file. Fills go under all strokes, then the whole drawing
+// is centred in the gauge and scaled to ART_R. False if nothing measurable was drawn.
+function drawArt(ds) {
+  const path = (d, attrs) => sv("path", { d, ...attrs });
+  const fills = ds.map(d => path(d, { fill: "#0E2A38", stroke: "none" }));
+  S.art.removeAttribute("transform");
+  S.art.replaceChildren(...fills, ...ds.map(d => path(d, { fill: "none", stroke: "#5FF3FF", "stroke-width": 1.6,
+    "stroke-linejoin": "round", "stroke-linecap": "round", "vector-effect": "non-scaling-stroke" })));
+  const points = fills.flatMap(p => {
+    const len = p.getTotalLength();
+    return len > 0 ? Array.from({ length: 201 }, (_, i) => p.getPointAtLength(len * i / 200)) : [];
+  });
+  if (!points.length) return false;
+  const mid = k => (Math.min(...points.map(p => p[k])) + Math.max(...points.map(p => p[k]))) / 2;
+  const x = mid("x"), y = mid("y"), far = Math.max(...points.map(p => Math.hypot(p.x - x, p.y - y)));
+  if (!(far > 0)) return false;
+  S.art.setAttribute("transform", `translate(106 106) scale(${ART_R / far}) translate(${-x} ${-y})`);
+  return true;
+}
+function paintSilhouette() {
+  const slug = snap.cargo?.art || null;
+  if (slug) loadArt(slug);
+  let ds = slug ? ART.get(slug) : null;
+  if ((S.art.dataset.slug || "") !== (ds ? slug : "")) {
+    if (ds && !drawArt(ds)) { ART.set(slug, null); ds = null; }
+    if (ds) S.art.dataset.slug = slug; else { delete S.art.dataset.slug; S.art.replaceChildren(); }
+  }
+  S.hull.style.display = ds ? "none" : "";
+  const hull = HULLS[snap.cargo?.hull] ? snap.cargo.hull : "generic";
+  if (S.hull.dataset.hull !== hull) { S.hull.dataset.hull = hull; S.hull.setAttribute("d", HULLS[hull]); }
+  const words = ds ? snap.cockpit?.values?.vehicle_name || snap.cargo.ship_name
+    : hull === "generic" ? "" : hull.replace(/^hauler_(\w+)$/, "$1 hauler").replace("_", " ");
+  S.art.ownerSVGElement.setAttribute("aria-label", "Shields by face" + (words ? `, ${words}` : ""));
+}
+
 /* ---------- top rail: vehicle (ship) or suit state (on foot), location, link ---------- */
 const R = {};
 (function buildRail() {
@@ -869,10 +927,11 @@ const S = {};
   svg.innerHTML = '<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#2A1F48"/><rect width="3" height="6" fill="#C8A6FF"/></pattern></defs>' +
     ticks(c, r + 18, 5, 72, "#1D4352") + mid.map((m, i) => `<path d="${arcD(c, r, m - 38, m + 38)}" fill="none" stroke="#10283A" stroke-width="13"/><path data-face="${i}" fill="none" stroke-width="13"/>`).join("") +
     `<circle cx="${c}" cy="${c}" r="${r - 16}" fill="none" stroke="#173544"/><circle cx="${c}" cy="${c}" r="${r - 34}" fill="none" stroke="#132C38" stroke-dasharray="2 4"/>` +
-    '<path data-hull="generic" d="' + HULLS.generic + '" transform="translate(1 1) scale(1.05)" fill="#0E2A38" stroke="#5FF3FF" stroke-width="1.6" vector-effect="non-scaling-stroke"/>';
+    '<path data-hull="generic" d="' + HULLS.generic + '" transform="translate(1 1) scale(1.05)" fill="#0E2A38" stroke="#5FF3FF" stroke-width="1.6" vector-effect="non-scaling-stroke"/><g data-art></g>';
   S.faces = [...svg.querySelectorAll("[data-face]")].map((p, i) => ({ p, i: +p.dataset.face, mid: mid[+p.dataset.face] }));
   S.faceR = r;
   S.hull = svg.querySelector("[data-hull]");
+  S.art = svg.querySelector("[data-art]");
   const sh = el("div", "shieldcol");
   S.shieldVals = ["FRONT", "REAR", "LEFT", "RIGHT"].map(l => { const v = el("span", "num"); sh.append(el("span", "lbl", l), v); return v; });
   S.shieldTotal = el("span", "num tot-l"); sh.append(el("span", "lbl tot-l", "TOTAL"), S.shieldTotal);
@@ -1452,10 +1511,12 @@ function paintHoldBar(P, D, order, res, needed) {
   if (inHaul) spans.slice(1).forEach(x => P.bar.append(at(el("s"), x.start)));
   const mark = capN == null ? null : basis > capN ? capN : res && res.peak_scu > acc ? res.peak_scu : null;
   if (mark != null && basis > 0) P.bar.append(at(el("b"), mark));
-  // the stop number under each block wide enough for it
-  const badges = spans.filter(x => x.stop && (x.end - x.start) / basis * P.bar.clientWidth >= 32)
-    .map(x => at(orderBadge({ n: x.stop.first }), (x.start + x.end) / 2));
-  P.marks.replaceChildren(...badges); P.marks.hidden = !badges.length;
+  // the stop number on each block wide enough for it
+  spans.filter(x => x.stop && (x.end - x.start) / basis * P.bar.clientWidth >= 32).forEach(x => {
+    const t = el("span", "bnum", String(x.stop.first)); t.setAttribute("aria-label", `Stop ${x.stop.first}`);
+    P.bar.append(at(t, x.start));
+  });
+  P.marks.replaceChildren(); P.marks.hidden = true;
 }
 
 /* ---------- DETAILS overlay (the WP9 page): hold, capacity override, session + RESET, contracts ---------- */
@@ -1704,12 +1765,7 @@ function renderShip(v, a, q, ok) {
   // the pressed button names the mode; text only for a mode without a button, or unknown
   const known = OPERATOR.some(([, value]) => value === v.operator_mode);
   show(S.opLabel, "operator_mode", known ? "" : v.operator_mode == null ? null : String(v.operator_mode).replaceAll("_", " "));
-  const hull = HULLS[snap.cargo?.hull] ? snap.cargo.hull : "generic";
-  if (S.hull.dataset.hull !== hull) {
-    S.hull.dataset.hull = hull; S.hull.setAttribute("d", HULLS[hull]);
-    const words = hull.replace(/^hauler_(\w+)$/, "$1 hauler").replace("_", " ");
-    S.hull.ownerSVGElement.setAttribute("aria-label", "Shields by face" + (hull === "generic" ? "" : `, ${words}`));
-  }
+  paintSilhouette();
   const faces = v.shield_faces || [];
   S.faces.forEach(({ p, mid, i }) => {   // arc length = face level, amber under 50%
     const x = faces.length === 4 ? Math.max(0, Math.min(1, faces[i])) : 0, col = x < .5 ? COL.amber : COL.cyan;

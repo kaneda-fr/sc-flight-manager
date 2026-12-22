@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="rsi-mantis-title">
+  <title id="rsi-mantis-title">Mantis — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/rsi-mantis/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 65 109 65 115 71 117 82 118 94 127 92 132 96 133 104 125 108 119 106 118 119 112 129
+    108 137 100 137 92 137 88 129 82 119 81 106 75 108 67 104 68 96 73 92 82 94 83 82 85 71 91
+    65Z M100 93A7 7 0 1 1 100 107A7 7 0 1 1 100 93Z"/>
+</svg>

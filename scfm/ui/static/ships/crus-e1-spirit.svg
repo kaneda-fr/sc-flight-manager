@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="crus-e1-spirit-title">
+  <title id="crus-e1-spirit-title">E1 Spirit — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/crus-e1-spirit/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 106 65 110 73 120 87 129 107 132 123 126 130 120 123 113 125 112 134 106 137 100
+    133 94 137 88 134 87 125 80 123 74 130 68 123 71 107 80 87 90 73 94 65Z M95 74H105V113H95Z"/>
+</svg>

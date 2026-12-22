@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="orig-400i-title">
+  <title id="orig-400i-title">400i — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/orig-400i/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 61Q107 74 111 91L118 103 131 111 133 121 124 127 119 134 109 136 100 139 91 136 81
+    134 76 127 67 121 69 111 82 103 89 91Q93 74 100 61Z M100 82C112 92 114 110 110 123Q100 135
+    90 123C86 110 88 92 100 82Z"/>
+</svg>

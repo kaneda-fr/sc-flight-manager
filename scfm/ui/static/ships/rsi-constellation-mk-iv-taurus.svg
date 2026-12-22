@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="rsi-constellation-mk-iv-taurus-title">
+  <title id="rsi-constellation-mk-iv-taurus-title">Constellation Mk IV Taurus — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/rsi-constellation-mk-iv-taurus/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 108 63 113 70 113 80 110 84 110 105 119 108 121 119 118 131 113 136 108 131 104
+    138 100 138 96 138 92 131 87 136 82 131 79 119 81 108 90 105 90 84 87 80 87 70 92 63Z M94
+    86H106V108H94Z"/>
+</svg>

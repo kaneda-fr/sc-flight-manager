@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="xnaa-nox-kue-title">
+  <title id="xnaa-nox-kue-title">Nox Kue — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/xnaa-nox-kue/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 106 65 107 76 105 90 106 97 111 104 114 116 110 132 105 136 100 138 95 136 90 132
+    86 116 89 104 94 97 95 90 93 76 94 65Z M100 82V102 M95 108H105L100 122Z"/>
+</svg>

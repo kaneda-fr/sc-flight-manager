@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="drak-vulture-title">
+  <title id="drak-vulture-title">Vulture — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/drak-vulture/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 100 109 94 113 66 116 63 125 63 125 98 122 105 122 114 127 116 127 131 120 134 116
+    131 112 137 100 138 88 137 84 131 80 134 73 131 73 116 78 114 78 105 75 98 75 63 84 63 87
+    66 91 94Z M100 104 105 109 104 117H96L95 109Z"/>
+</svg>

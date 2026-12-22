@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="mrai-fury-mx-title">
+  <title id="mrai-fury-mx-title">Fury MX — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/mrai-fury-mx/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 78 107 77 110 90 115 85 120 69 124 69 125 87 129 95 128 114 122 129 115 130 111 115
+    108 119 100 119 92 119 89 115 85 130 78 129 72 114 71 95 75 87 76 69 80 69 85 85 90 90 93
+    77Z M94 85H106V102H94Z M79 103H86 M114 103H121"/>
+</svg>

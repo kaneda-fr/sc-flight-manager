@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="vncl-mauler-destroyer-title">
+  <title id="vncl-mauler-destroyer-title">Mauler Destroyer — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/vncl-mauler-destroyer/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 73 107 78 113 92 115 80 111 63Q127 75 126 95L123 105 129 118 124 130 111 137 100 135
+    89 137 76 130 71 118 77 105 74 95Q73 75 89 63L85 80 87 92 93 78Z M100 82 108 103 104
+    122H96L92 103Z"/>
+</svg>

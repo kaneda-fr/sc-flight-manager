@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="aegs-sabre-raven-ex-title">
+  <title id="aegs-sabre-raven-ex-title">Sabre Raven EX — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/aegs-sabre-raven-ex/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 63 105 69 108 85 113 93 131 105 134 119 132 128 125 130 120 122 113 125 111 134 105
+    136 100 132 95 136 89 134 87 125 80 122 75 130 68 128 66 119 69 105 87 93 92 85 95 69Z
+    M100 76 107 99 104 114H96L93 99Z"/>
+</svg>

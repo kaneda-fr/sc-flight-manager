@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="espr-glaive-title">
+  <title id="espr-glaive-title">Glaive (Esperia replica) — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/espr-glaive/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 66 105 75 107 94 110 102 119 91 123 74 128 65 131 65 131 90 126 105 119 116 112 118
+    112 132 105 136 100 133 95 136 88 132 88 118 81 116 74 105 69 90 69 65 72 65 77 74 81 91
+    90 102 93 94 95 75Z M100 93Q108 103 100 113Q92 103 100 93Z"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="crus-genesis-title">
+  <title id="crus-genesis-title">Genesis Starliner — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/crus-genesis/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 63 104 70 106 81 114 84 118 87 115 93 108 93 111 109 139 127 140 134 131 132 117 125
+    109 127 106 136 100 137 94 136 91 127 83 125 69 132 60 134 61 127 89 109 92 93 85 93 82 87
+    86 84 94 81 96 70Z M97 77H103V106H97Z"/>
+</svg>

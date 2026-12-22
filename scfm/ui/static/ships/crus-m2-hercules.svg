@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="crus-m2-hercules-title">
+  <title id="crus-m2-hercules-title">M2 Hercules Starlifter — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/crus-m2-hercules/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 61 105 66 112 80 116 93 126 111 134 123 136 136 126 136 124 124 116 120 110 130 104
+    136 100 135 96 136 90 130 84 120 76 124 74 136 64 136 66 123 74 111 84 93 88 80 95 66Z
+    M100 73 107 88 100 95 93 88Z"/>
+</svg>

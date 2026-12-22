@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="aegs-sabre-peregrine-title">
+  <title id="aegs-sabre-peregrine-title">Sabre Peregrine — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/aegs-sabre-peregrine/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 105 68 108 81 115 96 130 112 136 121 133 125 123 124 118 119 112 129 105 136 100
+    133 95 136 88 129 82 119 77 124 67 125 64 121 70 112 85 96 92 81 95 68Z M100 74Q110 103
+    104 118H96Q90 103 100 74Z"/>
+</svg>

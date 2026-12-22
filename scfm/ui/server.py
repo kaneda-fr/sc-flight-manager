@@ -23,6 +23,7 @@ from scfm.auto_route import AutoRoute
 from scfm.cargo import CargoUnavailable
 from scfm.haul_route import RouteUnavailable, UexDistances
 from scfm.mission import MissionUnavailable
+from scfm.ship_art import SLUGS
 from scfm.telemetry.actions import ActionUnavailable
 
 STATIC = Path(__file__).parent / "static"
@@ -159,6 +160,13 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
     async def cockpit(_request):
         return web.FileResponse(STATIC / "cockpit.html")
 
+    async def ship_art(request):
+        slug = request.match_info["slug"]
+        if slug not in SLUGS:                        # never a path built from unchecked input
+            raise web.HTTPNotFound()
+        return web.FileResponse(STATIC / "ships" / f"{slug}.svg",
+                                headers={"Content-Type": "image/svg+xml"})
+
     async def status(_request):
         return web.json_response(hub.snapshot())
 
@@ -279,6 +287,7 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
 
     app = web.Application(middlewares=[_loopback_only])
     app.add_routes([web.get("/", page), web.get("/cockpit", cockpit),
+                    web.get("/static/ships/{slug}.svg", ship_art),
                     web.get("/api/status", status),
                     web.get("/api/events", events), web.post("/api/page", set_page),
                     web.post("/api/identify", identify), web.post("/api/ledmap", set_ledmap),

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="orig-600i-touring-title">
+  <title id="orig-600i-touring-title">600i Touring — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/orig-600i-touring/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62Q113 64 120 79L126 98 134 109 129 122Q116 136 100 138Q84 136 71 122L66 109 74 98 80
+    79Q87 64 100 62Z M100 84C108 89 112 104 108 115Q100 123 92 115C88 104 92 89 100 84Z"/>
+</svg>

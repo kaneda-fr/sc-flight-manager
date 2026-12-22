@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="misc-starfarer-gemini-title">
+  <title id="misc-starfarer-gemini-title">Starfarer Gemini — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/misc-starfarer-gemini/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 105 66 108 75 115 78 119 84 118 93 121 95 121 107 118 109 118 123 120 132 115 137
+    110 133 106 137 100 135 94 137 90 133 85 137 80 132 82 123 82 109 79 107 79 95 82 93 81 84
+    85 78 92 75 95 66Z M86 100H94V122H86Z M106 100H114V122H106Z"/>
+</svg>

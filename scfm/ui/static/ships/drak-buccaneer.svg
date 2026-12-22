@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="drak-buccaneer-title">
+  <title id="drak-buccaneer-title">Buccaneer — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/drak-buccaneer/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 61 105 67 107 82 113 85 116 83 121 83 122 90 135 95 135 104 122 109 120 123 114 124
+    113 117 108 119 105 134 100 137 95 134 92 119 87 117 86 124 80 123 78 109 65 104 65 95 78
+    90 79 83 84 83 87 85 93 82 95 67Z M100 71 104 81 103 92H97L96 81Z"/>
+</svg>

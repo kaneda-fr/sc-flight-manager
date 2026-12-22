@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="espr-talon-shrike-title">
+  <title id="espr-talon-shrike-title">Talon Shrike — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/espr-talon-shrike/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 106 70 112 76 122 74 129 80 125 89 134 110 138 127 136 132 126 114 118 106 110 109
+    109 131 105 135 100 129 95 135 91 131 90 109 82 106 74 114 64 132 62 127 66 110 75 89 71
+    80 78 74 88 76 94 70Z M100 68 105 82 100 96 95 82Z"/>
+</svg>

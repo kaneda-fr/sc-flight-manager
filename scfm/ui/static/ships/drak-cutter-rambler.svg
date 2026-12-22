@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="drak-cutter-rambler-title">
+  <title id="drak-cutter-rambler-title">Cutter Rambler — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/drak-cutter-rambler/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 106 64 112 73 117 84 124 84 125 95 119 100 118 119 122 133 118 137 112 130 107 136
+    100 136 93 136 88 130 82 137 78 133 82 119 81 100 75 95 76 84 83 84 88 73 94 64Z M94 68
+    106 68 111 77 107 85H93L89 77Z"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="drak-marauder-title">
+  <title id="drak-marauder-title">Marauder — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/drak-marauder/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 105 66 106 80 111 84 116 88 124 100 133 107 134 124 128 130 119 129 116 122 112
+    132 107 136 100 135 93 136 88 132 84 122 81 129 72 130 66 124 67 107 76 100 84 88 89 84 94
+    80 95 66Z M100 71 105 85 100 96 95 85Z"/>
+</svg>

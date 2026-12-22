@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="mrai-guardian-qi-title">
+  <title id="mrai-guardian-qi-title">Guardian QI — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/mrai-guardian-qi/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 68 107 73 109 87 113 90 119 78 120 65 125 63 128 68 127 84 122 95 124 107 126 119 123
+    131 115 135 111 127 109 132 105 137 100 135 95 137 91 132 89 127 85 135 77 131 74 119 76
+    107 78 95 73 84 72 68 75 63 80 65 81 78 87 90 91 87 93 73Z M100 81 106 92 100 103 94 92Z
+    M100 87V97"/>
+</svg>

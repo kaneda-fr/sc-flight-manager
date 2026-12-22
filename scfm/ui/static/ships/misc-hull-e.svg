@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="misc-hull-e-title">
+  <title id="misc-hull-e-title">Hull E — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/misc-hull-e/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 106 66 106 75 120 75 120 112 105 112 105 117 111 119 114 126 112 135 106 138 100
+    135 94 138 88 135 86 126 89 119 95 117 95 112 80 112 80 75 94 75 94 66Z M80 84H120 M80
+    94H120 M80 104H120"/>
+</svg>

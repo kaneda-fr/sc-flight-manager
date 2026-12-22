@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="cnou-mustang-gamma-title">
+  <title id="cnou-mustang-gamma-title">Mustang Gamma — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/cnou-mustang-gamma/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 106 69 109 84 117 88 130 106 133 116 129 125 122 120 114 110 116 128 113 134 106
+    134 104 137 100 133 96 137 94 134 87 134 84 128 86 110 78 120 71 125 67 116 70 106 83 88
+    91 84 94 69Z M100 70 105 80 103 91H97L95 80Z"/>
+</svg>

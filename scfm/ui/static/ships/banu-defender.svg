@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="banu-defender-title">
+  <title id="banu-defender-title">Defender — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/banu-defender/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 94Q106 95 110 101L117 93 123 73 128 62 134 63 130 84 125 96 115 108 112 126 107
+    136H93L88 126 85 108 75 96 70 84 66 63 72 62 77 73 83 93 90 101Q94 95 100 94Z M96
+    103H104L107 115 100 122 93 115Z"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="aegs-idris-p-title">
+  <title id="aegs-idris-p-title">Idris-P — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/aegs-idris-p/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 106 65 113 71 115 84 120 84 120 102 124 109 124 122 119 124 115 134 109 134 106
+    138 100 136 94 138 91 134 85 134 81 124 76 122 76 109 80 102 80 84 85 84 87 71 94 65Z M96
+    76H104V113H96Z"/>
+</svg>

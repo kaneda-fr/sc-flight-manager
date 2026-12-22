@@ -4,6 +4,7 @@ import json
 import pytest
 
 from aiohttp.test_utils import TestClient, TestServer
+from yarl import URL
 
 from scfm.ui.server import StatusHub, make_app
 
@@ -542,3 +543,37 @@ def test_the_running_app_publishes_the_automatic_route():
             await runner.cleanup()
 
     run(go())
+
+
+# ---- GET /static/ships/<slug>.svg ----
+
+def get_raw(path, headers=None):
+    async def go():
+        c = await client_for(StatusHub())
+        try:
+            r = await c.get(URL(path, encoded=True), headers=headers)
+            return r.status, r.content_type, await r.text()
+        finally:
+            await c.close()
+    return run(go())
+
+
+def test_a_mapped_ship_drawing_is_served():
+    status, ctype, body = get_raw("/static/ships/crus-c2-hercules.svg")
+    assert status == 200 and ctype == "image/svg+xml" and "<path" in body
+
+
+@pytest.mark.parametrize("path", [
+    "/static/ships/anvl-odin.svg",                   # a file no class maps to
+    "/static/ships/nope.svg",
+    "/static/ships/..%2Fcockpit.html",
+    "/static/ships/%2E%2E%2Fcockpit.svg",
+    "/static/ships/..%2Fships%2Fcrus-c2-hercules.svg",
+    "/static/cockpit.html",
+])
+def test_only_mapped_ship_drawings_are_served(path):
+    assert get_raw(path)[0] == 404
+
+
+def test_ship_drawings_keep_the_host_check():
+    assert get_raw("/static/ships/crus-c2-hercules.svg", {"Host": "evil.example:80"})[0] == 403

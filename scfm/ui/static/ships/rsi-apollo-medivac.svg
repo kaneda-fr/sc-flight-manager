@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="rsi-apollo-medivac-title">
+  <title id="rsi-apollo-medivac-title">Apollo Medivac — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/rsi-apollo-medivac/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 110 65 116 74 118 89 124 94 131 103 128 112 121 111 115 107 115 122 113 133 106
+    138 100 134 94 138 87 133 85 122 85 107 79 111 72 112 69 103 76 94 82 89 84 74 90 65Z M100
+    87V101 M93 94H107"/>
+</svg>

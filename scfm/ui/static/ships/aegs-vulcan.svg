@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="aegs-vulcan-title">
+  <title id="aegs-vulcan-title">Vulcan — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/aegs-vulcan/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 64 106 64 112 67 113 77 121 70 123 73 120 96 115 99 119 106 120 113 116 126 111 134
+    100 137 89 134 84 126 80 113 81 106 85 99 80 96 77 73 79 70 87 77 88 67 94 64Z M92
+    82H108V116H92Z"/>
+</svg>

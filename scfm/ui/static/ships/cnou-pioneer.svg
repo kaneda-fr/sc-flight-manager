@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="cnou-pioneer-title">
+  <title id="cnou-pioneer-title">Pioneer — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/cnou-pioneer/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 121 62 122 68 126 68 125 100 128 111 127 124 122 134 114 137 100 138 86 137 78 134
+    73 124 72 111 75 100 74 68 78 68 79 62Z M83 67H117V118H83Z"/>
+</svg>

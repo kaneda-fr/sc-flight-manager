@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="anvl-f7c-m-super-hornet-mk-i-title">
+  <title id="anvl-f7c-m-super-hornet-mk-i-title">F7C-M Super Hornet Mk I — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/anvl-f7c-m-super-hornet-mk-i/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 107 65 109 85 116 90 133 107 133 112 118 108 113 103 113 118 120 133 116 134 110
+    126 106 126 105 134 100 132 95 134 94 126 90 126 84 134 80 133 87 118 87 103 82 108 67 112
+    67 107 84 90 91 85 93 65Z M100 92A6 6 0 1 1 100 104A6 6 0 1 1 100 92Z M96 70H104V86H96Z"/>
+</svg>

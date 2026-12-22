@@ -13,6 +13,7 @@ import math
 from pathlib import Path
 
 from .hull import hull_of
+from .ship_art import art_of
 
 MAX_SCU = 100_000
 LOG_LENGTH = 10
@@ -131,6 +132,7 @@ class CargoBook:
         return {"class_name": self._current, "ship_name": hold.ship_name,
                 "capacity_scu": capacity, "capacity_source": source,
                 "hull": hull_of(self._current, capacity),
+                "art": art_of(self._current),
                 "loaded_scu": hold.loaded,
                 "over_capacity": capacity is not None and hold.loaded > capacity,
                 "log": [dict(entry) for entry in hold.log]}

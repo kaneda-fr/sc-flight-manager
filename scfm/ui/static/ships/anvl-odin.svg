@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="anvl-odin-title">
+  <title id="anvl-odin-title">Odin — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/anvl-odin/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 61 103 64 105 78 111 87 114 100 115 106 117 111 116 121 111 127 107 135 100 138 93
+    135 89 127 84 121 83 111 85 106 86 100 89 87 95 78 97 64Z M100 76 105 103 100 125 95 103Z"/>
+</svg>

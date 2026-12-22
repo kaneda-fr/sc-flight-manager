@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="aegs-reclaimer-title">
+  <title id="aegs-reclaimer-title">Reclaimer — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/aegs-reclaimer/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 110 66 112 77 126 79 129 85 128 90 119 90 119 96 124 96 124 105 114 108 113 127
+    108 137 100 138 92 137 87 127 86 108 76 105 76 96 81 96 81 90 72 90 71 85 74 79 88 77 90
+    66Z M94 69H106V81H94Z M95 96H105V113H95Z"/>
+</svg>

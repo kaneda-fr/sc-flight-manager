@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="drak-caterpillar-title">
+  <title id="drak-caterpillar-title">Caterpillar — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/drak-caterpillar/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M94 62H105V96H115V90L122 84H125V103L132 110V127L127 137H119L116 130H107L104 136H96L94
+    129H86L83 134H73L70 127V109L74 104H85L90 99V62Z M90 73H105 M90 83H105 M90 93H105 M117
+    108H125V124H117Z"/>
+</svg>

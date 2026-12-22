@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="gama-hyun-title">
+  <title id="gama-hyun-title">Hyūn — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/gama-hyun/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 116 66 124 77 130 67 133 69 130 90 125 96 121 122 112 137H88L79 122 75 96 70 90 67
+    69 70 67 76 77 84 66Z M86 72 100 67 114 72 108 86H92Z"/>
+</svg>

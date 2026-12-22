@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="aegs-redeemer-title">
+  <title id="aegs-redeemer-title">Redeemer — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/aegs-redeemer/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 108 69 111 78 115 82 119 79 122 72 125 73 124 102 120 104 115 97 111 103 108 120
+    112 129 112 136 107 133 100 130 93 133 88 136 88 129 92 120 89 103 85 97 80 104 76 102 75
+    73 78 72 81 79 85 82 89 78 92 69Z M100 71 105 86 100 96 95 86Z"/>
+</svg>

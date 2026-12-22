@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="rsi-aurora-mk-ii-title">
+  <title id="rsi-aurora-mk-ii-title">Aurora Mk II — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/rsi-aurora-mk-ii/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 63 106 68 110 87 133 115 135 123 130 128 123 125 114 111 110 113 107 125 103 126 102
+    138 100 139 98 138 97 126 93 125 90 113 86 111 77 125 70 128 65 123 67 115 90 87 94 68Z
+    M100 71 105 85 100 96 95 85Z"/>
+</svg>

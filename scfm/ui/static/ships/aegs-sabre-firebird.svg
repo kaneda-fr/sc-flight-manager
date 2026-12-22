@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="aegs-sabre-firebird-title">
+  <title id="aegs-sabre-firebird-title">Sabre Firebird — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/aegs-sabre-firebird/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 105 68 108 84 118 98 132 115 138 124 130 125 123 122 116 133 109 134 100 137 91
+    134 84 133 77 122 70 125 62 124 68 115 82 98 92 84 95 68Z M100 78 108 106 105 123H95L92
+    106Z"/>
+</svg>

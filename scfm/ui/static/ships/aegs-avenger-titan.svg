@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="aegs-avenger-titan-title">
+  <title id="aegs-avenger-titan-title">Avenger Titan — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/aegs-avenger-titan/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 63 105 69 110 85 116 94 135 122 135 127 121 127 115 133 110 133 108 137 105 137 100
+    133 95 137 92 137 90 133 85 133 79 127 65 127 65 122 84 94 90 85 95 69Z M100 72Q104 80 104
+    90L100 95 96 90Q96 80 100 72Z"/>
+</svg>

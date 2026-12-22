@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="rsi-constellation-mk-iv-andromeda-title">
+  <title id="rsi-constellation-mk-iv-andromeda-title">Constellation Mk IV Andromeda — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/rsi-constellation-mk-iv-andromeda/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 108 64 111 69 115 73 115 81 111 86 110 101 120 104 121 115 121 126 117 131 110 131
+    108 137 100 137 92 137 90 131 83 131 79 126 79 115 80 104 90 101 89 86 85 81 85 73 89 69
+    92 64Z M95 66H105L108 77 103 82H97L92 77Z"/>
+</svg>

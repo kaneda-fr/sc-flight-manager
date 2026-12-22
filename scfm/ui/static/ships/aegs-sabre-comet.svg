@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="aegs-sabre-comet-title">
+  <title id="aegs-sabre-comet-title">Sabre Comet — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/aegs-sabre-comet/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 63 106 70 109 86 114 90 120 101 134 123 133 128 128 127 116 114 119 129 115 132 109
+    125 106 133 100 130 94 133 91 125 85 132 81 129 84 114 72 127 67 128 66 123 80 101 86 90
+    91 86 94 70Z M100 70 105 79 103 92H97L95 79Z"/>
+</svg>

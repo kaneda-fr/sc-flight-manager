@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="misc-starlite-title">
+  <title id="misc-starlite-title">Starlite — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/misc-starlite/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 63 107 64 114 74 118 87 119 99 123 107 124 126 118 131 110 134 100 137 90 134 82 131
+    76 126 77 107 81 99 82 87 86 74 93 64Z M88 96 92 90H108L112 96V124H88Z"/>
+</svg>

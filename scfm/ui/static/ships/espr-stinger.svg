@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="espr-stinger-title">
+  <title id="espr-stinger-title">Stinger (Esperia replica) — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/espr-stinger/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 65 105 75 112 83Q117 81 130 72L140 69Q143 88 129 106L116 115 112 130 105 135 100 126
+    95 135 88 130 84 115 71 106Q57 88 60 69L70 72Q83 81 88 83L95 75Z M100 77Q109 92 100 108Q91
+    92 100 77Z"/>
+</svg>

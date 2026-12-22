@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="drak-clipper-title">
+  <title id="drak-clipper-title">Clipper — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/drak-clipper/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 65 104 68 105 88 118 94 135 104 136 108 122 106 112 103 113 115 109 120 105 118 104
+    134 100 136 96 134 95 118 91 120 87 115 88 103 78 106 64 108 65 104 82 94 95 88 96 68Z
+    M100 75 104 87 100 94 96 87Z"/>
+</svg>

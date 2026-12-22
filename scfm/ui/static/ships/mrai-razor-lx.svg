@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="mrai-razor-lx-title">
+  <title id="mrai-razor-lx-title">Razor LX — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/mrai-razor-lx/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 63 106 66 106 77 111 82 112 95 117 106 122 105 127 115 126 119 118 118 114 123 111
+    134 107 137 100 135 93 137 89 134 86 123 82 118 74 119 73 115 78 105 83 106 88 95 89 82 94
+    77 94 66Z M100 75Q106 85 105 95L100 105 95 95Q94 85 100 75Z"/>
+</svg>

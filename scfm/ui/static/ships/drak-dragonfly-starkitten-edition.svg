@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="drak-dragonfly-starkitten-edition-title">
+  <title id="drak-dragonfly-starkitten-edition-title">Dragonfly Star Kitten Edition — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/drak-dragonfly-starkitten-edition/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 76 104 76 105 85 108 85 108 65 113 65 114 90 111 98 105 102 105 116 112 116 113 131
+    108 135 104 131 100 130 96 131 92 135 87 131 88 116 95 116 95 102 89 98 86 90 87 65 92 65
+    92 85 95 85 96 76Z M100 85V103"/>
+</svg>

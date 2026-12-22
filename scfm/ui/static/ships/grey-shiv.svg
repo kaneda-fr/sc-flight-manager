@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="grey-shiv-title">
+  <title id="grey-shiv-title">Shiv — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/grey-shiv/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M101 62 110 67 114 82 116 88 123 94 126 84H132L135 96 128 103 126 113 119 130 113
+    136H105L100 130 92 135 85 132 81 117 74 109 66 106 66 99 75 93 81 97 91 90 91 72Z M95
+    69H105L109 85 100 91 92 85Z"/>
+</svg>

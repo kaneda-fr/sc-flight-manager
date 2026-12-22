@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="gama-railen-title">
+  <title id="gama-railen-title">Railen — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/gama-railen/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 109 65 115 70 127 74 135 87 137 97 131 103 120 104 117 116 111 131 105 137 100 134
+    95 137 89 131 83 116 80 104 69 103 63 97 65 87 73 74 85 70 91 65Z M100 72 109 92 103
+    120H97L91 92Z"/>
+</svg>
