@@ -631,7 +631,7 @@ breadcrumb and the lamp.
 
 | Module | Width | Content |
 |---|---|---|
-| SHIELDS · HULL · FUEL | 500 | master mode; shield ring (arc length = face level, amber under 50%, WP15 silhouette) with FRONT/REAR/LEFT/RIGHT/TOTAL beside it; HULL, HYDROGEN, QUANTUM rings; operator mode buttons |
+| SHIP STATUS | 500 | master mode; shield ring (arc length = face level, amber under 50%, WP15 silhouette) with FRONT/REAR/LEFT/RIGHT/TOTAL beside it; HULL, HYDROGEN, QUANTUM rings; operator mode buttons |
 | POWER CORE / ROLE | 380 | boost ring and the 9 power rows / the 4 role buttons (was JOB PAGE) and SEM LEDs |
 | FLIGHT DATA | 330 | speed, altitude, radar alt, vert speed, g-force tiles with client-side trend lines (last 48 samples, one per 0.5 s, not stored), heading tape |
 | QUANTUM DRIVE / CAUTION | 380 | destination, ETA/LEFT/DONE, SPOOL, CALIBRATION, ENGAGE QT / 10 lamps, 5×2 |
@@ -715,3 +715,20 @@ else the first route stop) comes first and is outlined (violet for the QT target
 a tapped station can be focused with a way back (⌖ QT / ⌖ AUTO). With a route shown the rows keep the
 visit order and carry the order badge, flight time and services. Rows are 64 px (84 px with a route),
 names 22 px, totals 28 px. This supersedes the WP10/A2 focus card with LOAD/UNLOAD sub-columns.
+
+## WP18 — the next stop shows its materials again
+
+WP17 went too far: it also dropped what to load and unload at the next stop. The focused station
+(quantum target, else where you are, else the first route stop, or the station tapped) is again a
+card in the left column, with LOAD and UNLOAD sub-columns listing each commodity and its amount
+(contract colour dot). The other destinations stay big rows in the right column, in visit order when
+a route is shown. The contract list stays out of HAUL (CONTRACTS and DETAILS keep it). This replaces
+the WP17 outlined focus row.
+
+## WP19 — quantum travel bar, fixed caution lamps, SHIP STATUS
+
+- QUANTUM DRIVE: the travel is one 16 px bar (fill = progress) under the ETA (38 px) and the distance
+  left (24 px, right-aligned); the DONE % text is gone, the bar is the progress. QUANTUM takes the
+  column height CAUTION leaves.
+- CAUTION: lamps are a fixed 64 px tall in a 5 × 2 grid instead of stretching to the column height.
+- Module 1 is titled SHIP STATUS (was SHIELDS · HULL · FUEL).

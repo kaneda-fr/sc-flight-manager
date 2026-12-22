@@ -137,16 +137,21 @@
   .qt .lbl { color:#8E7BB8; }
   .qdest { display:flex; align-items:flex-start; gap:10px; font-size:21px; font-weight:600; line-height:1.2; color:#E6DAFF; min-height:26px; }
   .qdest span { min-width:0; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
-  .qstats { display:flex; align-items:flex-end; gap:26px; }
-  .qstats .num { display:block; font-size:22px; color:#E6DAFF; white-space:nowrap; }
-  .qstats .num.eta { font-size:38px; line-height:38px; }
+  /* quantum travel: ETA and distance left over one thick bar (the bar is the progress, no % text) */
+  .qtrav { display:flex; flex-direction:column; gap:8px; }
+  .qtrav .kv { display:flex; align-items:baseline; gap:12px; }
+  .qtrav .num { font-size:24px; color:#E6DAFF; white-space:nowrap; }
+  .qtrav .num.eta { font-size:38px; line-height:38px; }
+  .qtrav .left { margin-left:auto; }
+  .qtrav .qbar, .qtrav .qbar > div { height:16px; border-radius:4px; }
+  .qtrav .qbar > div { transition:width .4s linear; }
   .qbars { display:flex; gap:14px; } .qbars > div { flex:1; min-width:0; }
   .qbar { height:6px; border-radius:3px; background:#1D1736; }
   .qbar > div { height:6px; width:0; border-radius:3px; background:var(--violet); box-shadow:0 0 5px #C8A6FF88; }
   .qunl { display:flex; align-items:center; gap:8px; font-size:16px; color:var(--green); white-space:nowrap; overflow:hidden; }
   .qunl .num { font-size:22px; color:#9CF0C3; }
   .btn.engage { min-height:54px; font-size:20px; }
-  .grid.ann { flex:1; min-height:0; grid-template-columns:repeat(5, minmax(0,1fr)); grid-auto-rows:1fr; gap:5px; }
+  .grid.ann { flex:none; grid-template-columns:repeat(5, minmax(0,1fr)); grid-auto-rows:64px; gap:6px; }   /* fixed lamp size: QUANTUM takes the rest */
   .ann .lamp { font-size:15px; }
 
   /* ---------- mission ---------- */
@@ -269,13 +274,10 @@
   .sideh { height:34px; display:flex; align-items:center; gap:8px; }
   .sidet { margin-left:auto; font-size:26px; color:var(--hi); }
   .side.load .sidet { color:#FFD08A; } .side.unload .sidet { color:#9CF0C3; }
-  /* HAUL is destinations only (no material lines), so its rows can be big */
+  /* HAUL: the next stop's card (its materials) on the left, the other destinations as big rows on the right */
   .hbody.two .srow { height:64px; font-size:22px; }
   .hbody.two .srow .tot .num { font-size:28px; }
   .hbody.two .srow.routed { height:84px; }
-  .srow.focus { box-shadow:inset 0 0 0 1px var(--cyan); background:#0E2A38; }
-  .srow.focus.qt { box-shadow:inset 0 0 0 1px var(--violet); }
-  .srow.focus.here { box-shadow:inset 0 0 0 1px var(--green); }
   .mline { height:42px; display:flex; align-items:center; gap:8px; border-top:1px solid #16303D; min-width:0; }
   .mline.faded { opacity:.4; }
   .mname { flex:1; min-width:0; font-size:17px; line-height:20px; color:var(--ink); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
@@ -809,7 +811,7 @@ const S = {};
 (function buildShip() {
   const root = $("view-ship");
   // MFD-01 SHIELDS, HULL, FUEL
-  const m1 = mfd(root, "500px", "SHIELDS · HULL · FUEL"); S.m1 = m1;
+  const m1 = mfd(root, "500px", "SHIP STATUS"); S.m1 = m1;
   S.master = el("div", "grid"); S.master.style.gridTemplateColumns = "repeat(3,minmax(0,1fr))";
   S.masterBtns = MASTER.map(([l, , a]) => { const b = btn(l, a); b.style.fontSize = "16px"; S.master.append(b); return b; });
   const radar = el("div", "shields");
@@ -866,7 +868,8 @@ const S = {};
   // MFD-04 QUANTUM DRIVE, then CAUTION
   const col4 = el("div", "col"); root.append(col4);
   S.q = mkQuantum(col4);
-  const m5 = mfd(col4, "", "CAUTION"); m5.sec.style.flex = "1"; S.cw = el("span", "pill"); m5.head.append(S.cw);
+  S.q.sec.style.flex = "1";
+  const m5 = mfd(col4, "", "CAUTION"); m5.sec.style.flex = "none"; S.cw = el("span", "pill"); m5.head.append(S.cw);
   S.ann = el("div", "grid ann");
   S.annNodes = ANN.map(([, l]) => { const d = el("div", "lamp"), t = el("i"); d.append(el("b", null, l), t); d.setAttribute("role", "img"); S.ann.append(d); return [d, t]; });
   m5.body.append(S.ann);
@@ -893,16 +896,16 @@ function semLeds() {
 function mkQuantum(parent) {                        // QT fuel is not here: it is the QUANTUM ring in module 1
   const m = mfd(parent, "", "QUANTUM DRIVE", "v qt"), pill = el("span", "pill"); m.head.append(pill);
   const dest = el("div", "qdest"), dv = el("span"); dest.append(qtIco(24), dv); dest.title = "Destination";
-  const st = el("div", "qstats");
-  const cell = (l, cls) => { const c = el("div"), v = el("span", "num" + (cls ? " " + cls : "")); c.append(el("span", "lbl", l), v); st.append(c); return v; };
-  const eta = cell("ETA", "eta"), dist = cell("LEFT"), pc = cell("DONE");
+  const st = el("div", "qtrav"), row = el("div", "kv"), eta = el("span", "num eta"), dist = el("span", "num left");
+  const tb = el("div", "qbar"), pc = el("div"); tb.append(pc); tb.setAttribute("role", "progressbar"); tb.setAttribute("aria-label", "Quantum travel");
+  row.append(el("span", "lbl", "ETA"), eta, dist); st.append(row, tb);
   const bars = el("div", "qbars");
   const bar = l => { const w = el("div"), r = el("div", "kv"), v = el("span", "num"), b = el("div", "qbar"), f = el("div"); v.style.color = "#E6DAFF"; r.append(el("span", "lbl", l), v); b.append(f); w.append(r, b); bars.append(w); return { v, f }; };
   const spool = bar("SPOOL"), cal = bar("CALIBRATION");
   const unl = el("div", "qunl"); unl.hidden = true;
   const engage = btn("ENGAGE QT", null, "qtb engage"); engage.onclick = () => trigger(engage, "v_toggle_qdrive_engagement");
   m.body.append(dest, st, bars, unl, engage);
-  return { pill, dv, eta, dist, pc, spool, cal, unl, engage };
+  return { sec: m.sec, pill, dv, eta, dist, pc, tb, spool, cal, unl, engage };
 }
 
 /* ---------- ON FOOT view ---------- */
@@ -1172,7 +1175,43 @@ function autoFocus(st, qn, remembered) {
   if (st.length && st[0].stop) return st[0];
   return st.find(s => normName(s.place) === normName(lastHaulPlace)) || st.find(s => sameName(s.place, remembered)) || st[0] || null;
 }
-function haulBody(P, D, qn, st, autoS) {              // destinations only: one row per station, the focus first
+function matLine(x) {                                // contract dot, commodity, amount ("?" when unknown)
+  const r = el("div", "mline" + (hlC && x.mid !== hlC ? " faded" : ""));
+  const d = el("i", "dot"); d.style.setProperty("--lc", x.col);
+  const name = el("span", "mname", x.commodity || "—");
+  if (!x.commodity) name.classList.add("unk");
+  r.append(d, name, el("span", "num mamt", x.scu == null ? "?" : fmtScu(x.scu)));
+  return r;
+}
+function sideCol(kind, items, total, shown) {        // LOAD (left) or UNLOAD (right) sub-column of the next-stop card
+  const c = el("div", "side " + kind), h = el("div", "sideh");
+  h.append(ico(kind));
+  if (total != null && items.length > 1) h.append(el("span", "num sidet", total));   // one line: its amount is the total
+  c.append(h);
+  items.slice(0, shown).forEach(x => c.append(matLine(x)));
+  if (items.length > shown) c.append(el("div", "more", `+${items.length - shown} more`));
+  return c;
+}
+function focusCard(s, qn, manual, nRows, autoS) {
+  const qt = qn && sameName(s.place, qn), here = isHere(s.place);
+  const card = el("div", "fc" + (qt ? " qt" : here ? " here" : ""));
+  const h = el("div", "fch");
+  h.append(...(s.stop ? [orderBadge(s.stop)] : []), ...chips(s, qn), el("span", "disp sname grow", s.place));
+  if (s.stop) h.append(el("span", "rtime fix", flightTxt(s.stop)), serviceIcons(s.stop));
+  const sides = el("div", "sides");
+  if (s.pickups.length) sides.append(sideCol("load", s.pickups, loadTxt(s), nRows));       // an empty side gives its width to the other
+  if (s.deliveries.length) sides.append(sideCol("unload", s.deliveries, s.unloadN > 0 ? fmtScu(s.unloadN) : null, nRows));
+  sides.classList.toggle("one", sides.children.length < 2);
+  if (manual) {                                      // back to the automatic focus (the quantum target when one is set)
+    const b = el("button", "btn qtb fcback", qn ? "⌖ QT" : "⌖ AUTO"); b.type = "button";
+    b.setAttribute("aria-label", autoS ? `Focus ${qn ? "the quantum target" : "automatically"}: ${autoS.place}` : "Back to automatic focus");
+    b.onclick = () => { focusManual = null; render(); };
+    h.append(b);
+  }
+  card.append(h, sides);
+  return card;
+}
+function haulBody(P, D, qn, st, autoS) {              // next stop with what to load and unload there, the other destinations beside it
   const un = D.unplaced, body = P.body;
   body.className = "hbody two";
   const left = el("div"), right = el("div");
@@ -1182,30 +1221,17 @@ function haulBody(P, D, qn, st, autoS) {              // destinations only: one 
   if (!st.length) { left.append(el("div", "note", un.length ? "Loads pending · station not given (see CONTRACTS)" : "Nothing left to load or unload")); return; }
   const man = focusManual ? st.find(s => s.place === focusManual) : null;
   if (focusManual && !man) focusManual = null;
-  const f = man || autoS;
-  const order = f && !f.stop ? [f, ...st.filter(s => s !== f)] : st;   // a route keeps its visit order
-  const row = s => {
-    const r = stationRow(s, qn, autoS, D);
-    if (s === f) {
-      r.classList.add("focus"); if (qn && sameName(s.place, qn)) r.classList.add("qt"); else if (isHere(s.place)) r.classList.add("here");
-      if (man && man !== autoS) {                     // back to the automatic focus (the quantum target when one is set)
-        const b = el("button", "btn qtb fcback", qn ? "⌖ QT" : "⌖ AUTO"); b.type = "button";
-        b.setAttribute("aria-label", autoS ? `Focus ${qn ? "the quantum target" : "automatically"}: ${autoS.place}` : "Back to automatic focus");
-        b.onclick = e => { e.stopPropagation(); focusManual = null; render(); };
-        r.append(b);
-      }
-    }
-    return r;
-  };
-  if (f && f.stop) { left.className = right.className = "rlist"; }   // a route is never cut short: it scrolls
-  let shown = order.length;
-  const draw = () => {
-    const vis = order.slice(0, shown), h = Math.ceil(vis.length / 2), rest = order.length - shown;
-    left.replaceChildren(...vis.slice(0, h).map(row));
-    right.replaceChildren(...vis.slice(h).map(row), ...(rest > 0 ? [el("div", "more", `+${rest} more station${rest > 1 ? "s" : ""}`)] : []));
-  };
-  draw();
-  if (!(f && f.stop)) while (shown > 1 && (overflows(left) || overflows(right))) { shown--; draw(); }
+  const f = man || autoS || st[0], others = st.filter(s => s !== f);   // a route keeps its visit order
+  let lines = Math.max(f.pickups.length, f.deliveries.length);
+  const drawCard = () => left.replaceChildren(focusCard(f, qn, !!man && man !== autoS, lines, autoS));
+  drawCard();
+  while (lines > 1 && overflows(left)) { lines--; drawCard(); }
+  let shown = others.length;
+  const drawOthers = () => right.replaceChildren(...others.slice(0, shown).map(s => stationRow(s, qn, autoS, D)),
+    ...(others.length > shown ? [el("div", "more", `+${others.length - shown} more station${others.length - shown > 1 ? "s" : ""}`)] : []));
+  drawOthers();
+  if (f.stop) right.className = "rlist";             // a route is never cut short: it scrolls
+  else while (shown > 0 && overflows(right)) { shown--; drawOthers(); }
 }
 function endedGlyph(e) { return e.status === "complete" ? ["✓", "var(--green)"] : e.status === "failed" ? ["✕", "var(--red)"] : ["⊘", "var(--amber)"]; }
 function shortTitle(c) {                             // the parsed rank and size are shown as their own fields
@@ -1675,7 +1701,8 @@ function renderQuantum(q, ok) {
   const p = get("progress_percent");
   set(Q.eta, "eta_seconds", get("time_remaining"));
   set(Q.dist, "remaining_distance_m", get("distance_remaining"));
-  set(Q.pc, "progress", p == null ? null : p + "%");
+  Q.pc.style.width = (na("progress") || !num(p) ? 0 : Math.max(0, Math.min(100, p))) + "%";
+  Q.tb.setAttribute("aria-valuenow", num(p) ? p : 0);
   const md = snap.missions && snap.missions.status === "ok" ? snap.missions.destination : null;
   Q.unl.hidden = !md || !num(md.scu) || haulActive();   // with a cargo contract the HAUL panel shows it
   if (md && num(md.scu)) {   // unload icon + amount, no unit text
