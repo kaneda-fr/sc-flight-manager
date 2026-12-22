@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
-from scfm.mission import scu_progress
+from scfm.mission import classify, scu_progress
 
 from scfm.gamelog.events import (Accepted, Ended, Event, Leg, Marker, MissionTag,
                                  ObjectiveState, Reward)
@@ -13,6 +13,9 @@ MAX_ENDED_SHOWN = 10
 MAX_ENDED_KEPT = 200
 REWARD_WINDOW_S = 5.0
 MIN_MATCH = 3
+# From the title, English only: "Senior Rank - Medium Cargo Haul".
+_SIZE = re.compile(r"\b(extra[\s-]+large|small|medium|large)\b(?=.*\b(?:cargo|haul))", re.I)
+_RANK = re.compile(r"\b([a-z]+)\s+rank\b", re.I)
 
 
 def _norm(name: str | None) -> str:
@@ -37,6 +40,13 @@ def _giver(generator: str | None) -> str | None:
     return generator.split("_")[0] or None
 
 
+def _title_info(title: str) -> dict:
+    """{size, rank} as the title states them, else None. `size` is the contract type."""
+    size, rank = _SIZE.search(title), _RANK.search(title)
+    return {"size": " ".join(re.split(r"[\s-]+", size.group(1))).title() if size else None,
+            "rank": rank.group(1).title() if rank else None}
+
+
 def _num(value: float):
     return int(value) if value == int(value) else value
 
@@ -49,6 +59,12 @@ class _Leg:
         self.done_scu: float = 0
         self.total: float | None = None
         self.completed = False
+        self.said: int | None = None             # order in which its text was first announced
+        self.source: _Leg | None = None          # drop-off: the pickup it is listed under
+
+    @property
+    def goods(self) -> str | None:
+        return self.commodity or (self.source.commodity if self.source else None)
 
     @property
     def done(self) -> bool:
@@ -63,7 +79,10 @@ class _Leg:
     def public(self) -> dict:
         total = self.total
         done = total if (self.done and total is not None) else self.done_scu
-        return {"id": self.id, "action": self.action, "commodity": self.commodity,
+        source = {} if self.source is None else {
+            "from_pickup": self.source.id,
+            **({"commodity_inferred": True} if self.commodity is None else {})}
+        return {"id": self.id, "action": self.action, "commodity": self.goods, **source,
                 "place": self.place,
                 "scu_done": _num(done) if total is not None else None,
                 "scu_total": _num(total) if total is not None else None, "done": self.done}
@@ -119,17 +138,59 @@ class _Mission:
         return [leg for leg in self.legs.values() if leg.action == "dropoff"]
 
 
+def _attach(legs: list[_Leg]) -> None:
+    """Lists each announced drop-off under the nearest "Collect" announced before it (of the
+    same goods, when the drop-off names its own). The game shows them nested in that order."""
+    collects: list[_Leg] = []
+    for leg in legs:
+        leg.source = None
+    for leg in sorted((leg for leg in legs if leg.said is not None), key=lambda leg: leg.said):
+        if leg.action == "pickup":
+            if leg.commodity is not None:
+                collects.append(leg)
+        else:
+            leg.source = next((p for p in reversed(collects)
+                               if leg.commodity in (None, p.commodity)), None)
+
+
 def _pickup_lines(leg: _Leg, undone: int, drops: list[_Leg]) -> list[tuple]:
-    """(commodity, scu) an undone pickup leg loads; (None, None) when the game does not say."""
+    """(commodity, scu) an undone pickup leg loads; (None, None) when the game does not say.
+    `drops` are the contract's drop-offs, `undone` its open pickups with none listed under."""
     if leg.total is not None:                    # a "Collect n/m SCU" text gave its own numbers
         return [(leg.commodity, leg.remaining())]
+    own = [d for d in drops if d.source is leg]
+    if own:
+        if any(d.total is None and not d.done for d in own):
+            return [(leg.commodity, None)]
+        return [(leg.commodity, sum(d.remaining() for d in own))]
+    drops = [d for d in drops if d.source is None]        # the rest is under another pickup
     if undone != 1 or not drops or any(d.total is None and not d.done for d in drops):
         return [(None, None)]
     needed: dict = {}
     for d in drops:
         if d.remaining() > 0:
-            needed[d.commodity] = needed.get(d.commodity, 0) + d.remaining()
+            needed[d.goods] = needed.get(d.goods, 0) + d.remaining()
     return list(needed.items())
+
+
+def _loads(leg: _Leg, undone: int, drops: list[_Leg]) -> list[dict]:
+    """A pickup leg's `loads`: what is still to load, or its own numbers once done. A leg with
+    its own total ("Collect n/m SCU") also says how much of it is loaded (`scu_done`)."""
+    own = [d for d in drops if d.source is leg]
+    totals = {}
+    if leg.total is None and own and all(d.total is not None for d in own):
+        totals = {"scu_total": _num(sum(d.total for d in own))}
+    if not leg.done:
+        lines = _pickup_lines(leg, undone, drops)
+    elif totals:
+        lines = [(leg.commodity, totals["scu_total"])]
+    elif leg.commodity is not None or leg.total is not None:
+        lines = [(leg.commodity, leg.total)]
+    else:
+        lines = []
+    loaded = {} if leg.total is None else {"scu_done": _num(leg.total if leg.done else leg.done_scu)}
+    return [{"commodity": c, "scu": None if scu is None else _num(scu), **totals, **loaded}
+            for c, scu in lines]
 
 
 def _stations(entries: list, matched: set, progress: dict | None) -> dict:
@@ -145,7 +206,7 @@ def _stations(entries: list, matched: set, progress: dict | None) -> dict:
         for leg in legs:
             if leg.action == "dropoff" and leg.remaining() > 0:
                 lines = station(leg.place or "Unknown")["deliveries"]
-                key = (out["id"], color, leg.commodity)
+                key = (out["id"], color, leg.goods)
                 lines[key] = lines.get(key, 0) + leg.remaining()
     # Where the tracked "Collect ... from <place>" applies; never to one of several candidates.
     collect = progress["place"] if progress and progress["action"] == "collect" else None
@@ -158,12 +219,16 @@ def _stations(entries: list, matched: set, progress: dict | None) -> dict:
         undone = [leg for leg in legs if leg.action == "pickup" and not leg.done]
         hint = collect if out["id"] == collect_id and not any(
             _norm(leg.place) == _norm(collect) for leg in undone) else None
+        open_count = sum(not any(d.source is leg for d in drops) for leg in undone)
         for leg in undone:
             place = leg.place
             if place is None and hint:
                 place, hint = hint, None
+            loads = [(c, scu) for c, scu in _pickup_lines(leg, open_count, drops) if scu != 0]
+            if not loads:
+                continue
             lines = station(place)["pickups"] if place else unplaced
-            for commodity, scu in _pickup_lines(leg, len(undone), drops):
+            for commodity, scu in loads:
                 key = (out["id"], color, commodity)
                 lines[key] = None if scu is None else scu + (lines.get(key) or 0)
 
@@ -190,6 +255,7 @@ class Tracker:
         self._missions: dict[str, _Mission] = {}
         self._objective_owner: dict[str, str] = {}       # objective id -> mission id
         self._last_ended: _Mission | None = None
+        self._said = 0
 
     def _mission(self, mission_id: str) -> _Mission:
         return self._missions.setdefault(mission_id, _Mission(mission_id))
@@ -254,7 +320,11 @@ class Tracker:
         if leg is None:
             return
         was_done = leg.done
-        leg.done_scu, leg.total = e.done, e.total
+        if leg.said is None:
+            self._said += 1
+            leg.said = self._said
+        if e.total is not None:
+            leg.done_scu, leg.total = e.done, e.total
         leg.commodity = e.commodity or leg.commodity
         leg.place = e.place or leg.place
         self._record_pickup(leg, was_done, where)
@@ -290,31 +360,38 @@ class Tracker:
             if progress:
                 leg = _Leg("telemetry-objective",
                            "pickup" if progress["action"] == "collect" else "dropoff")
-                leg.done_scu, leg.total = progress["done"], progress["total"]
+                leg.done_scu, leg.total = progress["done"] or 0, progress["total"]
                 leg.commodity, leg.place = progress["commodity"], progress["place"]
                 legs.append(leg)
             entries.append(self._entry(f"telemetry:{tracked.get('contract_id') or tracked_title}",
                                        tracked_title or "Tracked contract", tracked.get("giver"),
-                                       "cargo" if legs else "other", None, None, "telemetry", legs))
+                                       "cargo" if legs and (progress["total"] is not None
+                                       or classify(tracked_title, None) == "cargo") else "other",
+                                       None, None, "telemetry", legs))
         active_out, by_place, dests = [], {}, []
         t_total = t_done = t_remaining = 0
         for color, (out, legs) in enumerate(entries):
             out["legs"] = []
+            drops = [leg for leg in legs if leg.action == "dropoff"]
+            undone = sum(leg.action == "pickup" and not leg.done
+                         and not any(d.source is leg for d in drops) for leg in legs)
             for leg in legs:
                 item = leg.public()
                 item["color"] = color
+                if leg.action == "pickup":
+                    item["loads"] = _loads(leg, undone, drops)
                 left = leg.remaining() if leg.action == "dropoff" else 0
                 item["share"] = round(left / capacity, 4) if (
                     leg.action == "dropoff" and capacity) else None
                 out["legs"].append(item)
                 if left > 0:
                     place = by_place.setdefault(leg.place or "Unknown", {})
-                    entry = place.setdefault(leg.commodity or "Unknown", [0, set()])
+                    entry = place.setdefault(leg.goods or "Unknown", [0, set()])
                     entry[0] += left
                     entry[1].add(out["id"])
                     if destination and _same_place(destination, leg.place):
                         dests.append({"mission_id": out["id"], "title": out["title"],
-                                      "color": color, "commodity": leg.commodity or "Unknown",
+                                      "color": color, "commodity": leg.goods or "Unknown",
                                       "scu": _num(left)})
             t_total, t_done, t_remaining = (t_total + out["scu_total"], t_done + out["scu_done"],
                                             t_remaining + out["scu_remaining"])
@@ -365,10 +442,12 @@ class Tracker:
 
     @staticmethod
     def _entry(mission_id, title, giver, kind, contract, accepted_at, source, legs):
+        _attach(legs)
         drops = [leg for leg in legs if leg.action == "dropoff"]
         total = sum(leg.total or 0 for leg in drops)
         remaining = sum(leg.remaining() for leg in drops)
         return ({"id": mission_id, "title": title, "giver": giver, "kind": kind,
+                 **_title_info(title),
                  "contract": contract, "accepted_at": accepted_at, "source": source,
                  "legs": [], "scu_total": _num(total), "scu_done": _num(total - remaining),
                  "scu_remaining": _num(remaining)}, legs)

@@ -103,6 +103,13 @@ def _p(done, total, action=None, commodity=None, place=None):
     ("Deliver 1,200/2,400 SCU of Titanium to HUR-L1", _p(1200, 2400, "deliver", "Titanium", "HUR-L1")),
     ("Deliver 4/6 SCU to Area18", _p(4, 6, "deliver", None, "Area18")),
     ("deliver 12 / 46 scu of Gold to Lorville", _p(12, 46, "deliver", "Gold", "Lorville")),
+    # 4.x/5.0 contracts: the collect line has no count, lines end with a full stop
+    ("Collect Quartz from MIC-L1 Shallow Frontier Station.",
+     _p(None, None, "collect", "Quartz", "MIC-L1 Shallow Frontier Station")),
+    ("Deliver 0/127 SCU to Everus Harbor.", _p(0, 127, "deliver", None, "Everus Harbor")),
+    ("Deliver 0/9 SCU of Waste to Area18.", _p(0, 9, "deliver", "Waste", "Area18")),
+    ("Collect 3/5 boxes from Area18", None),
+    ("Go and collect the data from the wreck", None),
     ("Load 3/8 SCU", _p(3, 8)),                       # SCU without a known verb
     ("Deliver 3/5 boxes to Area18", None),            # boxes are not SCU
     ("Scan the beacon at OM-3", None),

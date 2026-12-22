@@ -142,6 +142,21 @@
   .lg.sel, .seg.sel { box-shadow:inset 0 0 0 2px var(--hi); }
   .lg.sel { background:#153F4A; }
   .dim-others .lg:not(.sel) { opacity:.45; }
+  /* WP13 contract legs: PICKUP / DELIVER, a station row and its material lines */
+  .lg.pst, .lg.pmat { width:100%; border:none; font-family:inherit; text-align:left; }
+  div.lg.pst, div.lg.pmat, .lg.pst:disabled { cursor:default; }
+  .lg.pmat { height:44px; padding-left:40px; border-top:1px solid #10283A; }
+  .lg.pmat:not(.done) .grow { color:var(--ink); }
+  .lg.done .val { color:var(--dim); }
+  .ptail.ok { font-size:24px; color:var(--green); }
+  .ptail.col { width:60px; text-align:right; }
+  .tag.size, .crow .tag.size { color:var(--cyan); border:1px solid #2A7A86; line-height:20px; padding:0 6px; align-self:center; }
+  .psec { flex:none; padding:4px 8px 0; }
+  .hp .psec { font-size:16px; }
+  .hp .lg.pst { height:48px; font-size:18px; }
+  .hp .lg.pmat { height:42px; font-size:17px; }
+  .hp .lg .val { color:var(--hi); }
+  .hp .lg.done .val { color:var(--dim); }
   #details .more, .hp .more { font-size:16px; color:var(--amber); line-height:22px; }
   .note { font-size:16px; letter-spacing:.06em; color:var(--dim); padding:6px 2px; }
   .seg { height:100%; border:none; padding:0; margin:0; cursor:pointer; background:var(--lc); border-right:2px solid #02050A; min-width:0; }
@@ -177,6 +192,7 @@
   #details .cinput { height:56px; font-size:22px; }
   /* HAUL panel (WP10): no unit text, load/unload icons, station rows 48px, material lines 42px (not tappable), numbers >= 22px, body >= 16px */
   .ico { flex:none; display:block; }
+  .pmatn { color:var(--dim); }   /* material name sharing a station row (WP13) */
   .hp { gap:8px; }
   .hp .mh { padding-bottom:6px; gap:8px; }
   .tgl { display:flex; gap:4px; flex:none; }
@@ -221,22 +237,17 @@
   .fch .fcback { min-height:48px; margin-right:-6px; padding:0 16px; font-size:18px; }
   .srow { flex:none; height:48px; display:flex; align-items:center; gap:10px; padding:0 10px; border:none; font:inherit; color:var(--ink); text-align:left;
           cursor:pointer; background:#0C1F2B; box-shadow:inset 0 0 0 1px var(--line); }
-  .srow:focus-visible, .lrow:focus-visible, .crow:focus-visible { outline:2px solid var(--cyan); outline-offset:-2px; }
+  .srow:focus-visible, .lg:focus-visible, .crow:focus-visible { outline:2px solid var(--cyan); outline-offset:-2px; }
   .tots { flex:none; display:flex; gap:14px; }
   .tot { display:flex; align-items:center; gap:5px; }
   .tot .num { font-size:24px; color:var(--hi); }
   .unpl { flex:none; height:56px; display:flex; align-items:center; gap:10px; padding:0 10px; background:#1A1408; box-shadow:inset 0 0 0 1px #8A5E1C; }
   .unpl.faded { opacity:.4; }
   .unpl .lmat { color:#FFD08A; letter-spacing:.04em; }
-  .lrow { width:100%; display:flex; align-items:center; gap:10px; border:none; font:inherit; color:var(--ink); text-align:left; background:none; cursor:pointer; }
-  .lrow { height:56px; padding:0 10px; border-top:1px solid #10283A; }
-  .lrow:disabled { cursor:default; } .lrow.done { opacity:.5; }
   .lt { display:flex; flex-direction:column; min-width:0; gap:1px; }
   .lt > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .cti { font-size:19px; color:var(--hi); letter-spacing:.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .lplace { font-size:18px; color:var(--hi); }
   .lmat { font-size:16px; color:var(--dim); }
-  .lamt { flex:none; font-size:22px; color:var(--hi); }
   .rew { font-size:22px; color:var(--green); white-space:nowrap; }
   /* CONTRACTS view: a one-line hold hero so all 10 active contracts (the game's cap) fit without scrolling */
   .hp.compact .hfree { font-size:32px; line-height:34px; }
@@ -937,34 +948,14 @@ function haulBody(P, D, qn) {
   draw();
   while (overflows(body) && steps.find(fn => fn())) draw();
 }
-function legLine(g, c, D) {                          // CONTRACTS view leg: icon · station / material · done/total
-  const pick = g.action === "pickup";
-  let place = g.place || null, comm = g.commodity || null, amt;
-  if (pick) {
-    const mine = [...D.stations.flatMap(s => s.pickups.filter(p => p.mid === c.id).map(p => ({ ...p, place: s.place }))), ...D.unplaced.filter(p => p.mid === c.id)];
-    const open = arr(c.legs).filter(x => x && x.action === "pickup" && !x.done).length;
-    if (!g.done && open === 1 && mine.length) {
-      const at = mine.find(p => p.place);
-      if (!place && at) place = at.place;
-      if (!comm) comm = [...new Set(mine.map(p => p.commodity).filter(Boolean))].join(", ") || null;
-      amt = mine.every(p => p.scu != null) ? fmtScu(mine.reduce((a, p) => a + p.scu, 0)) : "?";
-    } else amt = g.done ? "✓" : "?";
-  } else amt = num(g.scu_total) ? `${fmtScu(g.scu_done || 0)}/${fmtScu(g.scu_total)}` : "?";
-  const r = el("button", "lrow" + (g.done ? " done" : "")); r.type = "button";
-  const t = el("span", "lt grow"), a = el("span", "lplace", place || "Station not given"), b = el("span", "lmat", comm || "—");
-  if (!place) a.classList.add("unk");
-  t.append(a, b); r.append(ico(pick ? "load" : "unload"), t, el("span", "num lamt", amt));
-  if (place) r.onclick = () => { const st = D.stations.find(s => sameName(s.place, place)), autoS = autoFocus(D.stations, qtName());
-    focusManual = st && st !== autoS ? st.place : null; setHaulMode("haul"); };
-  else r.disabled = true;
-  return r;
-}
 function endedGlyph(e) { return e.status === "complete" ? ["✓", "var(--green)"] : e.status === "failed" ? ["✕", "var(--red)"] : ["⊘", "var(--amber)"]; }
 function contractTitle(c) {                          // title, with the "via telemetry" tag under it
   const t = el("span", "lt grow"); t.append(el("span", "disp cti", c.title || "—"));
   if (c.source === "telemetry") t.append(el("span", "tag", "via telemetry"));
   return t;
 }
+const sizeTag = c => c.size ? el("span", "tag size", String(c.size).toUpperCase()) : "";   // the contract type, from its title
+const giverLine = c => [c.giver, c.rank, c.kind && c.kind !== "cargo" && String(c.kind).replaceAll("_", " ")].filter(Boolean).join(" · ");
 function toUnload(c) { const w = el("span", "tot"); w.append(ico("unload"), el("span", "num", num(c.scu_remaining) ? fmtScu(c.scu_remaining) : "—")); return w; }
 function reward(x) {                                 // only logged when a contract ends today
   const w = el("span", "num rew", num(x.reward_auec) ? fmtAuec(x.reward_auec) : "— aUEC");
@@ -973,7 +964,7 @@ function reward(x) {                                 // only logged when a contr
 }
 function contractRow(c, ci) {
   const r = el("button", "crow"); r.type = "button"; r.style.setProperty("--lc", colorOf(c, ci));
-  r.append(contractTitle(c), toUnload(c), reward(c));
+  r.append(contractTitle(c), sizeTag(c), toUnload(c), reward(c));
   r.onclick = () => openContract(c.id);
   return r;
 }
@@ -985,11 +976,13 @@ function endedRow(e) {
 function contractDetail(P, c, ci, D) {
   const body = P.body, old = body.querySelector(".legs"), top = old && old.dataset.id === String(c.id) ? old.scrollTop : 0;
   const back = el("button", "btn chf back", "◂ ALL CONTRACTS"); back.type = "button"; back.onclick = () => openContract(null);
-  const head = el("div", "chead"), t = contractTitle(c), right = el("span", "tot"), gv = el("span", "lmat", c.giver || "—");
+  const head = el("div", "chead"), t = contractTitle(c), right = el("span", "tot"), gv = el("span", "lmat", giverLine(c) || "—");
   t.insertBefore(gv, t.children[1] || null);
-  right.append(reward(c)); head.append(t, right);
+  right.append(sizeTag(c), reward(c)); head.append(t, right);
   const legs = el("div", "legs"); legs.dataset.id = String(c.id); legs.style.setProperty("--lc", colorOf(c, ci));
-  legs.append(...arr(c.legs).filter(Boolean).map(g => legLine(g, c, D)));
+  const focus = st => !st.place ? null : () => { const s = D.stations.find(x => sameName(x.place, st.place)), autoS = autoFocus(D.stations, qtName());
+    focusManual = s && s !== autoS ? s.place : null; setHaulMode("haul"); };
+  legs.append(...legNodes(c, D, { onStation: focus, onLine: () => null }));
   body.className = "hbody";
   body.replaceChildren(back, head, legs);
   legs.scrollTop = top;
@@ -1107,32 +1100,98 @@ function pack(cols, items, noun) {
   };
   if (!run(false)) run(true);
 }
-function legRow(g, color, cap) {
-  const pick = g.action === "pickup", id = g.id != null;
-  const d = el("div", "lg" + (g.done ? " done" : "") + (id && isSel([g.id]) ? " sel" : ""));
-  const i = ico(pick ? "load" : "unload"); if (g.done) i.style.opacity = ".45";
-  d.append(i, el("span", "grow", [g.commodity, g.place].filter(Boolean).join(" · ") || (pick ? "Station not given" : "—")));
-  if (!pick && num(g.scu_total)) {
-    const q = el("span", "num val fix", `${fmtScu(g.scu_done || 0)}/${fmtScu(g.scu_total)}`); if (g.done) q.style.color = "var(--dim)";
-    d.append(q);
-    const sh = g.done ? "" : pctTxt(legShare(g, cap));
-    if (cap) { const p = el("span", "num meta fix", sh); p.style.cssText = "width:60px;text-align:right"; d.append(p); }
-  } else if (pick && g.done) { const q = el("span", "fix", "✓"); q.style.cssText = "font-size:24px;color:var(--green)"; d.append(q); }
-  if (id) d.onclick = () => selectLegs([g.id]);
-  return d;
+/* ---------- contract legs by action then station (WP13): one builder for DETAILS and the HAUL detail ---------- */
+function legRows(c, D) {                             // flat list: a station row, then its material lines
+  const legs = arr(c.legs).filter(Boolean), rows = [];
+  // A lone open pickup with no place may have one from the backend (tracked "Collect ... from <place>").
+  const open = legs.filter(g => g.action === "pickup" && !g.done);
+  const at = open.length === 1 && !open[0].place ? D.stations.find(s => s.pickups.some(p => p.mid === c.id)) : null;
+  ["pickup", "dropoff"].forEach(action => {
+    const stations = new Map();                      // same match as the backend's _norm, first spelling kept
+    legs.filter(g => g.action === action).forEach(g => {
+      const place = g.place || (at && g === open[0] ? at.place : null), key = normName(place);
+      if (!stations.has(key)) stations.set(key, { action, place, legs: [] });
+      stations.get(key).legs.push(g);
+    });
+    stations.forEach(st => {
+      const lines = [];
+      st.legs.forEach(g => {
+        if (action !== "pickup") return lines.push({ st, g });
+        const loads = arr(g.loads).filter(Boolean);
+        (loads.length ? loads : [{ commodity: g.commodity, scu: g.scu_total }]).forEach(load => lines.push({ st, g, load }));
+      });
+      if (lines.length === 1) rows.push({ ...lines[0], one: true });   // one material: station and material share a row
+      else rows.push({ st }, ...lines);
+    });
+  });
+  return rows;
 }
-function contractCard(c, ci, cap, shown) {
-  const color = colorOf(c, ci), legs = arr(c.legs);
+// o: { limit, cap, share (keep a % column), sel, onStation(st), onLine(g) }. Returns the section labels and first `limit` rows.
+function legNodes(c, D, o) {
+  const out = []; let section = null;
+  const row = (cls, tap, done, sel) => {
+    const d = el(tap ? "button" : "div", "lg " + cls + (done ? " done" : "") + (sel ? " sel" : ""));
+    if (tap) { d.type = "button"; d.onclick = tap; }
+    return d;
+  };
+  const tail = (d, done, text) => {                  // share % or the green ✓
+    if (!o.share && !done) return;
+    const t = el("span", "num fix ptail" + (done ? " ok" : " meta"), done ? "✓" : text || "");
+    if (o.share) t.classList.add("col");
+    d.append(t);
+  };
+  const amount = (g, load, pick) => {
+    const own = num(g.scu_total) ? `${fmtScu(g.scu_done || 0)}/${fmtScu(g.scu_total)}` : null;   // progress, when the game gives it
+    if (pick && (g.done || !own)) { const n = num(load.scu) ? load.scu : g.scu_total; return num(n) ? fmtScu(n) : "—"; }
+    return own || "—";
+  };
+  legRows(c, D).slice(0, o.limit).forEach(({ st, g, load, one }) => {
+    const pick = st.action === "pickup";
+    if (st.action !== section) { section = st.action; out.push(el("div", "lbl psec", pick ? "PICKUP" : "DELIVER")); }
+    if (one) {
+      const ids = st.legs.map(x => x.id).filter(x => x != null), done = st.legs.every(x => x.done);
+      const d = row("pst", o.onStation(st, ids), done, o.sel && ids.length > 0 && ids.every(id => selIds.includes(id)));
+      const i = ico(pick ? "load" : "unload"); if (done) i.style.opacity = ".45";
+      const name = el("span", "grow" + (st.place ? "" : " unk"), st.place || "Station not given yet");
+      name.append(el("span", "pmatn", " · " + ((pick ? load.commodity : g.commodity) || "Cargo")));
+      d.append(i, name, el("span", "num val fix", amount(g, load, pick)));
+      tail(d, g.done, !pick && o.cap ? pctTxt(legShare(g, o.cap)) : "");
+      out.push(d);
+      return;
+    }
+    if (!g) {
+      const done = st.legs.every(x => x.done), ids = st.legs.map(x => x.id).filter(x => x != null);
+      const d = row("pst", o.onStation(st, ids), done, o.sel && ids.length > 0 && ids.every(id => selIds.includes(id)));
+      const i = ico(pick ? "load" : "unload"); if (done) i.style.opacity = ".45";
+      d.append(i, el("span", "grow" + (st.place ? "" : " unk"), st.place || "Station not given yet"));
+      if (!pick && !done) {
+        const known = st.legs.filter(x => !x.done && num(x.scu_total));
+        d.append(el("span", "num val fix", known.length ? fmtScu(known.reduce((a, x) => a + remOf(x), 0)) : "—"));
+      }
+      tail(d, done);
+      out.push(d);
+      return;
+    }
+    const d = row("pmat", !pick && g.id != null && o.onLine(g), g.done, o.sel && g.id != null && isSel([g.id]));
+    d.append(el("span", "grow", (pick ? load.commodity : g.commodity) || "Cargo"), el("span", "num val fix", amount(g, load, pick)));
+    tail(d, g.done, !pick && o.cap ? pctTxt(legShare(g, o.cap)) : "");
+    out.push(d);
+  });
+  return out;
+}
+function contractCard(c, ci, D, shown) {
+  const color = colorOf(c, ci), rows = legRows(c, D).length;
   const card = el("div", "ct"); card.style.setProperty("--lc", color);
   const r1 = el("div", "hrow"), left = el("span", "num val fix");
   if (num(c.scu_remaining)) { left.style.cssText = "display:flex;align-items:center;gap:6px"; left.append(ico("unload"), fmtScu(c.scu_remaining)); }
-  r1.append(dot(color), el("span", "disp ttl grow", c.title || "—"), left);
+  r1.append(dot(color), el("span", "disp ttl grow", c.title || "—"), sizeTag(c), left);
   const r2 = el("div", "hrow meta");
-  r2.append(el("span", "grow", [c.giver, c.kind && String(c.kind).replaceAll("_", " ")].filter(Boolean).join(" · ")));
+  r2.append(el("span", "grow", giverLine(c)));
   if (c.source === "telemetry") r2.append(el("span", "tag", "via telemetry"));
   if (num(c.scu_total) && c.scu_total > 0) r2.append(el("span", "num fix", `${fmtScu(c.scu_done || 0)}/${fmtScu(c.scu_total)}`));
-  card.append(r1, r2, ...legs.slice(0, shown).map(g => legRow(g, color, cap)));
-  if (legs.length > shown) card.append(el("div", "more legs-cut", `+${legs.length - shown} more legs`));
+  const pick = ids => ids.length ? () => selectLegs(ids) : null;
+  card.append(r1, r2, ...legNodes(c, D, { limit: shown, cap: D.capN, share: !!D.capN, sel: true, onStation: (st, ids) => pick(ids), onLine: g => pick([g.id]) }));
+  if (rows > shown) card.append(el("div", "more legs-cut", `+${rows - shown} more line${rows - shown > 1 ? "s" : ""}`));
   return card;
 }
 function renderDetails() {
@@ -1143,7 +1202,8 @@ function renderDetails() {
   H.sig = sig;
   const active = D.active, ended = okLog ? arr(mi.ended) : [], tot = D.tot, capN = D.capN, over = D.over, lg = D.legs;
   const msg = !mi ? "Waiting for mission data" : LOG_MSG[D.status] || (okLog ? "" : "Mission data unavailable");
-  selIds = selIds.filter(id => lg.some(x => x.g.id === id));
+  const legIds = new Set(active.flatMap(c => arr(c.legs).map(g => g && g.id)));   // a station selects pickups and done legs too
+  selIds = selIds.filter(id => legIds.has(id));
   $("details").classList.toggle("dim-others", selIds.length > 0);
   H.capLbl.textContent = over ? "OVER CAPACITY" : "FREE";
   H.free.textContent = !okLog || D.free == null ? "—" : over ? `OVER BY ${fmtScu(Math.abs(D.free))}` : fmtScu(D.free);
@@ -1179,7 +1239,7 @@ function renderDetails() {
   H.cols.forEach(c => c.replaceChildren());
   if (!okLog) H.cols[0].append(emptyNote(msg, "var(--amber)"));
   else if (!active.length) H.cols[0].append(emptyNote("No active contracts"));
-  else pack(H.cols, active.map((c, i) => ({ size: arr(c.legs).length, build: k => contractCard(c, i, capN, k) })), "contract");
+  else pack(H.cols, active.map((c, i) => ({ size: legRows(c, D).length, build: k => contractCard(c, i, D, k) })), "contract");
 }
 
 /* ---------- view tabs ---------- */

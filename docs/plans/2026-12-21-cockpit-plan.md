@@ -169,7 +169,7 @@ Hauling objectives carry their SCU in the HUD text: "Deliver 0/46 SCU of <goods>
 and "Collect 12/46 SCU of <goods> from <place>" (format seen in CIG's telemetry viewer, which
 also treats digits as "any number", and in community tools). `mission.scu_progress` reads
 `{done, total, action, commodity, place}` from a stop's text (commas allowed, English only,
-None otherwise). Each stop gains `scu`; the contract gains `scu: {deliver, collect}` summed
+None otherwise). 4.x/5.0 contracts read differently, see WP13. Each stop with a count gains `scu`; the contract gains `scu: {deliver, collect}` summed
 over its stops (each `{done, total}` or null), or null when no stop counts SCU. The screen
 shows SCU delivered / left with a bar, SCU collected, and the SCU of each stop.
 
@@ -194,6 +194,7 @@ line that no longer matches is ignored, never guessed.
 | marker | `<CLocalMissionPhaseMarker::CreateMarker> … missionId [<id>], generator name [<gen>], contract [<contract>], contractDefinitionId[<def>], objectiveId [<obj>]` | giver from `<gen>` (`Covalex_Hauling` → "Covalex"), kind from `<contract>` (`HaulCargo_`/`*_Hauling` → cargo), objective ids (`pickup_<uuid>_<n>` / `dropoff_<uuid>_<n>`) |
 | comms tags | `SendCommsNotification <tags> - … - Mission: [<id>]` | `Missions.MissionType.<Type>` when present |
 | leg | `Added notification "New Objective: Deliver <done>/<total> SCU of <commodity> to <place>: " … MissionId: [<id>], ObjectiveId: [<obj>]` | delivery leg; a later notice with the same objective id updates `done` (partial delivery) |
+| collect | `Added notification "New Objective: Collect <commodity> from <place>.: " …` | pickup leg with no count (4.x/5.0, see WP13) |
 | leg text update | `<CMissionLogEntry::UpdateActiveObjective> … id=<obj>, … [Text=<text>]` | same parse when the text is a `Deliver …/… SCU` line |
 | objective state | `<ObjectiveUpserted>` / `<ObjectiveComplete> … mission_id <id> - objective_id <obj> - state MISSION_OBJECTIVE_STATE_<STATE>` | COMPLETED marks the leg done (`done = total` for a dropoff) |
 | end | `<EndMission> … MissionId[<id>] … CompletionType[<Complete/Abandon/Fail…>]` or `<MissionEnded> … mission_state MISSION_STATE_<STATE>` | status |
@@ -213,9 +214,10 @@ Missing file → `status: "not_found"`. `logbackups/` is not read.
 **Hub key `missions`:**
 ```
 { "status": "ok" | "not_found" | "unreadable" | "no_game",
-  "active": [ { "id", "title", "giver", "kind", "contract", "accepted_at",
+  "active": [ { "id", "title", "giver", "kind", "contract", "accepted_at", "size", "rank",
                 "legs": [ { "id", "action": "pickup"|"dropoff", "commodity", "place",
-                            "scu_done", "scu_total", "done": bool } ],
+                            "scu_done", "scu_total", "done": bool,
+                            "loads"?, "from_pickup"?, "commodity_inferred"? } ],   # see WP13
                 "scu_total", "scu_done", "scu_remaining" } ],          # dropoff legs only
   "ended": [ { "id", "title", "giver", "status": "complete"|"abandoned"|"failed",
                "ended_at", "reward_auec" } ],                          # last 10, newest first
@@ -462,3 +464,58 @@ The DETAILS overlay was left out of the WP11 readability pass. All rules are sco
 - Cargo log: ship and source 18 px, readout 44 px, hold bar 28 px; load and unload steps
   on two rows of 72 px buttons with 22 px labels; SET / TABLE / EMPTY and input 56 px, 22 px.
 - **No unit text in DETAILS** (no visible "SCU"; aria-labels keep it, they are spoken).
+
+## WP13 — contract cards: pickup and delivery by station
+
+A contract's legs are no longer listed flat. The DETAILS cards and the HAUL panel's contract
+detail share one builder: a **PICKUP** section then a **DELIVER** section, legs grouped by
+station (case, space and punctuation ignored; first spelling kept), a station row, then its
+material lines. A contract can have several of each.
+
+- Station row: load / unload icon and name ("Station not given yet" when unknown). A DELIVER
+  station shows its remaining total on the right; a station with every leg done is dimmed
+  with a green ✓.
+- Pickup line: material ("Cargo" when unknown) and amount ("—" when unknown). With progress
+  from the game (a "Collect n/m" objective) it shows done/total; done, the amount is dimmed
+  with a ✓. An amount inferred from the drop-offs has no progress and shows alone.
+- Drop-off line: material, done/total ("—" when unknown), the share of the hold in DETAILS
+  when capacity is known, ✓ when done.
+- DETAILS: a drop-off line selects its leg, a station row all the legs of that station. Cards
+  that do not fit cut lines and add "+N more lines". HAUL panel: a station row opens that
+  station in HAUL mode; lines are not tappable. Station rows 56 px (DETAILS) / 48 px (panel),
+  lines 44 px / 42 px.
+
+**Objective text (4.x/5.0).** Seen in a real contract's in-game objective list, nested:
+
+```
+Collect Quartz from MIC-L1 Shallow Frontier Station.
+  Deliver 0/127 SCU to Everus Harbor.
+  Deliver 0/162 SCU to Baijini Point.
+Collect Corundum from MIC-L1 Shallow Frontier Station.
+  Deliver 0/15 SCU to Port Tressler.
+```
+
+The collect line has no count and the delivery lines name no commodity. Both end with a
+full stop, which is not part of the place. **Not verified:** that `Game.log` writes the same
+text, and announces each collect before its deliveries. A recorded session must confirm it;
+if the log announces all collects first, the deliveries would all go under the last one.
+The older "Deliver n/m SCU of <goods> to <place>" and "Collect n/m SCU …" forms still parse.
+
+**Attachment.** A drop-off takes the commodity of the nearest "Collect" announced before it
+in the same contract (the same commodity, when it names one). Order of first announcement,
+not of the markers. Its leg gets `from_pickup` (that pickup's id) and, when the commodity
+came from there, `commodity_inferred: true`.
+
+**Contract type.** `size` ("Small" | "Medium" | "Large" | "Extra Large" | null) is the
+contract's type, read from the title before "Cargo"/"Haul"; `rank` is the word before
+" Rank" (or null). English titles only, nothing is guessed. The size is a cyan tag on the
+card title row, in the HAUL contract detail and in the CONTRACTS list rows (titles truncate
+sooner there); the rank is on the giver line. No container size is derived from it.
+
+**Payload.** Each pickup item in `missions.active[].legs` has
+`"loads": [ { "commodity", "scu": number|null, "scu_total"?, "scu_done"? } ]`. With
+drop-offs attached: `scu` is what they still need, `scu_total` their sum; done, both are
+the sum. With its own "Collect n/m" count: its own numbers and `scu_done`. With neither:
+inferred from the unattached drop-offs when it is the only such open pickup, else nulls;
+done, `[]` or its own commodity. A pickup with no count is done only when the log completes
+it. `stations[].pickups` use the same amounts.

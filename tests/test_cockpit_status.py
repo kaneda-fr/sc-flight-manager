@@ -223,3 +223,11 @@ def test_contract_scu_sums_every_stop_that_names_scu():
                            {"text": "Deliver 4/10 SCU to B", "done": False}]}, None)
     assert [s["scu"] and s["scu"]["done"] for s in tc["stops"]] == [30, 20, None, 4]
     assert tc["scu"] == {"deliver": {"done": 24, "total": 30}, "collect": {"done": 30, "total": 30}}
+
+
+def test_a_stop_without_scu_counts_adds_no_scu():
+    from scfm.ui.cockpit import _typed
+
+    typed = _typed({"title": "Haul", "objective": "Collect Quartz from Area18.",
+                    "stops": [{"text": "Collect Quartz from Area18.", "done": False}]}, None)
+    assert typed["stops"][0]["scu"] is None and typed["scu"] is None

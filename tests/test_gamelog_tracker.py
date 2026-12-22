@@ -211,3 +211,37 @@ def test_later_log_lines_recreate_a_contract_after_reset():
     tr.reset()
     feed(tr, end_mission(9, M1))                                      # unknown contract ending
     assert tr.snapshot(None)["ended"] == []
+
+
+def pickups(snap):
+    return [leg for c in snap["active"] for leg in c["legs"] if leg["action"] == "pickup"]
+
+
+def test_pickup_loads_the_remaining_drop_off_amounts_by_commodity():
+    tr = two_contracts()
+    feed(tr, leg_note(7, M1, O1, 4, 10, "Waste", "Port One"))
+    snap = tr.snapshot(None)
+    assert pickups(snap)[0]["loads"] == [{"commodity": "Waste", "scu": 6},
+                                         {"commodity": "Ice", "scu": 5}]
+    assert all("loads" not in leg for leg in snap["active"][0]["legs"] if leg["action"] == "dropoff")
+
+
+def test_collect_pickup_loads_its_own_numbers_with_progress():
+    tr = two_contracts()
+    feed(tr, update_objective(9, P1, "Collect 4/15 SCU of Waste from Port Two"))
+    assert pickups(tr.snapshot(None))[0]["loads"] == [{"commodity": "Waste", "scu": 11, "scu_done": 4}]
+    feed(tr, upserted(10, M1, P1))
+    assert pickups(tr.snapshot(None))[0]["loads"] == [{"commodity": "Waste", "scu": 15, "scu_done": 15}]
+
+
+def test_two_open_pickups_without_totals_have_unknown_loads():
+    tr = two_contracts()
+    feed(tr, marker(7, M1, P1[:-1] + "1"))
+    assert [leg["loads"] for leg in pickups(tr.snapshot(None))] == [
+        [{"commodity": None, "scu": None}]] * 2
+
+
+def test_done_pickup_without_numbers_loads_nothing():
+    tr = two_contracts()
+    feed(tr, upserted(10, M1, P1))
+    assert pickups(tr.snapshot(None))[0]["loads"] == []

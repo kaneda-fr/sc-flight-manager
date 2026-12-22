@@ -55,8 +55,14 @@ def _typed(contract, override: str | None):
     if not isinstance(contract, dict):
         return contract
     kind, source = resolve(contract.get("title"), contract.get("objective"), override)
-    stops = [{**stop, "scu": scu_progress(stop.get("text"))} for stop in contract.get("stops") or ()]
+    stops = [{**stop, "scu": _counted(stop.get("text"))} for stop in contract.get("stops") or ()]
     return {**contract, "stops": stops, "type": kind, "type_source": source, "scu": _scu_sum(stops)}
+
+
+def _counted(text: str | None) -> dict | None:
+    """The stop's SCU count; None for an objective that states none."""
+    progress = scu_progress(text)
+    return progress if progress and progress["total"] is not None else None
 
 
 def _scu_sum(stops) -> dict | None:

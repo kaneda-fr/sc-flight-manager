@@ -52,11 +52,15 @@ def resolve(title: str | None, objective: str | None, override: str | None) -> t
 
 # Hauling objectives as the HUD writes them, e.g. "Deliver 0/46 SCU of Waste to Area18" or
 # "Collect 12/46 SCU of Waste from Port Tressler" (format seen in CIG's telemetry viewer and in
-# community tools). English only, like the keywords; anything else gives None.
+# community tools). 4.x/5.0 contracts group them: "Collect Quartz from <place>." (no count),
+# then "Deliver 0/127 SCU to <place>." (no commodity) under it (seen in a contract in game).
+# English only, like the keywords; anything else gives None.
 _NUM = r"(\d[\d,]*(?:\.\d+)?)"
 _SCU = re.compile(_NUM + r"\s*/\s*" + _NUM + r"\s*SCU\b", re.I)
 _HAUL = re.compile(r"\b(deliver|collect)\s+" + _NUM + r"\s*/\s*" + _NUM + r"\s*SCU\b"
-                   r"(?:\s+of\s+(.+?))?(?:\s+(?:to|from)\s+(.+?))?\s*$", re.I)
+                   r"(?:\s+of\s+(.+?))?(?:\s+(?:to|from)\s+(.+?))?\s*\.?\s*$", re.I)
+# Anchored, and the goods cannot start with a number, so prose and "3/5 boxes" do not match.
+_COLLECT = re.compile(r"^\s*collect\s+(?!\d)(.+?)\s+from\s+(.+?)\s*\.?\s*$", re.I)
 
 
 def _number(text: str) -> float:
@@ -65,8 +69,9 @@ def _number(text: str) -> float:
 
 
 def scu_progress(text: str | None) -> dict | None:
-    """{done, total, action, commodity, place} from an objective that counts SCU, else None.
-    action is "deliver" | "collect" | None; commodity and place are None when not written."""
+    """{done, total, action, commodity, place} from a hauling objective, else None.
+    action is "deliver" | "collect" | None; commodity and place are None when not written;
+    done and total are None for a "Collect <goods> from <place>" line, which counts nothing."""
     if not text:
         return None
     haul = _HAUL.search(text)
@@ -76,7 +81,11 @@ def scu_progress(text: str | None) -> dict | None:
     else:
         plain = _SCU.search(text)
         if plain is None:
-            return None
+            collect = _COLLECT.match(text)
+            if collect is None:
+                return None
+            return {"done": None, "total": None, "action": "collect",
+                    "commodity": collect.group(1).strip(), "place": collect.group(2).strip()}
         (done, total), action, commodity, place = plain.groups(), None, None, None
     done, total = _number(done), _number(total)
     if total <= 0:

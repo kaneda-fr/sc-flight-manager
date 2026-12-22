@@ -44,8 +44,8 @@ class Leg:
     mission_id: str | None      # None when the line does not carry it (UpdateActiveObjective)
     objective_id: str
     action: str | None          # "dropoff" | "pickup" | None (unknown)
-    done: float
-    total: float
+    done: float | None          # None with `total` for a "Collect <goods> from <place>" line
+    total: float | None
     commodity: str | None
     place: str | None
 
