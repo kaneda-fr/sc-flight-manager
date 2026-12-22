@@ -868,6 +868,15 @@ that only loads (Port Tressler in the mock) has its block too and nothing counts
 has a green edge where cargo comes off, orange where it goes on (the load/unload icon colours). The header figure "on board / capacity" is
 unchanged. CONTRACTS mode keeps on board now, red beyond the hold.
 
+## WP28 — same-orbit legs without a UEX distance
+
+UEX has no distance between a station and the place under it in the same orbit (Lorville and
+Everus Harbor, Area18 and Baijini Point), which made the whole route unavailable. When UEX gives
+none and both terminals are in the same star system and orbit, the planner uses a small distance
+(`SAME_ORBIT_GM`, 0.05 Gm) and a flight time with margin (`SAME_ORBIT_SECONDS`, 10 min), marked as an
+estimate ("~" on the cockpit). Pairs in different orbits without a distance still have no route.
+Both values are placeholders to tune with real flights.
+
 ## Roadmap (agreed, not built)
 
 - **FLIGHT DATA when landed.** Speed and altitude mean nothing on a pad, so the module shows instead:

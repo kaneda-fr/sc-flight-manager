@@ -22,6 +22,10 @@ _STATION_LIMIT = 8
 _OBJECTIVE_LIMIT = 18
 _CACHE_SECONDS = 12 * 60 * 60
 _REFERENCE_SPEED_M_S = 0.2 * 299_792_458
+# UEX has no distance between a station and the place under it in the same orbit (Lorville / Everus Harbor):
+# use a small distance and a short flight with margin, to be tuned with real flights.
+SAME_ORBIT_GM = 0.05
+SAME_ORBIT_SECONDS = 600
 _LOCATION_TYPES = (
     ("id_space_station", "space_stations"), ("id_outpost", "outposts"),
     ("id_poi", "poi"), ("id_city", "cities"),
@@ -172,6 +176,11 @@ async def _location_services(source: DistanceSource, terminals: dict[int, dict],
             "external_cargo": True if dock == 1 else False if dock == 0 else None,
         }
     return result
+
+
+def _same_orbit(a: dict, b: dict) -> bool:
+    return bool(a.get("star_system_name") and a.get("orbit_name")) and (
+        a.get("star_system_name"), a.get("orbit_name")) == (b.get("star_system_name"), b.get("orbit_name"))
 
 
 def _flight_time(origin: dict, destination: dict, distance: float, here: bool,
@@ -352,6 +361,12 @@ async def plan_haul_route(snapshot: dict, source: DistanceSource,
     pairs = [(place, target) for place in dict.fromkeys((origin, *jobs))
              for target in jobs if place != target]
     estimates = await asyncio.gather(*(source.distance(*pair) for pair in pairs))
+    rows = {row["id"]: row for row in catalog}
+    estimated = set()
+    for i, (pair, value) in enumerate(zip(pairs, estimates, strict=True)):
+        if value is None and _same_orbit(rows.get(pair[0], {}), rows.get(pair[1], {})):
+            estimates[i] = SAME_ORBIT_GM
+            estimated.add(pair)
     if any(value is None for value in estimates):
         raise RouteUnavailable("Distance estimates are missing for some stations.")
     distances = dict(zip(pairs, estimates, strict=True))
@@ -379,6 +394,8 @@ async def plan_haul_route(snapshot: dict, source: DistanceSource,
             terminals[previous], terminals[terminal], distance, here,
             quantum if terminal == live_target else None,
         )
+        if not here and (previous, terminal) in estimated and estimate_source != "live":
+            flight_time, estimate_source = SAME_ORBIT_SECONDS, "estimate"
         if here and departed:
             flight_time, estimate_source = None, "unavailable"      # not "here" any more
         stop.update(leg_distance_gm=round(distance, 3), flight_time_seconds=flight_time,

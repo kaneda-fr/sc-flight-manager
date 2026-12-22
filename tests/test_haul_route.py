@@ -297,3 +297,30 @@ def test_bar_segments_are_in_the_order_the_contracts_are_unloaded():
                      [pickup("p", "Alpha"), load("c", "Bravo", 5, "p")])
     first = asyncio.run(plan_haul_route(state, line(["Alpha", "Bravo", "Charlie"])))["stops"][0]
     assert [e["mission_id"] for e in first["load_by_contract"]] == ["1", "2", "0"]
+
+
+def _orbit(name, identity, orbit):
+    return {"space_station_name": name, "id_space_station": identity,
+            "star_system_name": "Stanton", "orbit_name": orbit}
+
+
+def test_missing_distance_in_the_same_orbit_uses_a_minimum_with_margin():
+    # UEX has no distance between a station and the city under it (e.g. Lorville / Everus Harbor)
+    from scfm.haul_route import SAME_ORBIT_GM, SAME_ORBIT_SECONDS
+    names = ["Alpha", "Bravo"]
+    distances = Distances(names, {(1, 2): None, (2, 1): None}, locations={
+        "alpha": _orbit("Alpha", 1, "Hurston"), "bravo": _orbit("Bravo", 2, "Hurston")})
+    plan = asyncio.run(plan_haul_route(snapshot("Alpha", [pickup("p", "Alpha"), delivery("d", "Bravo", "p")]),
+                                       distances))
+    leg = plan["stops"][-1]
+    assert leg["place"] == "Bravo" and leg["leg_distance_gm"] == SAME_ORBIT_GM
+    assert (leg["flight_time_seconds"], leg["flight_time_source"]) == (SAME_ORBIT_SECONDS, "estimate")
+
+
+def test_missing_distance_between_orbits_still_has_no_route():
+    names = ["Alpha", "Bravo"]
+    distances = Distances(names, {(1, 2): None, (2, 1): None}, locations={
+        "alpha": _orbit("Alpha", 1, "Hurston"), "bravo": _orbit("Bravo", 2, "ArcCorp")})
+    with pytest.raises(RouteUnavailable, match="Distance estimates are missing"):
+        asyncio.run(plan_haul_route(snapshot("Alpha", [pickup("p", "Alpha"), delivery("d", "Bravo", "p")]),
+                                    distances))
