@@ -1,6 +1,8 @@
 """Entry point: `scfm` (or `uv run scfm`).
 
   scfm                   tray + window
+  (on macOS, development only: windows without a tray icon, cockpit on the Xeneon;
+   closing the main window quits and --minimized is ignored)
   (a plugged-in Xeneon Edge is detected automatically and the cockpit opens on it)
   scfm --minimized       tray only until you open the window
   scfm --headless        status page only, no GUI (development, any OS)
@@ -8,6 +10,10 @@
   every live session is recorded to <cache>/recordings/ (last 10 kept, 200 MB each)
   scfm --no-record       do not record
   scfm --record PATH     record to PATH instead (plain JSONL unless it ends in .gz)
+  scfm --mock            synthetic telemetry, no game: a looping hauling run generated into
+                         <cache>/mock/ (MOCK on the status page). The default on macOS
+                         unless --replay or --exe is given
+  scfm --no-mock         macOS: look for the game instead of mocking
   scfm --replay PATH     replay a recording (.jsonl / .jsonl.gz) instead of gRPC; version 2
                          recordings carry their schema, so no game and no --exe are needed
   scfm --replay-speed X  replay X times faster than real time (default 1)
@@ -17,12 +23,16 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import datetime as dt
 import hashlib
 import os
+import sys
 import threading
 from pathlib import Path
 
 from scfm.core import Core, ReplayClient
+from scfm.mock import scenario
+from scfm.mock.actions import MockActions
 from scfm.schema.locate import running_exe
 from scfm.schema.requirements import ACTIONS, ACTOR, COCKPIT, PHASE_A
 from scfm.supervisor import Supervisor
@@ -39,6 +49,14 @@ def default_cache_dir() -> Path:
     return (Path(base) if base else Path.home() / ".cache") / "scfm"
 
 
+def use_mock(platform: str, *, mock: bool, no_mock: bool, replay, exe) -> bool:
+    """Mock telemetry: forced by --mock, else the default on macOS (the game never runs
+    there) when neither a recording nor an exe was asked for."""
+    if mock:
+        return True
+    return platform == "darwin" and not (no_mock or replay or exe)
+
+
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(prog="scfm", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -48,6 +66,9 @@ def main(argv=None) -> None:
     p.add_argument("--record", type=Path, metavar="PATH")
     p.add_argument("--no-record", action="store_true")
     p.add_argument("--replay", type=Path, metavar="PATH")
+    mock_flags = p.add_mutually_exclusive_group()
+    mock_flags.add_argument("--mock", action="store_true")
+    mock_flags.add_argument("--no-mock", action="store_true")
     p.add_argument("--replay-speed", type=float, default=1.0, metavar="X")
     p.add_argument("--sem-pid", type=lambda v: int(v, 0), metavar="0xPID")
     p.add_argument("--port", type=int, default=0, help="0 = any free port")
@@ -57,6 +78,18 @@ def main(argv=None) -> None:
         p.error("--replay-speed must be greater than 0")
     if args.record and args.no_record:
         p.error("--record and --no-record contradict each other")
+    if args.mock and (args.replay or args.exe):
+        p.error("--mock cannot be combined with --replay or --exe")
+    mock = use_mock(sys.platform, mock=args.mock, no_mock=args.no_mock,
+                    replay=args.replay, exe=args.exe)
+    state_dir = args.cache
+    if mock:
+        state_dir = args.cache / "mock"      # nothing done in mock mode touches real state
+        args.replay_speed = 1.0
+        args.replay = scenario.write(state_dir / "mock-session.jsonl",
+                                     started_at=dt.datetime.now(dt.timezone.utc))
+        why = " (no game on macOS)" if sys.platform == "darwin" else ""
+        print(f"SC Flight Manager: mock mode{why} — synthetic telemetry", flush=True)
 
     static_report = None            # replaying a v2 recording: its own schema, no exe
     if args.replay:
@@ -83,11 +116,12 @@ def main(argv=None) -> None:
                    on_loop=core.replay_loop, speed=args.replay_speed))
                if args.replay else TelemetryClient)
     core = Core(hub, client_factory=factory, sem_pid=args.sem_pid, recording=recording,
-                replay_file=args.replay,
+                replay_file=args.replay, mock=mock,
+                **({"actions_factory": lambda _pool: MockActions()} if mock else {}),
                 ledmap=LedMap(args.cache / "led_map.json"),
                 passphrase=os.environ.get("SCFM_TELEMETRY_PASSPHRASE", ""),
-                cargo_path=args.cache / "cargo.json", mission_path=args.cache / "missions.json",
-                qt_fuel_path=args.cache / "qt_fuel.json")
+                cargo_path=state_dir / "cargo.json", mission_path=state_dir / "missions.json",
+                qt_fuel_path=state_dir / "qt_fuel.json")
     sup = Supervisor(hub, args.cache, PHASE_A + COCKPIT + ACTOR + ACTIONS,
                      find_exe=(lambda: args.exe) if args.exe else running_exe,
                      on_level=lambda level: shell.set_level(level) if shell else None,
@@ -136,12 +170,12 @@ def main(argv=None) -> None:
 
         from scfm.display.xeneon import find_xeneon, list_displays
         from scfm.ui.placement import plan_cockpit_window
-        from scfm.ui.shell import Shell
+        from scfm.ui.shell import Shell, use_tray
         # Xeneon Edge is auto-detected only; this runs on the main thread, not the loop
         cockpit_spec = plan_cockpit_window(find_xeneon(list_displays()))
         shell = Shell(url, on_reprobe=lambda: loop.call_soon_threadsafe(sup.request_reprobe),
                       start_hidden=args.minimized, cockpit_url=url + "cockpit",
-                      cockpit_spec=cockpit_spec)
+                      cockpit_spec=cockpit_spec, tray=use_tray(sys.platform))
         if stop.is_set():
             return
         shell.run()

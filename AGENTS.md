@@ -16,6 +16,7 @@ same change and say which.
 uv sync                    # install
 uv run pytest              # all tests; must pass before any commit
 uv run pytest tests/test_vkb_protocol.py -q   # one file
+uv run scfm                # on macOS: mock mode (synthetic telemetry; --no-mock to disable)
 uv run scfm --headless     # status page only, works on macOS/Linux
 ```
 
@@ -59,6 +60,7 @@ change per commit, tests passing. Never commit secrets, `.env`, `discovery.json`
 
 ```
 scfm/schema/      locate exe, probe embedded schema, load pool, verify, diff
+scfm/mock/        mock mode: hand-built schema, generated session, no-op actions
 scfm/vkb/         LED report encoder, inventory (ids, PIDs, buttons), HID devices
 scfm/ui/          aiohttp status server, status page, tray + window shell
 scfm/preflight.py launch checks with a per-exe cache

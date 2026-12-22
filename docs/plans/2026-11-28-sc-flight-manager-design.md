@@ -692,6 +692,20 @@ control Microsoft's own apps use; it can even host it in a **WinUI 3** window
 - **Closing the window hides it**; the app keeps running in the tray. (`webview.start()`
   returns when the last window is *destroyed*, so close is intercepted and turned into hide.)
 
+**macOS (development only).** The shell runs without a tray icon (`pystray`'s detached mode
+clashes with `pywebview` owning the main thread), so closing the main window quits the app
+and `--minimized` is ignored. The cockpit opens in native fullscreen on the Xeneon's own
+screen, because macOS keeps a normal window below that screen's menu bar.
+
+**Mock mode.** The game never runs on a Mac, so on macOS the app starts in mock mode unless
+`--replay`, `--exe` or `--no-mock` is given (`--mock` forces it on any OS). Each launch
+`scfm/mock/scenario.py` writes a synthetic version 2 recording to
+`<cache>/mock/mock-session.jsonl` (a 150 s hauling run: takeoff, quantum travel, landing,
+three contracts) and the app replays it as `--replay` would. The schema is the hand-built one
+in `scfm/mock/schema.py`, so mock mode proves nothing about the game's real schema. The status
+page says MOCK, game actions are accepted and dropped without contacting the game, and
+saved state goes under `<cache>/mock/`. No game data or player handle is involved.
+
 Why WebView2 inside a native window rather than native widgets:
 
 - The same page works in the native window and a local browser. LAN/tablet serving is

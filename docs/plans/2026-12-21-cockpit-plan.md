@@ -80,7 +80,9 @@ Detect the Corsair Xeneon Edge automatically and show it in the app's hardware p
 to the VKB devices.
 
 - Display: enumerate monitors off the event loop (Windows: `EnumDisplayMonitors` /
-  `GetMonitorInfo` for geometry, `EnumDisplayDevices` for the monitor name; other OSes: none).
+  `GetMonitorInfo` for geometry, `EnumDisplayDevices` for the monitor name; macOS, for
+  development use: CoreGraphics `CGGetActiveDisplayList` / `CGDisplayBounds`, geometry match
+  only; other OSes: none).
   Match by monitor name containing "XENEON EDGE", else by a 2560×720 (or 720×2560 rotated)
   32:9 display. Report name, resolution, position, primary flag, match reason.
 - Touch: the panel is also a USB HID touch device; list Corsair (VID `0x1B1C`) HID entries

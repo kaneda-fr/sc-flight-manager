@@ -1,0 +1,165 @@
+"""Mock mode: the hand-built schema, the generated scenario and the launch decision."""
+import asyncio
+import datetime as dt
+import json
+from pathlib import Path
+
+import pytest
+
+from scfm.app import use_mock
+from scfm.core import Core
+from scfm.haul_route import _objectives
+from scfm.mock import scenario
+from scfm.mock.actions import MockActions
+from scfm.mock.schema import make_pool
+from scfm.schema.requirements import ACTIONS, ACTOR, COCKPIT, PHASE_A
+from scfm.schema.verify import verify
+from scfm.state import StateStore, translate, translate_cockpit
+from scfm.state.tri import UNSUPPORTED, Known
+from scfm.telemetry.actions import ALLOWLIST
+from scfm.telemetry.recording import replay_events
+from scfm.telemetry.session import decode_schema, read_header
+from scfm.ui.server import StatusHub
+
+STARTED = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.timezone.utc)
+ALL = PHASE_A + COCKPIT + ACTOR + ACTIONS
+
+
+@pytest.fixture(scope="module")
+def recording(tmp_path_factory):
+    path = tmp_path_factory.mktemp("mock") / "sub" / "mock-session.jsonl"
+    scenario.write(path, started_at=STARTED)
+    return path
+
+
+@pytest.fixture(scope="module")
+def events(recording):
+    pool = decode_schema(read_header(recording)["schema"])
+    return list(replay_events(recording, pool))
+
+
+def test_mock_schema_passes_every_requirement():
+    assert [(c.req, c.reason) for c in verify(make_pool(), ALL) if not c.ok] == []
+
+
+def test_recording_is_a_readable_v2_loop_at_5_hz(recording, events):
+    header = read_header(recording)
+    assert header["version"] == 2
+    assert [c for c in verify(decode_schema(header["schema"]), ALL) if not c.ok] == []
+    times = [t for t, _, _ in events]
+    assert times == sorted(times) and 120 <= times[-1] <= 180
+    frames = [t for t, kind, _ in events if kind == "frame"]
+    assert max(b - a for a, b in zip(frames, frames[1:])) <= 0.25
+
+
+def test_scenario_is_deterministic(recording, tmp_path):
+    again = tmp_path / "again.jsonl"
+    scenario.write(again, started_at=STARTED)
+    assert again.read_bytes() == recording.read_bytes()
+
+
+def test_gamelog_lines_hold_no_player_handle_or_id(events):
+    lines = [p for _, kind, p in events if kind == "gamelog"]
+    assert lines and not any("Player" in line for line in lines)
+
+
+def _dedup(values):
+    out = []
+    for v in values:
+        if not out or out[-1] != v:
+            out.append(v)
+    return out
+
+
+def test_frames_cover_takeoff_quantum_and_landing(events):
+    store, seen = StateStore(), []
+    for t, kind, msg in events:
+        if kind != "frame":
+            continue
+        view = translate_cockpit(msg, set())
+        store.update(translate(msg, set()), t, view)
+        seen.append((store.snapshot(t), view))
+
+    def known(values):
+        return [v.value for v in values if isinstance(v, Known)]
+
+    assert _dedup(known(s.gear for s, _ in seen)) == [
+        "DEPLOYED", "RETRACTING", "RETRACTED", "DEPLOYING", "DEPLOYED"]
+    assert _dedup(known(s.is_landed for s, _ in seen)) == [True, False, True]
+    phases = _dedup(known(s.quantum_state for s, _ in seen))
+    at = phases.index("ALIGNING")
+    assert phases[at:at + 3] == ["ALIGNING", "TRAVELING", "COOLDOWN"]
+    progress = known(s.quantum_progress for s, _ in seen)
+    assert progress == sorted(progress) and progress[0] < 0.05 and progress[-1] > 0.95
+    for name in ("speed", "shield_level", "health", "altitude"):
+        assert len(set(known(getattr(v, name) for _, v in seen))) > 10, name
+    altitude = known(v.altitude for _, v in seen)
+    assert altitude[0] == 0 and altitude[-1] == 0 and max(altitude) > 1000
+
+
+def test_the_mock_ship_is_in_the_cargo_table(events):
+    view = translate_cockpit(events[0][2] if events[0][1] == "frame" else
+                             next(p for _, k, p in events if k == "frame"), set())
+    table = json.loads(Path("scfm/data/ships.json").read_text())["ships"]
+    assert view.vehicle_class_name.value in table
+
+
+def test_contracts_reach_the_mission_and_cargo_layers(events):
+    hub, now = StatusHub(), [0.0]
+    core = Core(hub, clock=lambda: now[0], cargo_table={scenario.SHIP_CLASS: 696},
+                replay_file=Path("mock-session.jsonl"), mock=True)
+    core.on_link("live")
+    core.replay_loop()
+    shots = {}
+    for t, kind, payload in events:
+        now[0] = t
+        if kind == "frame":
+            core.on_frame(payload)
+        else:
+            core.replay_gamelog(payload)
+        for mark in (5, 60, 148):
+            if t >= mark and mark not in shots:
+                shots[mark] = hub.snapshot()
+
+    early, cruise, end = shots[5], shots[60], shots[148]
+    m = cruise["missions"]
+    assert m["status"] == "ok" and len(m["active"]) == 3
+    assert all(c["kind"] == "cargo" and c["source"] == "log" for c in m["active"])
+    places = {s["place"] for s in early["missions"]["stations"]}
+    assert places == {"Lorville", "Area18", "Baijini Point", "Everus Harbor"}
+    assert m["capacity"]["capacity_scu"] == 696 and not m["capacity"]["over"]
+    assert _objectives(m)                                   # plannable by the route button
+    assert m["totals"]["scu_remaining"] > 0
+    assert len(end["missions"]["active"]) == 2
+    (done,) = end["missions"]["ended"]
+    assert done["status"] == "complete" and done["reward_auec"] > 0
+    values = cruise["cockpit"]["values"]
+    assert cruise["cockpit"]["status"] == "live" and values["tracked_contract"]["title"]
+    assert "unsupported" not in json.dumps(cruise["cockpit"]["availability"])
+    assert cruise["recording"]["mock"] is True
+
+
+@pytest.mark.parametrize("platform, flags, expected", [
+    ("darwin", {}, True),
+    ("darwin", {"no_mock": True}, False),
+    ("darwin", {"replay": Path("r.jsonl")}, False),
+    ("darwin", {"exe": Path("StarCitizen.exe")}, False),
+    ("win32", {}, False),
+    ("linux", {}, False),
+    ("win32", {"mock": True}, True),
+    ("linux", {"mock": True}, True),
+])
+def test_use_mock(platform, flags, expected):
+    args = {"mock": False, "no_mock": False, "replay": None, "exe": None, **flags}
+    assert use_mock(platform, **args) is expected
+
+
+def test_mock_actions_never_leave_the_process():
+    client = MockActions()
+    client.set_passphrase("x")
+    assert asyncio.run(client.list_actions()) == ("ok", set(ALLOWLIST))
+    assert asyncio.run(client.trigger("v_lights")) == "ok"
+
+
+def test_status_page_labels_mock_telemetry():
+    assert "MOCK" in Path("scfm/ui/static/index.html").read_text()

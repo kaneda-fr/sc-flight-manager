@@ -199,7 +199,7 @@ class Core:
                  actions_factory=ActionClient.for_pool,
                  cargo_path=None, mission_path=None, cargo_table: dict | None = None,
                  qt_fuel_path=None,
-                 recording=None, replay_file: Path | None = None) -> None:
+                 recording=None, replay_file: Path | None = None, mock: bool = False) -> None:
         self.hub, self._clock, self._factory, self._tick = hub, clock, client_factory, tick
         self._writer_factory, self._open, self._sem_pid, self._tap = (
             writer_factory, open_device, sem_pid, tap)
@@ -236,6 +236,7 @@ class Core:
         self._log_caught_up = False         # False while reading lines written in the past
         self._missions_published = None
         self._recording, self._replay_file = recording, replay_file   # WP8
+        self._mock = mock                    # the replay file is synthetic (mock mode)
         self._recording_published = None
         self._mission_lock = asyncio.Lock()
         self._dest_name: str | None = None      # last quantum destination, kept after arrival
@@ -459,6 +460,8 @@ class Core:
             except OSError:
                 size = None
             status = {"state": "replay", "file": self._replay_file.name, "bytes": size}
+            if self._mock:
+                status["mock"] = True
         elif self._recording is not None:
             status = self._recording.status()
         else:

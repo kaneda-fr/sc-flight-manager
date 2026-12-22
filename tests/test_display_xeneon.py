@@ -60,8 +60,25 @@ def test_list_displays_error_gives_empty():
     assert list_displays(enum=boom) == []
 
 
-def test_list_displays_non_windows_is_empty(monkeypatch):
+def test_list_displays_other_platforms_is_empty(monkeypatch):
+    monkeypatch.setattr(xeneon.sys, "platform", "linux")
+    assert list_displays() == []
+
+
+def test_list_displays_darwin_uses_the_macos_enumerator(monkeypatch):
     monkeypatch.setattr(xeneon.sys, "platform", "darwin")
+    shown = [d("", primary=True, w=1728, h=1117), d("", 1728, 0, 2560, 720)]
+    monkeypatch.setattr(xeneon, "_enum_macos", lambda: shown)
+    assert list_displays() == shown
+    got = find_xeneon(list_displays())
+    assert got is not None and (got.match, got.x, got.y) == ("geometry", 1728, 0)
+
+
+def test_list_displays_darwin_error_gives_empty(monkeypatch):
+    def boom():
+        raise OSError("no CoreGraphics")
+    monkeypatch.setattr(xeneon.sys, "platform", "darwin")
+    monkeypatch.setattr(xeneon, "_enum_macos", boom)
     assert list_displays() == []
 
 

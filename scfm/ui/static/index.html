@@ -366,12 +366,14 @@ function render(s) {
   renderDetail(s);
   const tl = document.getElementById("tlm");
   tl.className = "pill " + ({ live: "ok", waiting: "warn", down: "bad", auth_required: "warn" }[s.link] || "");
-  tl.textContent = s.link ? `telemetry ${s.link}` : "telemetry —";
+  const mock = !!(s.recording && s.recording.mock);
+  tl.textContent = (s.link ? `telemetry ${s.link}` : "telemetry —") + (mock ? " · MOCK" : "");
   renderQuantum(s.quantum);
   document.getElementById("auth-source").textContent = `Passphrase source: ${s.passphrase_source || "none"}`;
   const rec = s.recording || {};
   document.getElementById("rec-state").textContent = "Recording: " + (
     rec.state === "on" ? `${rec.file} (${fmtBytes(rec.bytes)})` :
+    rec.mock ? "MOCK session (synthetic telemetry), nothing recorded" :
     rec.state === "replay" ? `replaying ${rec.file}, nothing recorded` : "off");
   const info = s.sem || {};
   document.getElementById("sem-reason").textContent =

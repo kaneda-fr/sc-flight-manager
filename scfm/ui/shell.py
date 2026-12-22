@@ -4,8 +4,12 @@ Threads: pywebview owns the main thread (webview.start blocks). pystray runs
 detached, which on Windows means its own thread. The core asyncio loop runs on
 a third thread.
 
+macOS (development only) runs without a tray icon: pystray's detached mode clashes with
+pywebview owning the NSApplication on the main thread. With no tray there is no way to
+reopen a hidden window, so closing the main window quits and `--minimized` is ignored.
+
 Rule: nothing here ever raises or focuses the window except a direct user
-action (launch, tray click). Closing the window hides it; only Quit exits.
+action (launch, tray click). With the tray, closing the window hides it; only Quit exits.
 
 The cockpit window (second pywebview window, frameless, on the auto-detected Xeneon Edge)
 is untested here: no pywebview, no second display. Placement is decided by the pure,
@@ -17,6 +21,7 @@ Run `scfm` on the Windows box to verify the threading and the tray colours.
 from __future__ import annotations
 
 import logging
+import sys
 import threading
 from collections.abc import Callable
 
@@ -28,6 +33,11 @@ _TITLES = {"ok": "running", "degraded": "degraded — open for details",
            "down": "no game link — open for details", "starting": "starting"}
 
 
+def use_tray(platform: str) -> bool:
+    """`platform`: sys.platform. See the module docstring for why only Windows."""
+    return platform == "win32"
+
+
 def _dot(level: str):
     from PIL import Image, ImageDraw
     img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
@@ -37,7 +47,10 @@ def _dot(level: str):
 
 class Shell:
     def __init__(self, url: str, on_reprobe: Callable[[], None], start_hidden: bool = False,
-                 cockpit_url: str | None = None, cockpit_spec=None) -> None:
+                 cockpit_url: str | None = None, cockpit_spec=None,
+                 tray: bool | None = None) -> None:
+        self._tray = use_tray(sys.platform) if tray is None else tray
+        self._started = False           # webview.start() is running: windows can be added
         self.url, self._on_reprobe, self._start_hidden = url, on_reprobe, start_hidden
         self._cockpit_url, self._cockpit_spec = cockpit_url, cockpit_spec   # spec None: no Xeneon
         self._cockpit_window = None
@@ -58,11 +71,15 @@ class Shell:
             self._icon.title = f"SC Flight Manager — {_TITLES.get(level, level)}"
 
     def quit(self) -> None:
-        """Close the tray and the window; `run()` then returns. Any thread
+        """Close the tray and the windows; `run()` then returns. Any thread
         (tray menu, console Ctrl-C handler). Harmless before `run()`."""
         self._quitting = True
         if self._icon is not None:
             self._icon.stop()
+        # webview.start() returns only once every window is gone, the cockpit included
+        cockpit = self._cockpit_window
+        if cockpit not in (None, True):     # True: still being created
+            cockpit.destroy()
         if self._window is not None:
             self._window.destroy()
 
@@ -77,12 +94,14 @@ class Shell:
             if spec is None or self._quitting:
                 return
             self._cockpit_spec, self._cockpit_offered = spec, True
+            started = self._started
         if self._icon is not None:
             self._icon.update_menu()    # shows the "Open cockpit" item
-            # pywebview is up (run() started the icon first); create_window may be called
-            # from a non-main thread once webview.start() runs. Off the core loop: it can block.
+        if started:
+            # create_window may be called from a non-main thread once webview.start() runs.
+            # Off the core loop: it can block.
             threading.Thread(target=self.open_cockpit, name="scfm-cockpit", daemon=True).start()
-        # else: run() has not started yet and opens the cockpit itself from the stored spec
+        # else: run() or _on_started() opens the cockpit from the stored spec
 
     def open_cockpit(self) -> None:
         """Open (or reopen) the cockpit on the detected Xeneon. No-op when none was found."""
@@ -95,9 +114,20 @@ class Shell:
                 return                  # already open
             self._cockpit_window = True  # reserve: two callers must not both create it
         try:
+            x, y, extra = spec.x, spec.y, {}
+            if sys.platform == "darwin":
+                # cocoa keeps a normal window under the screen's menu bar, so the cockpit
+                # goes native fullscreen on the Xeneon's own screen (coordinates relative
+                # to it). No matching screen: global coordinates against the primary one.
+                own = next((s for s in webview.screens if (s.x, s.width, s.height)
+                            == (spec.x, spec.width, spec.height)), None)
+                if own is not None:
+                    x, y, extra = 0, 0, {"screen": own, "fullscreen": True}
+                else:
+                    extra["screen"] = webview.screens[0]
             win = webview.create_window("SC Flight Manager · Cockpit", self._cockpit_url,
-                                        x=spec.x, y=spec.y, width=spec.width, height=spec.height,
-                                        frameless=True, easy_drag=False)
+                                        x=x, y=y, width=spec.width, height=spec.height,
+                                        frameless=True, easy_drag=False, **extra)
         except Exception:  # noqa: BLE001 - the tray item can try again
             self._cockpit_window = None
             log.exception("opening the cockpit window failed")
@@ -109,22 +139,29 @@ class Shell:
 
         win.events.closed += on_closed
 
-    def run(self) -> None:
+    def _on_main_closing(self) -> bool:
+        """The main window's close button (and, on macOS, app quit). False vetoes."""
+        if self._quitting:
+            return True
+        if self._tray:
+            self._window.hide()         # close = hide; the app stays in the tray
+        else:
+            # quit() destroys the windows itself. Vetoing also stops Cocoa's terminate:
+            # (Cmd-Q, Ctrl-C) from exiting the process before the LEDs are turned off.
+            self.quit()
+        return False
+
+    def _on_started(self) -> None:
+        """Runs on a pywebview worker thread once webview.start() is under way."""
+        self._window.events.shown.wait(10)
+        with self._lock:
+            self._started = True
+        self.open_cockpit()             # no-op if open already, or no Xeneon yet
+
+    def _start_tray(self) -> None:
         import pystray
-        import webview
 
-        window = webview.create_window("SC Flight Manager", self.url, width=1040, height=740,
-                                       hidden=self._start_hidden)
-        self._window = window
-
-        def on_closing():
-            if self._quitting:
-                return True
-            window.hide()               # close = hide; the app stays in the tray
-            return False
-
-        window.events.closing += on_closing
-
+        window = self._window
         menu = pystray.Menu(
             pystray.MenuItem("Open", lambda *_: window.show(), default=True),
             pystray.MenuItem("Open cockpit", lambda *_: self.open_cockpit(),
@@ -136,6 +173,21 @@ class Shell:
         self._icon = pystray.Icon("scfm", _dot(self._level),
                                   f"SC Flight Manager — {_TITLES[self._level]}", menu)
         self._icon.run_detached()
+
+    def run(self) -> None:
+        import webview
+
+        hidden = self._start_hidden
+        if hidden and not self._tray:
+            log.warning("--minimized ignored: without a tray icon the window could not be reopened")
+            hidden = False
+        window = webview.create_window("SC Flight Manager", self.url, width=1040, height=740,
+                                       hidden=hidden)
+        self._window = window
+        window.events.closing += self._on_main_closing
+
+        if self._tray:
+            self._start_tray()
         if self._quitting:              # Ctrl-C arrived while we were starting up
             self.quit()
             return
@@ -143,4 +195,4 @@ class Shell:
             log.info("no Xeneon Edge detected: cockpit window not opened (/cockpit still works in a browser)")
         else:
             self.open_cockpit()         # before start(): both windows exist when the loop begins
-        webview.start()                 # main thread; returns after window.destroy()
+        webview.start(self._on_started)  # main thread; returns after the windows are destroyed

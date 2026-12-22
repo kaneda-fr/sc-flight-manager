@@ -1,8 +1,11 @@
 """Corsair Xeneon Edge detection: the display (Windows monitor enumeration) and the
 USB HID touch device.
 
-NOTE: the ctypes calls in `_enum_windows` are UNTESTED on Windows (no Windows here);
-everything else is tested with injected fakes.
+On macOS (development only) monitors come from CoreGraphics, which is thread-safe and
+gives no monitor name, so only the geometry match applies there.
+
+NOTE: the ctypes calls in `_enum_windows` are UNTESTED on Windows (no Windows here) and
+the ones in `_enum_macos` have no automated test; everything else is tested with injected fakes.
 """
 from __future__ import annotations
 
@@ -69,14 +72,53 @@ def _enum_windows() -> list[Display]:
     return found
 
 
+def _enum_macos() -> list[Display]:
+    """CGGetActiveDisplayList + CGDisplayBounds: global top-left coordinates in points."""
+    import ctypes
+    import ctypes.util
+
+    cg = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreGraphics"))
+
+    class CGPoint(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+
+    class CGSize(ctypes.Structure):
+        _fields_ = [("width", ctypes.c_double), ("height", ctypes.c_double)]
+
+    class CGRect(ctypes.Structure):
+        _fields_ = [("origin", CGPoint), ("size", CGSize)]
+
+    cg.CGGetActiveDisplayList.restype = ctypes.c_int32
+    cg.CGGetActiveDisplayList.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32),
+                                          ctypes.POINTER(ctypes.c_uint32)]
+    cg.CGDisplayBounds.restype = CGRect
+    cg.CGDisplayBounds.argtypes = [ctypes.c_uint32]
+    cg.CGDisplayIsMain.restype = ctypes.c_uint32
+    cg.CGDisplayIsMain.argtypes = [ctypes.c_uint32]
+
+    ids = (ctypes.c_uint32 * 16)()
+    count = ctypes.c_uint32()
+    error = cg.CGGetActiveDisplayList(len(ids), ids, ctypes.byref(count))
+    if error:
+        raise OSError(f"CGGetActiveDisplayList failed: {error}")
+    found = []
+    for display_id in ids[:count.value]:
+        r = cg.CGDisplayBounds(display_id)
+        found.append(Display("", int(r.origin.x), int(r.origin.y), int(r.size.width),
+                             int(r.size.height), bool(cg.CGDisplayIsMain(display_id)), ""))
+    return found
+
+
 def list_displays(enum: Callable[[], list[Display]] | None = None) -> list[Display]:
-    """Every monitor; [] on non-Windows or any error."""
+    """Every monitor; [] on platforms other than Windows and macOS, or on any error."""
     try:
         if enum is not None:
             return list(enum())
-        if sys.platform != "win32":
-            return []
-        return _enum_windows()
+        if sys.platform == "win32":
+            return _enum_windows()
+        if sys.platform == "darwin":
+            return _enum_macos()
+        return []
     except Exception:  # noqa: BLE001 - detection is best effort
         return []
 
