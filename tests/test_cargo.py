@@ -40,7 +40,7 @@ def test_status_shape_and_load_unload():
     b = book()
     out = b.load(10, at=100.0, where="Lorville")
     assert set(out) == {"class_name", "ship_name", "capacity_scu", "capacity_source",
-                        "loaded_scu", "over_capacity", "log"}
+                        "loaded_scu", "over_capacity", "log", "hull"}
     assert out["class_name"] == "DRAK_Cutlass_Black" and out["ship_name"] == "Drake Cutlass Black"
     assert out["loaded_scu"] == 10 and out["log"] == [
         {"at": 100.0, "delta": 10, "loaded_scu": 10, "where": "Lorville"}]

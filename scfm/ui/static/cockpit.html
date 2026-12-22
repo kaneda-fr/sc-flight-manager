@@ -622,6 +622,20 @@ function paintCapacity(c) {
   c.inp.disabled = c.set.disabled = !ok; c.reset.disabled = source !== "override";
 }
 
+/* ---------- ship silhouettes: our own generic top-down drawings, one per `cargo.hull` type ---------- */
+const HULLS = {   // nose up, centred at (100,100), inside the r=56 ring
+  generic: "M100 66 L112 96 L112 124 L128 140 L100 133 L72 140 L88 124 L88 96 Z",
+  fighter: "M100 62 L105 90 L132 124 V130 L108 121 L106 136 L100 130 L94 136 L92 121 L68 130 V124 L95 90 Z",
+  heavy_fighter: "M94 72 H106 L110 94 L118 96 V68 H126 V96 L136 108 V122 L122 119 V134 H114 V118 L108 118 L104 130 H96 L92 118 L86 118 V134 H78 V119 L64 122 V108 L74 96 V68 H82 V96 L90 94 Z",
+  hauler_small: "M92 74 H108 L114 86 V102 L130 112 V122 L114 118 V128 H86 V118 L70 122 V112 L86 102 V86 Z",
+  hauler_medium: "M92 64 H108 L112 74 V96 H116 V88 H128 V124 H116 V116 H112 V136 H88 V116 H84 V124 H72 V88 H84 V96 H88 V74 Z",
+  hauler_large: "M94 63 H106 V76 H103 V80 H124 V92 H103 V96 H124 V108 H103 V112 H124 V124 H103 V128 H112 V138 H88 V128 H97 V124 H76 V112 H97 V108 H76 V96 H97 V92 H76 V80 H97 V76 H94 Z",
+  mining: "M90 98 L97 96 V82 L88 76 V64 L94 62 V72 H106 V62 L112 64 V76 L103 82 V96 L110 98 L124 110 V126 L112 136 H88 L76 126 V110 Z",
+  salvage: "M68 66 H77 L83 94 H92 L96 86 H104 L108 94 H117 L123 66 H132 L130 108 L116 114 V136 H84 V114 L70 108 Z",
+  explorer: "M100 62 C111 64 116 77 116 92 V126 Q114 138 100 138 Q86 138 84 126 V92 C84 77 89 64 100 62 Z M116 104 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 Z M122 104 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 Z",
+  capital: "M100 62 L105 74 L107 94 L112 100 V118 L109 122 V138 H91 V122 L88 118 V100 L93 94 L95 74 Z",
+};
+
 /* ---------- SHIP view ---------- */
 const S = {};
 (function buildShip() {
@@ -642,8 +656,9 @@ const S = {};
     '<path data-face="3" d="M160 50 A78 78 0 0 1 160 150" fill="none" stroke="#5FF3FF" stroke-width="9"/>' +
     '<path data-face="1" d="M150 160 A78 78 0 0 1 50 160" fill="none" stroke="#5FF3FF" stroke-width="9"/>' +
     '<path data-face="2" d="M40 150 A78 78 0 0 1 40 50" fill="none" stroke="#5FF3FF" stroke-width="9"/>' +
-    '<path d="M100 66 L112 96 L112 124 L128 140 L100 133 L72 140 L88 124 L88 96 Z" fill="#0E2A38" stroke="#5FF3FF" stroke-width="1.5"/>';
+    '<path data-hull="generic" d="' + HULLS.generic + '" fill="#0E2A38" stroke="#5FF3FF" stroke-width="1.5"/>';
   S.faces = [...svg.querySelectorAll("[data-face]")];
+  S.hull = svg.querySelector("[data-hull]");
   const sh = el("div"); sh.style.cssText = "display:grid;grid-template-columns:auto 1fr;gap:3px 18px;align-items:baseline;font-size:16px;font-weight:600;letter-spacing:.1em;flex:1";
   S.shieldVals = ["FRONT", "REAR", "LEFT", "RIGHT"].map(l => { const k = el("span", null, l), v = el("span", "num"); k.style.color = "var(--dim)"; v.style.cssText = "text-align:right;font-size:22px"; sh.append(k, v); return v; });
   const tk = el("span", null, "TOTAL"); tk.style.cssText = "color:var(--dim);padding-top:8px"; S.shieldTotal = el("span", "num"); S.shieldTotal.style.cssText = "padding-top:8px;font-size:26px;color:var(--cyan);text-shadow:0 0 10px #5FF3FF88;text-align:right";
@@ -1270,6 +1285,12 @@ function renderShip(v, a, q, ok, linkTxt, linkCol) {
     enabled: canPress(action), label: `Operator mode ${l}` }));
   const om = OPERATOR.find(([, value]) => value === v.operator_mode);
   show(S.opLabel, "operator_mode", v.operator_mode == null ? null : om ? om[0] : String(v.operator_mode).replaceAll("_", " "));
+  const hull = HULLS[snap.cargo?.hull] ? snap.cargo.hull : "generic";
+  if (S.hull.dataset.hull !== hull) {
+    S.hull.dataset.hull = hull; S.hull.setAttribute("d", HULLS[hull]);
+    const words = hull.replace(/^hauler_(\w+)$/, "$1 hauler").replace("_", " ");
+    S.hull.ownerSVGElement.setAttribute("aria-label", "Shields by face" + (hull === "generic" ? "" : `, ${words}`));
+  }
   const faces = v.shield_faces || [];
   S.faces.forEach(p => {   // 4 faces: Front, Back, Left, Right
     const r = faces.length === 4 ? faces[+p.dataset.face] : null;

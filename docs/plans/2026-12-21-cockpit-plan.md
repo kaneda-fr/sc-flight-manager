@@ -564,3 +564,19 @@ Contracts are tracked from `Game.log` and telemetry, so the pilot no longer coun
 - **HAUL focus card:** the load / unload icons alone head the two sides; a side's total shows
   only over two lines or more.
 - CONTRACTS view: no "Hold size unknown" line, `used / —` says it.
+
+## WP15 — ship silhouette by type
+
+The centre of the SHIP view's shield display draws the current ship's type.
+
+- **Types:** `fighter`, `heavy_fighter`, `hauler_small`, `hauler_medium`, `hauler_large`,
+  `mining`, `salvage`, `explorer`, `capital`, `generic`.
+- **Rules** (`scfm/hull.py`, published as `cargo.hull`): ship names in the class name, matched
+  as whole `_`-separated tokens, case-insensitive, first match wins (mining, salvage, capital,
+  explorer, heavy fighter, fighter, then Hull C as a large hauler). A ship no name matches is
+  sized by its hold: 400 and up large hauler, 96 and up medium, 1 and up small. The capacity
+  is the one in use, so a custom capacity can change the size.
+- **Drawings** (`HULLS` in `cockpit.html`): original, hand-drawn generic top-down shapes. No
+  game or marketing art is copied or traced.
+- **Fallback:** no ship, an unknown ship with no hold, or an unknown type draws `generic`.
+  The type is not written on screen; it is in the drawing's aria-label.
