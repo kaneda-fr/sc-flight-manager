@@ -857,6 +857,17 @@ The QT key is a guarded launch key: taller (66 px), in a striped guard frame. EN
 and glowing when the drive is ready; ABORT QT is red and pulses slowly (no pulse with reduced
 motion); greyed, the key says why: DRIVE OFF, COOLDOWN, NO QT DATA or QT UNAVAILABLE.
 
+## WP27 — the HAUL bar shows the whole job
+
+The one HAUL bar now shows every cargo still to deliver (not only what is on board), in blocks per
+unload stop and segments per material as in WP23. The job can be bigger than the hold, because the
+route unloads before it loads again: the part past the hold size (white marker) is hatched in its
+material colour. Red stays for a job no route can fit. Cargo on board sits in the block of the stop
+where it comes off; cargo not loaded yet sits in the block of the stop where it goes on, so a stop
+that only loads (Port Tressler in the mock) has its block too and nothing counts twice. The stop tab
+has a green edge where cargo comes off, orange where it goes on (the load/unload icon colours). The header figure "on board / capacity" is
+unchanged. CONTRACTS mode keeps on board now, red beyond the hold.
+
 ## Roadmap (agreed, not built)
 
 - **FLIGHT DATA when landed.** Speed and altitude mean nothing on a pad, so the module shows instead:

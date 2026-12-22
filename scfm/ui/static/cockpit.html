@@ -277,6 +277,7 @@
   .hbar { position:relative; display:flex; height:18px; flex:none; background:var(--off); border-radius:4px; }
   .hbar i { display:block; height:100%; min-width:0; background:var(--lc); border-right:2px solid #02050A; }
   .hbar i.red { background:repeating-linear-gradient(135deg, var(--red) 0 3px, #3A1216 3px 8px); }
+  .hbar i.over { background:repeating-linear-gradient(135deg, var(--lc) 0 4px, color-mix(in srgb, var(--lc) 22%, #0B1925) 4px 8px); }   /* past the hold */
   .hbar.hl i:not(.on) { opacity:.25; }
   .hbar b { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--hi); }
   /* HAUL hold bar: a block per unload station (s = the gap between two), split by commodity, stop number on it */
@@ -289,8 +290,9 @@
   /* stop number on its block: a dark HUD tab at the block's start, chamfered top-right, light tabular digits */
   .hbar .bnum { position:absolute; top:3px; bottom:3px; margin-left:4px; padding:0 7px 0 6px; display:flex; align-items:center;
                 font-size:15px; font-weight:700; line-height:1; letter-spacing:.04em; font-variant-numeric:tabular-nums;
-                color:#E6F6FA; background:rgba(2,5,10,.74); border-left:2px solid #E6F6FA;
+                color:#E6F6FA; background:rgba(2,5,10,.74); border-left:3px solid var(--green);   /* green: unloaded there */
                 clip-path:polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%); z-index:1; pointer-events:none; }
+  .hbar .bnum.load { border-left-color:var(--amber); }   /* orange: loaded there */
   .hroute { flex:none; display:flex; align-items:center; gap:12px; min-height:32px; color:var(--violet); }
   .hroute .track { flex:1; position:relative; height:10px; border-radius:5px; overflow:hidden; background:#1D1736; }
   .hroute .track i { position:absolute; top:0; bottom:0; }
@@ -1185,7 +1187,8 @@ function haulData() {
   const item = x => { const i = idx.get(x.mission_id);
     return { mid: x.mission_id, col: colorOf(x, i), commodity: x.commodity || null, scu: num(x.scu) ? x.scu : null, title: i == null ? null : active[i].title }; };
   const legs = [];                                   // undelivered drop-off legs, in contract order (the hold bar)
-  active.forEach((c, ci) => arr(c.legs).forEach(g => { if (g && g.action === "dropoff" && !g.done && remOf(g) > 0) legs.push({ g, mid: c.id, col: colorOf(c, ci), rem: remOf(g), aboard: isAboard(c, g) }); }));
+  active.forEach((c, ci) => arr(c.legs).forEach(g => { if (g && g.action === "dropoff" && !g.done && remOf(g) > 0) legs.push({ g, mid: c.id, col: colorOf(c, ci), rem: remOf(g), aboard: isAboard(c, g),
+    from: (arr(c.legs).find(p => p && p.id === g.from_pickup) || {}).place }); }));
   let stations, unplaced;
   if (ok && Array.isArray(mi.stations)) {
     stations = mi.stations.filter(s => s && s.place).map(s => ({ place: String(s.place), load: s.load, unload: s.unload,
@@ -1504,34 +1507,39 @@ function renderHaulPanel(P) {
 function holdByStation(legs, order) {
   const blocks = new Map();
   legs.forEach(x => {
-    const i = order.findIndex(s => normName(s.place) === normName(x.g.place)), rank = i < 0 ? order.length : i;
-    if (!blocks.has(rank)) blocks.set(rank, { rank, stop: i < 0 ? null : order[i].stop, items: new Map() });
+    // on board: the stop where it comes off; not loaded yet: the stop where it goes on (so every stop shows its cargo once)
+    const at = x.aboard || !x.from ? x.g.place : x.from, load = !x.aboard && !!x.from;
+    const i = order.findIndex(s => normName(s.place) === normName(at)), rank = i < 0 ? order.length : i;
+    if (!blocks.has(rank)) blocks.set(rank, { rank, stop: i < 0 ? null : order[i].stop, load, items: new Map() });
     const items = blocks.get(rank).items, key = normName(x.g.commodity);
     if (!items.has(key)) items.set(key, { key, scu: 0, col: cargoColor(x.g.commodity), mids: [] });
     const it = items.get(key); it.scu += x.rem; it.mids.push(x.mid);
   });
   return [...blocks.values()].sort((a, b) => a.rank - b.rank)
-    .map(b => ({ stop: b.stop, items: [...b.items.values()].sort((a, c) => a.key.localeCompare(c.key)) }));
+    .map(b => ({ stop: b.stop, load: b.load, items: [...b.items.values()].sort((a, c) => a.key.localeCompare(c.key)) }));
 }
 // CONTRACTS mode: one run, a segment per contract leg, next to come off leftmost.
 function holdByContract(legs, res) {
   const stops = routeStops(res), unloadAt = x => { const i = stops.findIndex(s => normName(s.place) === normName(x.g.place)); return i < 0 ? stops.length : i; };
   return [{ stop: null, items: [...legs].sort((a, b) => unloadAt(a) - unloadAt(b)).map(x => ({ scu: x.rem, col: x.col, mids: [x.mid] })) }];
 }
-// Hold bar: what is on board now; the marker is the route's peak. Red: beyond the hold, or the part no route can
-// fit (`needed`).
+// Hold bar. HAUL: every cargo still to deliver, by unload stop and material; past the hold size (marker) it is
+// hatched: the overlap the route handles by unloading first. Otherwise the marker is the route's peak. CONTRACTS: what is on board now, red
+// beyond the hold. Both: red for the part no route can fit (`needed`).
 function paintHoldBar(P, D, order, res, needed) {
-  const inHaul = haulMode === "haul", capN = D.capN, aboard = D.legs.filter(x => x.aboard);
+  const inHaul = haulMode === "haul", capN = D.capN, aboard = inHaul ? D.legs : D.legs.filter(x => x.aboard);   // HAUL: every cargo still to deliver
   P.bar.replaceChildren(); P.bar.classList.toggle("hl", !!hlC); P.bar.classList.toggle("grp", inHaul);
   let acc = 0;
   const seg = (w, cls, col) => { const sg = el("i", cls); sg.style.flex = `${w} 1 0`; if (col) sg.style.setProperty("--lc", col); P.bar.append(sg); };
   const spans = (inHaul ? holdByStation(aboard, order) : holdByContract(aboard, res)).map(b => {
     const start = acc;
     b.items.forEach(x => {
+      // HAUL: the whole job can be more than the hold, since the route unloads before it loads again: the part past
+      // the hold is hatched in its material colour, not red (red is for a job no route can fit)
       const inCap = capN == null ? x.scu : Math.max(0, Math.min(x.scu, capN - acc)), out = x.scu - inCap; acc += x.scu;
-      [[inCap, ""], [out, "red"]].forEach(([w, red]) => { if (w > 0) seg(w, red + (x.mids.includes(hlC) ? " on" : ""), x.col); });
+      [[inCap, ""], [out, inHaul ? "over" : "red"]].forEach(([w, cls]) => { if (w > 0) seg(w, cls + (x.mids.includes(hlC) ? " on" : ""), x.col); });
     });
-    return { start, end: acc, stop: b.stop };
+    return { start, end: acc, stop: b.stop, load: b.load };
   });
   const need = capN != null && needed != null ? needed : 0, basis = Math.max(capN || 0, acc, need);
   if (capN != null && acc < capN) { const sp = el("span"); sp.style.flex = `${capN - acc} 1 0`; P.bar.append(sp); }
@@ -1542,7 +1550,8 @@ function paintHoldBar(P, D, order, res, needed) {
   if (mark != null && basis > 0) P.bar.append(at(el("b"), mark));
   // the stop number on each block wide enough for it
   spans.filter(x => x.stop && (x.end - x.start) / basis * P.bar.clientWidth >= 32).forEach(x => {
-    const t = el("span", "bnum", String(x.stop.first)); t.setAttribute("aria-label", `Stop ${x.stop.first}`);
+    const t = el("span", "bnum" + (x.load ? " load" : ""), String(x.stop.first));
+    t.setAttribute("aria-label", `Stop ${x.stop.first}, ${x.load ? "load" : "unload"}`);
     P.bar.append(at(t, x.start));
   });
   P.marks.replaceChildren(); P.marks.hidden = true;
