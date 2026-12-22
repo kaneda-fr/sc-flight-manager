@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 
 from aiohttp import web
 
+from scfm.auto_route import AutoRoute
 from scfm.cargo import CargoUnavailable
 from scfm.haul_route import RouteUnavailable, UexDistances
 from scfm.mission import MissionUnavailable
@@ -306,14 +307,16 @@ async def serve(hub: StatusHub, port: int = 0,
     app = make_app(hub, on_page, on_identify, on_ledmap, on_passphrase, on_action,
                    on_check, on_cargo, on_mission, on_missions_reset, distances)
 
-    async def location_watcher(_app):
+    async def uex_watchers(_app):
         # here, not in make_app: only the running app may contact UEX on its own
-        task = asyncio.create_task(_watch_location_services(hub, distances))
+        tasks = [asyncio.create_task(_watch_location_services(hub, distances)),
+                 asyncio.create_task(AutoRoute(hub, distances.plan).run())]
         yield
-        task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
-    app.cleanup_ctx.append(location_watcher)
+    app.cleanup_ctx.append(uex_watchers)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", port)

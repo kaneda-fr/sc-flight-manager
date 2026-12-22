@@ -752,3 +752,67 @@ is not a route stop) the rows scroll and are never cut.
 
 The HERE and ⌖ QT text chips on stations are icons: a green map pin for the current location, the
 violet quantum target for the quantum destination (labelled for screen readers).
+
+## WP22 — the route fits the hold, calculates itself, and shows what is on board
+
+Supersedes the HAUL `ROUTE` / `CLOSE ROUTE` button and the stale notice of WP13 and WP16.
+
+**Planner** (`scfm/haul_route.py`). A delivery whose pickup is done (or that has none) is on board
+at the start; a pickup loads what is left of its deliveries. At a stop the order is unload, then
+load. Pickups are whole and only taken when they fit `capacity.capacity_scu`; one that does not fit
+waits for a later visit (partial loading is a possible later option). This matters because of a game
+bug: containers called up to the freight elevator cannot be sent back when the hold has no room, so
+the route never asks for more than fits at that moment. Without a known hold size there is no limit.
+When no order fits, the result is "over capacity" with the peak load of the best order computed
+without the limit. Pickups are tried in contract order, so with a choice between two that do not fit
+together the distance found is not always the shortest possible. An unknown amount counts as 0 and
+marks the route approximate (`~`). Each stop carries `load_scu`, `free_before_load_scu` (room after
+unloading, before loading), `load_after_scu` and `load_by_contract`; the route carries
+`capacity_scu`, `start_load_scu`, `peak_scu` and `approx`.
+
+**Automatic route** (`scfm/auto_route.py`). The running app recalculates when the cargo contracts
+or their legs (amounts included), the hold size or the quantum destination change, one second after
+the last change, one calculation at a time. Moving alone does not recalculate. It publishes
+`haul_route`: `{status: none | calculating | ok | over_capacity | unavailable, route, message,
+capacity_scu, needed_scu, key}`. "calculating" keeps the previous answer under it. "unavailable" is
+retried after a minute, and as soon as the player reaches another place. Away from any station
+(deep space, quantum travel) the route starts from the last station seen since the app started.
+`POST /api/haul/route` still calculates on demand.
+
+**Order.** With a route, the destination rows follow the stop order (left to right, then down),
+never the amount to move; each row and the next-stop card carry their stop number, and stations
+off the route come last without one. Bar segments are ordered by where they are unloaded, the
+next to come off leftmost.
+
+**Cockpit.** "Used" and "free" are what is on board now, no longer everything still to deliver.
+The hold bar shows the cargo on board per contract, with a marker at the route's peak. Every
+station on the route has its own bar for the cargo on board when leaving it (first visit), and the
+next-stop card adds "on board / capacity". The card's LOAD side shows the room before loading (open
+box icon); when what waits at that station exceeds the room the hold has now, whatever the route
+plans, it is a red warning "Room n" instead. Over capacity is a red alarm "No route fits: needs n of
+m" in both HAUL modes, with the excess striped red on the hold bar. DETAILS still lists everything
+left to deliver, with a mark at the hold size when it is more.
+
+## WP23 — one hold bar by destination and cargo, next-leg fuel on the QUANTUM ring
+
+Supersedes the per-stop bars and the contract colouring of WP22 in HAUL mode.
+
+**HAUL.** The per-stop "on board when leaving" bars and their "n / capacity" are gone; the room
+before loading, the red "Room n" warning, stop numbers and order, and the over-capacity alarm stay.
+The one hold bar above the stations shows what is on board now as a block per unload station, in
+stop order (leftmost unloads first; stations off the route last; without a route, the station order
+of the rows), separated by a gap. Inside a block there is one segment per commodity (contracts
+added together), coloured by commodity: a hash of the normalised name into ten fixed colours, grey
+when unknown. The same colours are on the material dots of the card and rows. Each block at least
+32 px wide has its stop number under it. CONTRACTS mode keeps contract colours and one run.
+
+**QUANTUM ring.** The hatched slice is the next leg only, off the top of the current level: the
+jump under way while aligning or travelling (`remaining_distance_m`), else the leg into the first
+pending route stop that is not where the player is; times the learned `fuel_per_gm`. Violet stripes
+at half opacity with a thin separator. More than the fuel aboard: the whole level is striped red
+and the percentage is red; less than 10 % left after the leg: the arc and percentage are amber. The
+percentage stays the current level. The "route n%" line under the ring and the on-foot route fuel
+bar stay whole-route figures.
+
+**Header.** The ship title is the ship's name only ("C2 HERCULES"), without the manufacturer; the
+full name stays in the element's title and aria-label.

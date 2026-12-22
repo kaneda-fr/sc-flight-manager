@@ -1,4 +1,8 @@
-"""Distance-first planning for the currently tracked cargo objectives."""
+"""Distance-first planning for the currently tracked cargo objectives, within the hold.
+
+What is aboard depends only on which objectives are done, so the search state stays
+(done objectives, terminal). Design: cockpit plan, WP22.
+"""
 from __future__ import annotations
 
 import asyncio
@@ -30,6 +34,15 @@ class RouteUnavailable(ValueError):
     """The available mission or distance data cannot support a complete plan."""
 
 
+class OverCapacity(RouteUnavailable):
+    """No order of the pickups and deliveries stays within the hold. `needed_scu` is the peak
+    load of the best order without that limit."""
+
+    def __init__(self, capacity_scu: float, needed_scu: float) -> None:
+        super().__init__(f"No route fits the hold: needs {needed_scu:g} of {capacity_scu:g}.")
+        self.capacity_scu, self.needed_scu = capacity_scu, needed_scu
+
+
 class DistanceSource(Protocol):
     async def terminals(self) -> list[dict]: ...
     async def distance(self, origin: int, destination: int) -> float | None: ...
@@ -45,29 +58,50 @@ class _Objective:
     place: str
     pickup: bool
     prerequisite: int = 0
+    scu: float = 0                      # what it loads or unloads
+    mission_id: str = ""
+    color: int = 0
+    approx: bool = False                # an amount the game has not given
+
+
+def _amount(value: float) -> float:
+    value = round(value, 3)
+    return int(value) if value == int(value) else value
+
+
+def _left(leg: dict) -> float | None:
+    total = leg.get("scu_total")
+    return None if total is None else _amount(max(total - (leg.get("scu_done") or 0), 0))
 
 
 def _objectives(missions: dict) -> list[_Objective]:
+    """One per pending leg. A delivery without a prerequisite is already aboard."""
     objectives = []
-    for contract in missions.get("active", []):
-        if contract["kind"] != "cargo":
-            continue
+    contracts = [c for c in missions.get("active", []) if c["kind"] == "cargo"]
+    for number, contract in enumerate(contracts):
         pending = [leg for leg in contract["legs"] if not leg["done"]]
         pickups = {}
         for leg in sorted(pending, key=lambda leg: leg["action"] != "pickup"):
             place = leg.get("place")
             if not place or _name(place) == "unknown":
                 raise RouteUnavailable("A cargo objective has an unknown station.")
+            own = {"mission_id": contract["id"], "color": leg.get("color", number)}
             if leg["action"] == "pickup":
+                loads = [_left(d) for d in pending
+                         if d["action"] == "dropoff" and d.get("from_pickup") == leg["id"]]
                 pickups[leg["id"]] = 1 << len(objectives)
-                objectives.append(_Objective(place, True))
+                objectives.append(_Objective(
+                    place, True, scu=_amount(sum(x or 0 for x in loads)),
+                    approx=not loads or None in loads, **own))
             elif leg["action"] == "dropoff":
                 source = leg.get("from_pickup")
                 if (pickups and not source) or (
                     source and not any(p["id"] == source and p["action"] == "pickup" for p in contract["legs"])
                 ):
                     raise RouteUnavailable("The pickup for a delivery is unknown.")
-                objectives.append(_Objective(place, False, pickups.get(source, 0)))
+                left = _left(leg)
+                objectives.append(_Objective(place, False, pickups.get(source, 0), scu=left or 0,
+                                             approx=left is None, **own))
     if not objectives:
         raise RouteUnavailable("No pending cargo pickups or deliveries.")
     if len(objectives) > _OBJECTIVE_LIMIT:
@@ -153,44 +187,99 @@ def _flight_time(origin: dict, destination: dict, distance: float, here: bool,
     return max(1, math.ceil(distance * (1e9 / _REFERENCE_SPEED_M_S))), "reference"
 
 
-def _best_route(origin: int, places: dict[int, str], jobs: dict[int, list[tuple[int, _Objective]]],
-                distances: dict[tuple[int, int], float]) -> dict:
-    def work_at(terminal: int, mask: int) -> tuple[int, int, int]:
-        loads = deliveries = 0
-        for bit, job in jobs.get(terminal, []):
-            if not (mask & bit) and (not job.prerequisite or mask & job.prerequisite):
-                mask |= bit
-                loads += int(job.pickup)
-                deliveries += int(not job.pickup)
-        return mask, loads, deliveries
+def _aboard(objectives: list[tuple[int, _Objective]], mask: int) -> list[_Objective]:
+    """The deliveries whose cargo is in the hold once the objectives in `mask` are done."""
+    return [job for bit, job in objectives
+            if not job.pickup and not mask & bit and (not job.prerequisite or mask & job.prerequisite)]
 
-    start, _, _ = work_at(origin, 0)
-    goal = (1 << sum(len(values) for values in jobs.values())) - 1
+
+def _unload_order(stops: list[dict]) -> None:
+    """Each stop's `load_by_contract`, the next cargo to come off first (the bar's left end)."""
+    def next_unload(entry: dict, after: int) -> int:
+        for index in range(after + 1, len(stops)):
+            later = next((e["scu"] for e in stops[index]["load_by_contract"]
+                          if e["mission_id"] == entry["mission_id"]), 0)
+            if later < entry["scu"]:
+                return index
+        return len(stops)
+
+    ranked = [sorted(stop["load_by_contract"], key=lambda e: next_unload(e, index))
+              for index, stop in enumerate(stops)]
+    for stop, entries in zip(stops, ranked, strict=True):
+        stop["load_by_contract"] = entries
+
+
+def _best_route(origin: int, places: dict[int, str], jobs: dict[int, list[tuple[int, _Objective]]],
+                distances: dict[tuple[int, int], float], capacity: float | None) -> dict | None:
+    """The shortest complete order that never holds more than `capacity`; None if there is none."""
+    ordered = sorted((row for rows in jobs.values() for row in rows), key=lambda row: row[0])
+    start_load = _amount(sum(job.scu for job in _aboard(ordered, 0)))
+    if capacity is not None and start_load > capacity:
+        return None
+
+    def work_at(terminal: int, mask: int, load: float) -> tuple[int, float, int, int, float, float]:
+        loads = deliveries = 0
+        loaded, before = 0, None                # amount picked up; on board when loading starts
+        # unload, then load what fits, then unload what was loaded for this same station
+        for loading in (False, True, False):
+            if loading:
+                before = load
+            for bit, job in jobs.get(terminal, []):
+                if mask & bit or job.pickup is not loading:
+                    continue
+                if loading:
+                    if capacity is not None and load + job.scu > capacity:
+                        continue                # whole pickups only: it waits for room
+                    loads += 1
+                    load = _amount(load + job.scu)
+                    loaded = _amount(loaded + job.scu)
+                elif not job.prerequisite or mask & job.prerequisite:
+                    deliveries += 1
+                    load = _amount(load - job.scu)
+                else:
+                    continue
+                mask |= bit
+        return mask, load, loads, deliveries, loaded, before
+
+    start, load, *_ = work_at(origin, 0, start_load)
+    goal = (1 << len(ordered)) - 1
     sequence = count()
-    queue = [(0.0, next(sequence), start, origin, (origin,))]
+    queue = [(0.0, next(sequence), start, load, origin, (origin,))]
     cheapest = {(start, origin): 0.0}
     while queue:
-        distance, _, mask, terminal, path = heapq.heappop(queue)
+        distance, _, mask, load, terminal, path = heapq.heappop(queue)
         if distance != cheapest[mask, terminal]:
             continue
         if mask == goal:
-            mask = 0
+            mask, load, peak = 0, start_load, start_load
             stops = []
             for visit in path:
-                mask, loads, deliveries = work_at(visit, mask)
+                mask, load, loads, deliveries, loaded, before = work_at(visit, mask, load)
                 if loads or deliveries:
+                    peak = max(peak, load)
+                    by_contract: dict[str, dict] = {}
+                    for job in _aboard(ordered, mask):
+                        entry = by_contract.setdefault(
+                            job.mission_id, {"mission_id": job.mission_id, "color": job.color, "scu": 0})
+                        entry["scu"] = _amount(entry["scu"] + job.scu)
                     stops.append({"terminal": visit, "place": places[visit],
-                                  "pickups": loads, "deliveries": deliveries})
-            return {"distance_gm": round(distance, 3), "stops": stops}
+                                  "pickups": loads, "deliveries": deliveries, "load_after_scu": load,
+                                  "load_scu": loaded,
+                                  "free_before_load_scu": (None if capacity is None
+                                                           else _amount(capacity - before)),
+                                  "load_by_contract": [e for e in by_contract.values() if e["scu"]]})
+            _unload_order(stops)
+            return {"distance_gm": round(distance, 3), "start_load_scu": start_load,
+                    "peak_scu": peak, "stops": stops}
         for target in jobs:
-            completed, _, _ = work_at(target, mask)
+            completed, carried, *_ = work_at(target, mask, load)
             if target == terminal or completed == mask:
                 continue
             total = distance + distances[terminal, target]
             if total < cheapest.get((completed, target), math.inf):
                 cheapest[completed, target] = total
-                heapq.heappush(queue, (total, next(sequence), completed, target, (*path, target)))
-    raise RouteUnavailable("No complete pickup and delivery order was found.")
+                heapq.heappush(queue, (total, next(sequence), completed, carried, target, (*path, target)))
+    return None
 
 
 def _commodity_terminals(rows: list[dict]) -> list[dict]:
@@ -226,17 +315,26 @@ async def location_services(snapshot: dict, source: DistanceSource) -> dict | No
     return {"place": place, **services[terminal]}
 
 
-async def plan_haul_route(snapshot: dict, source: DistanceSource) -> dict:
+async def plan_haul_route(snapshot: dict, source: DistanceSource,
+                          trail: tuple[str, ...] | list[str] = ()) -> dict:
+    """`trail` is where the player has been, latest last: away from any station (deep space,
+    quantum travel) the route starts from the last one seen."""
     missions = snapshot.get("missions") or {}
     hierarchy = _current_hierarchy(snapshot)
-    if not hierarchy:
+    if not hierarchy and not trail:
         raise RouteUnavailable("Start from a known current location.")
     if missions.get("status") != "ok":
         raise RouteUnavailable("Cargo contracts are unavailable.")
     objectives = _objectives(missions)
     catalog = _commodity_terminals(await source.terminals())
     matches = _terminal_matches(catalog)
-    origin = next((matches[_name(place)] for place in reversed(hierarchy) if _name(place) in matches), None)
+    def station(names) -> int | None:
+        return next((matches[_name(place)] for place in reversed(names) if _name(place) in matches), None)
+
+    origin = station(hierarchy)
+    departed = origin is None
+    if departed:
+        origin = station(trail)
     if origin is None:
         raise RouteUnavailable("No terminal match for the current location.")
 
@@ -248,8 +346,6 @@ async def plan_haul_route(snapshot: dict, source: DistanceSource) -> dict:
             raise RouteUnavailable(f"No terminal match for {objective.place}.")
         places.setdefault(destination, objective.place)
         jobs[destination].append((1 << index, objective))
-    for rows in jobs.values():
-        rows.sort(key=lambda row: not row[1].pickup)
     if len(jobs) > _STATION_LIMIT:
         raise RouteUnavailable(f"Route planning supports up to {_STATION_LIMIT} distinct cargo stations.")
 
@@ -259,7 +355,15 @@ async def plan_haul_route(snapshot: dict, source: DistanceSource) -> dict:
     if any(value is None for value in estimates):
         raise RouteUnavailable("Distance estimates are missing for some stations.")
     distances = dict(zip(pairs, estimates, strict=True))
-    route = await asyncio.to_thread(_best_route, origin, places, jobs, distances)
+    capacity = (missions.get("capacity") or {}).get("capacity_scu")
+    route = await asyncio.to_thread(_best_route, origin, places, jobs, distances, capacity)
+    if route is None and capacity is not None:
+        unlimited = await asyncio.to_thread(_best_route, origin, places, jobs, distances, None)
+        if unlimited is not None:
+            raise OverCapacity(capacity, unlimited["peak_scu"])
+    if route is None:
+        raise RouteUnavailable("No complete pickup and delivery order was found.")
+    route.update(capacity_scu=capacity, approx=any(job.approx for job in objectives))
     terminals = {row["id"]: row for row in catalog}
     stops = route["stops"]
     services = await _location_services(source, terminals, [stop["terminal"] for stop in stops])
@@ -275,6 +379,8 @@ async def plan_haul_route(snapshot: dict, source: DistanceSource) -> dict:
             terminals[previous], terminals[terminal], distance, here,
             quantum if terminal == live_target else None,
         )
+        if here and departed:
+            flight_time, estimate_source = None, "unavailable"      # not "here" any more
         stop.update(leg_distance_gm=round(distance, 3), flight_time_seconds=flight_time,
                     flight_time_source=estimate_source, services=services[terminal])
         if not here:
@@ -322,15 +428,13 @@ class UexDistances:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=6)) as session:
             return await location_services(snapshot, _UexSession(self, session))
 
-    async def plan(self, snapshot: dict) -> dict:
-        if self._plan_lock.locked():
-            raise RouteUnavailable("A cargo route is already being calculated.")
+    async def plan(self, snapshot: dict, trail: tuple[str, ...] = ()) -> dict:
         async with self._plan_lock:
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=6)) as session:
                 source = _UexSession(self, session)
                 try:
                     async with asyncio.timeout(29):
-                        return await plan_haul_route(snapshot, source)
+                        return await plan_haul_route(snapshot, source, trail)
                 except TimeoutError:
                     raise RouteUnavailable("The distance service did not respond in time.") from None
 

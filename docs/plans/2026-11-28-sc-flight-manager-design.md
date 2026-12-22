@@ -731,7 +731,8 @@ explicit opt-in and **requires a token once phase B exists** — phase B adds en
 inject game input, and those must never be reachable unauthenticated from the network.
 Phase A sends no game actions; its local write endpoints configure LEDs and credentials.
 The only outbound calls go to the public UEX API (`api.uexcorp.uk`), for station and terminal data: the cargo
-route planner (`POST /api/haul/route`, cockpit ROUTE button; also distances, by terminal id) and the services of
+route planner (run by the app when the cargo contracts, hold size or quantum destination change, cockpit plan WP22;
+also distances, by terminal id) and the services of
 the current location, which the running app looks up on its own when the location changes (terminal and location
 catalogs, cached 12 h; no press needed). Neither sends the player handle, ids, passphrase or location names: the
 catalogs are fetched whole and matched locally.

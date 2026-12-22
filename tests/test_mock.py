@@ -8,7 +8,7 @@ import pytest
 
 from scfm.app import use_mock
 from scfm.core import Core
-from scfm.haul_route import _objectives
+from scfm.haul_route import OverCapacity, _objectives, plan_haul_route
 from scfm.mock import scenario
 from scfm.mock.actions import MockActions
 from scfm.mock.schema import make_pool
@@ -126,8 +126,8 @@ def test_contracts_reach_the_mission_and_cargo_layers(events):
     assert m["status"] == "ok" and len(m["active"]) == 3
     assert all(c["kind"] == "cargo" and c["source"] == "log" for c in m["active"])
     places = {s["place"] for s in early["missions"]["stations"]}
-    assert places == {"Lorville", "Area18", "Baijini Point", "Everus Harbor"}
-    assert m["capacity"]["capacity_scu"] == 696 and not m["capacity"]["over"]
+    assert places == {"Lorville", "Area18", "Port Tressler", "Seraphim Station"}
+    assert m["capacity"]["capacity_scu"] == 696          # more contracted than that: see WP22
     assert _objectives(m)                                   # plannable by the route button
     assert m["totals"]["scu_remaining"] > 0
     assert len(end["missions"]["active"]) == 2
@@ -137,6 +137,54 @@ def test_contracts_reach_the_mission_and_cargo_layers(events):
     assert cruise["cockpit"]["status"] == "live" and values["tracked_contract"]["title"]
     assert "unsupported" not in json.dumps(cruise["cockpit"]["availability"])
     assert cruise["recording"]["mock"] is True
+
+
+def missions_at(tmp_path, seconds, **hauls):
+    """The mock's missions block after `seconds` of the loop."""
+    path = tmp_path / "s.jsonl"
+    scenario.write(path, started_at=STARTED, **hauls)
+    hub, now = StatusHub(), [0.0]
+    core = Core(hub, clock=lambda: now[0], cargo_table={scenario.SHIP_CLASS: 696},
+                replay_file=path, mock=True)
+    core.on_link("live")
+    core.replay_loop()
+    for t, kind, payload in replay_events(path, decode_schema(read_header(path)["schema"])):
+        if t > seconds:
+            break
+        now[0] = t
+        (core.on_frame if kind == "frame" else core.replay_gamelog)(payload)
+    return hub.snapshot()
+
+
+class MockDistances:
+    """Four stations in four orbits."""
+    NAMES = ("Lorville", "Seraphim Station", "Area18", "Port Tressler")
+
+    async def terminals(self):
+        return [{"id": i, "type": "commodity", "is_available_live": 1, "space_station_name": name}
+                for i, name in enumerate(self.NAMES, 1)]
+
+    async def distance(self, origin, destination):
+        return 10.0 * abs(origin - destination)
+
+    async def locations(self, endpoint):
+        return []
+
+
+def test_the_mock_hauls_only_fit_if_something_is_unloaded_before_loading(tmp_path):
+    snap = missions_at(tmp_path, 5)
+    assert snap["missions"]["totals"]["scu_remaining"] > 696        # all at once would not fit
+    route = asyncio.run(plan_haul_route(snap, MockDistances()))
+    assert 0 < route["peak_scu"] <= 696 and route["approx"] is False
+    unload = next(i for i, s in enumerate(route["stops"]) if s["deliveries"])
+    assert any(s["pickups"] for s in route["stops"][unload + 1:] + [route["stops"][unload]])
+
+
+def test_the_over_capacity_hauls_have_no_route(tmp_path):
+    snap = missions_at(tmp_path, 5, hauls=scenario.OVER_CAPACITY_HAULS)
+    with pytest.raises(OverCapacity) as caught:
+        asyncio.run(plan_haul_route(snap, MockDistances()))
+    assert caught.value.needed_scu > caught.value.capacity_scu == 696
 
 
 @pytest.mark.parametrize("platform, flags, expected", [

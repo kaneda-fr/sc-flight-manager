@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from scfm.haul_route import RouteUnavailable, location_services, plan_haul_route
+from scfm.haul_route import OverCapacity, RouteUnavailable, location_services, plan_haul_route
 
 
 class Distances:
@@ -178,3 +178,122 @@ def test_no_services_away_from_a_known_station(state):
 def test_an_unreadable_service_catalog_gives_nothing_rather_than_unknowns():
     with pytest.raises(RouteUnavailable):
         asyncio.run(location_services(here("Bravo"), Distances(["Bravo"], {})))
+
+
+# ---- WP22: cargo amounts and capacity ----
+
+def load(key, place, scu, source=None, done=False, total_done=0):
+    return {"id": key, "action": "dropoff", "place": place, "from_pickup": source, "done": done,
+            "scu_total": scu, "scu_done": total_done if scu is not None else None}
+
+
+def with_capacity(state, capacity):
+    state["missions"]["capacity"] = {"capacity_scu": capacity}
+    return state
+
+
+def line(places):
+    """Terminals one unit apart on a line."""
+    ids = range(1, len(places) + 1)
+    return Distances(places, {(a, b): abs(a - b) for a in ids for b in ids if a != b})
+
+
+def visits(plan):
+    return [(s["place"], s["pickups"], s["deliveries"], s["load_after_scu"]) for s in plan["stops"]]
+
+
+def test_unloads_before_loading_at_the_same_stop():
+    # 60 aboard fills most of the hold: the 80 picked up at Bravo only fits once the 60 is off
+    state = with_capacity(snapshot("Alpha", [load("a", "Bravo", 60)],
+                                   [pickup("p", "Bravo"), load("d", "Charlie", 80, "p")]), 100)
+    plan = asyncio.run(plan_haul_route(state, line(["Alpha", "Bravo", "Charlie"])))
+    assert visits(plan) == [("Bravo", 1, 1, 80), ("Charlie", 0, 1, 0)]
+    assert (plan["start_load_scu"], plan["peak_scu"], plan["capacity_scu"]) == (60, 80, 100)
+    assert plan["approx"] is False
+
+
+def test_a_pickup_waits_until_room_is_freed():
+    state = with_capacity(snapshot("Alpha", [load("a", "Charlie", 60)],
+                                   [pickup("p", "Bravo"), load("d", "Charlie", 80, "p")]), 100)
+    plan = asyncio.run(plan_haul_route(state, line(["Alpha", "Bravo", "Charlie"])))
+    assert visits(plan) == [("Charlie", 0, 1, 0), ("Bravo", 1, 0, 80), ("Charlie", 0, 1, 0)]
+    assert plan["distance_gm"] == 4
+
+
+def test_no_capacity_means_no_constraint():
+    state = snapshot("Alpha", [load("a", "Charlie", 60)],
+                     [pickup("p", "Bravo"), load("d", "Charlie", 80, "p")])
+    plan = asyncio.run(plan_haul_route(state, line(["Alpha", "Bravo", "Charlie"])))
+    assert visits(plan) == [("Bravo", 1, 0, 140), ("Charlie", 0, 2, 0)]
+    assert (plan["capacity_scu"], plan["peak_scu"]) == (None, 140)
+
+
+@pytest.mark.parametrize("contracts, needed, start", [
+    ([[pickup("p", "Bravo"), load("d", "Charlie", 120, "p")]], 120, 0),     # one pickup too big
+    ([[load("a", "Bravo", 130)]], 130, 130),                                 # already aboard
+])
+def test_over_capacity_reports_the_peak_of_the_unconstrained_order(contracts, needed, start):
+    state = with_capacity(snapshot("Alpha", *contracts), 100)
+    with pytest.raises(OverCapacity) as caught:
+        asyncio.run(plan_haul_route(state, line(["Alpha", "Bravo", "Charlie"])))
+    assert (caught.value.capacity_scu, caught.value.needed_scu) == (100, needed)
+    assert isinstance(caught.value, RouteUnavailable)
+
+
+def test_each_stop_says_what_is_aboard_for_which_contract():
+    first = [pickup("p", "Alpha"), {**load("d", "Charlie", 30, "p", total_done=10), "color": 0}]
+    second = [pickup("past", "Alpha", done=True), {**load("a", "Bravo", 5, "past"), "color": 1}, pickup("q", "Bravo"), {**load("e", "Charlie", 7, "q"), "color": 1}]
+    plan = asyncio.run(plan_haul_route(with_capacity(snapshot("Alpha", first, second), 100),
+                                       line(["Alpha", "Bravo", "Charlie"])))
+    assert plan["start_load_scu"] == 5
+    assert [(s["place"], s["load_after_scu"], s["load_by_contract"]) for s in plan["stops"]] == [
+        ("Alpha", 25, [{"mission_id": "0", "color": 0, "scu": 20}, {"mission_id": "1", "color": 1, "scu": 5}]),
+        ("Bravo", 27, [{"mission_id": "0", "color": 0, "scu": 20}, {"mission_id": "1", "color": 1, "scu": 7}]),
+        ("Charlie", 0, []),
+    ]
+
+
+def test_an_unknown_amount_makes_the_route_approximate():
+    state = with_capacity(snapshot("Alpha", [pickup("p", "Bravo"), load("d", "Charlie", None, "p")]), 100)
+    plan = asyncio.run(plan_haul_route(state, line(["Alpha", "Bravo", "Charlie"])))
+    assert plan["approx"] is True and plan["peak_scu"] == 0
+
+
+def test_away_from_any_station_the_route_starts_at_the_last_one_seen():
+    state = snapshot("Deep Space", [pickup("p", "Alpha"), load("d", "Bravo", 1, "p")])
+    distances = line(["Alpha", "Bravo"])
+    with pytest.raises(RouteUnavailable, match="current location"):
+        asyncio.run(plan_haul_route(state, distances))
+    first, _ = asyncio.run(plan_haul_route(state, distances, trail=["Alpha"]))["stops"]
+    # not "here": the pilot has left that station
+    assert (first["flight_time_seconds"], first["flight_time_source"]) == (None, "unavailable")
+
+
+@pytest.mark.parametrize("capacity", [100, 150, None])
+def test_no_stop_loads_more_than_the_room_left_after_unloading(capacity):
+    # a game bug: containers called up to the freight elevator cannot be sent back
+    state = with_capacity(snapshot("Alpha", [load("a", "Bravo", 60)],
+                                   [pickup("p", "Alpha"), load("d", "Charlie", 30, "p")],
+                                   [pickup("q", "Bravo"), load("e", "Charlie", 80, "q")],
+                                   [pickup("r", "Charlie"), load("f", "Alpha", 90, "r")]), capacity)
+    plan = asyncio.run(plan_haul_route(state, line(["Alpha", "Bravo", "Charlie"])))
+    assert sum(s["load_scu"] for s in plan["stops"]) == 200
+    for stop in plan["stops"]:
+        if capacity is None:
+            assert stop["free_before_load_scu"] is None
+        else:
+            assert stop["load_scu"] <= stop["free_before_load_scu"] <= capacity
+    if capacity == 100:          # 60 aboard: 40 free at the start, all of it free again after Bravo
+        first = plan["stops"][0]
+        assert (first["place"], first["free_before_load_scu"], first["load_scu"]) == ("Alpha", 40, 30)
+
+
+def test_bar_segments_are_in_the_order_the_contracts_are_unloaded():
+    # contract 0 goes to the far end, contract 1 comes off first: it is listed first
+    state = snapshot("Alpha", [load("a", "Charlie", 10)], [load("b", "Bravo", 20)])
+    plan = asyncio.run(plan_haul_route(state, line(["Alpha", "Bravo", "Charlie"])))
+    assert [s["place"] for s in plan["stops"]] == ["Bravo", "Charlie"]
+    state = snapshot("Alpha", [load("a", "Charlie", 10)], [load("b", "Bravo", 20)],
+                     [pickup("p", "Alpha"), load("c", "Bravo", 5, "p")])
+    first = asyncio.run(plan_haul_route(state, line(["Alpha", "Bravo", "Charlie"])))["stops"][0]
+    assert [e["mission_id"] for e in first["load_by_contract"]] == ["1", "2", "0"]

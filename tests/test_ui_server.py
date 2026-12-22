@@ -526,3 +526,19 @@ def test_the_current_locations_services_are_published_when_it_changes(monkeypatc
             await runner.cleanup()
 
     run(go())
+
+
+def test_the_running_app_publishes_the_automatic_route():
+    from scfm.ui.server import serve
+
+    async def go():
+        hub = StatusHub()
+        runner, _ = await serve(hub)
+        try:
+            for _ in range(5):
+                await asyncio.sleep(0)
+            assert hub.snapshot()["haul_route"] == {"status": "none"}     # nothing to carry, no UEX call
+        finally:
+            await runner.cleanup()
+
+    run(go())

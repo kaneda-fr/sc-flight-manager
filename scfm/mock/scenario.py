@@ -27,10 +27,14 @@ _M = tuple(f"{n}0000000-mock-4000-8000-00000000000{n}" for n in (1, 2, 3))
 _DEF = tuple(f"{n}0000000-mock-4def-8000-00000000000{n}" for n in (1, 2, 3))
 _TITLES = ("Member Rank - Small Cargo Haul", "Senior Rank - Medium Cargo Haul",
            "Experienced Rank - Large Cargo Haul")
-# per contract: (goods, pickup, ((drop-off, SCU), ...))
-_HAULS = (("Waste", "Lorville", (("Area18", 46),)),
-          ("Quartz", "Lorville", (("Area18", 64), ("Everus Harbor", 127))),
-          ("Titanium", "Baijini Point", (("Everus Harbor", 162),)))
+# per contract: (goods, pickup, ((drop-off, SCU), ...)). Together they exceed the C2's hold (696), so
+# the Titanium only fits once something has been unloaded. UEX has a distance for every pair of these
+# stations (it has none between a station and the city under it).
+_HAULS = (("Waste", "Lorville", (("Area18", 146),)),
+          ("Quartz", "Lorville", (("Area18", 164), ("Seraphim Station", 127))),
+          ("Titanium", "Port Tressler", (("Seraphim Station", 420),)))
+# one pickup bigger than the hold: no route can exist (tests)
+OVER_CAPACITY_HAULS = _HAULS[:2] + (("Titanium", "Port Tressler", (("Seraphim Station", 820),)),)
 
 
 def _objective(kind: str, contract: int, leg: int = 0) -> str:
@@ -39,7 +43,7 @@ def _objective(kind: str, contract: int, leg: int = 0) -> str:
 
 # ---- Game.log ----
 
-def _gamelog(started_at: dt.datetime) -> list[tuple[float, str]]:
+def _gamelog(started_at: dt.datetime, hauls: tuple) -> list[tuple[float, str]]:
     lines: list[tuple[float, str]] = []
 
     def add(t: float, text: str) -> None:
@@ -56,7 +60,7 @@ def _gamelog(started_at: dt.datetime) -> list[tuple[float, str]]:
                f"mission_id {mission} - objective_id {objective} - state "
                "MISSION_OBJECTIVE_STATE_COMPLETED - created 0 [Team_GameServices][Missions]")
 
-    for n, (goods, pickup, drops) in enumerate(_HAULS):
+    for n, (goods, pickup, drops) in enumerate(hauls):
         t = 0.4 + n * 0.6
         mission = _M[n]
         note(t, f"Contract Accepted:  {_TITLES[n]}", mission)
@@ -74,8 +78,11 @@ def _gamelog(started_at: dt.datetime) -> list[tuple[float, str]]:
 
     state(11.0, _M[0], _objective("pickup", 0))              # loaded while parked at Lorville
     state(13.0, _M[1], _objective("pickup", 1))
-    note(138.0, "New Objective: Deliver 46/46 SCU of Waste to Area18", _M[0], _objective("dropoff", 0))
-    note(140.0, "New Objective: Deliver 64/64 SCU of Quartz to Area18", _M[1], _objective("dropoff", 1))
+    waste, quartz = hauls[0][2][0][1], hauls[1][2][0][1]
+    note(138.0, f"New Objective: Deliver {waste}/{waste} SCU of Waste to Area18", _M[0],
+         _objective("dropoff", 0))
+    note(140.0, f"New Objective: Deliver {quartz}/{quartz} SCU of Quartz to Area18", _M[1],
+         _objective("dropoff", 1))
     state(141.0, _M[0], _objective("dropoff", 0))
     add(143.0, "<MissionEnded> Received MissionEnded push message for: "
                f"mission_id {_M[0]} - mission_state MISSION_STATE_COMPLETED "
@@ -146,23 +153,24 @@ def _location(t: float) -> tuple[str, ...]:
     return ("Stanton", "ArcCorp", "Area18")
 
 
-def _tracked(t: float, ends_at_ms: int) -> dict:
+def _tracked(t: float, ends_at_ms: int, hauls: tuple) -> dict:
     n, done = 0, 0
+    waste, everus = hauls[0][2][0][1], hauls[1][2][1][1]
     if t < 11:
         revision, text = 1, "Collect Waste from Lorville."
     elif t < 138:
-        revision, text, done = 2, "Deliver 0/46 SCU of Waste to Area18", 1
+        revision, text, done = 2, f"Deliver 0/{waste} SCU of Waste to Area18", 1
     elif t < 143:
-        revision, text, done = 3, "Deliver 46/46 SCU of Waste to Area18", 1
+        revision, text, done = 3, f"Deliver {waste}/{waste} SCU of Waste to Area18", 1
     else:                                            # the first one is finished
-        revision, text, done, n = 4, "Deliver 0/127 SCU of Quartz to Everus Harbor", 2, 1
+        revision, text, done, n = 4, f"Deliver 0/{everus} SCU of Quartz to Seraphim Station", 2, 1
     return {"revision": revision, "details": {
         "contract_id": _DEF[n], "title": _TITLES[n], "giver_name": "Covalex",
         "current_objective": {"text": text}, "objectives_completed": done,
-        "objectives_total": len(_HAULS[n][2]) + 1, "ends_at_unix_ms": ends_at_ms}}
+        "objectives_total": len(hauls[n][2]) + 1, "ends_at_unix_ms": ends_at_ms}}
 
 
-def _frame(t: float, sequence: int, ends_at_ms: int) -> dict:
+def _frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
     landed = t < 18 or t >= 135
     engines = 8 <= t < 146
     spooled = 58 <= t < TRAVEL[1]
@@ -251,19 +259,19 @@ def _frame(t: float, sequence: int, ends_at_ms: int) -> dict:
                                  + ("QUANTUM_NAVIGATION" if nav else "FLIGHT"),
                 "location": {"hierarchy": [{"display_name": n} for n in _location(t)],
                              "armistice_zone": t < 26 or t >= 120},
-                "tracked_contract": _tracked(t, ends_at_ms)}},
+                "tracked_contract": _tracked(t, ends_at_ms, hauls)}},
     }
 
 
-def write(path: str | Path, *, started_at: dt.datetime) -> Path:
+def write(path: str | Path, *, started_at: dt.datetime, hauls: tuple = _HAULS) -> Path:
     """Write the whole loop to `path`; the same `started_at` gives the same bytes. Blocking."""
     path = Path(path)
     pool = make_pool()
     ends_at_ms = int((started_at + dt.timedelta(minutes=45)).timestamp() * 1000)
-    items = [(t, "gamelog", line) for t, line in _gamelog(started_at)]
+    items = [(t, "gamelog", line) for t, line in _gamelog(started_at, hauls)]
     for i in range(LOOP_S * HZ):
         t = i / HZ
-        msg = frame(pool, _frame(t, i + 1, ends_at_ms))
+        msg = frame(pool, _frame(t, i + 1, ends_at_ms, hauls))
         items.append((t, "frame", json_format.MessageToDict(
             msg, preserving_proto_field_name=True)))
     items.sort(key=lambda item: item[0])            # stable: log lines before the same frame
