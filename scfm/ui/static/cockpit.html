@@ -122,7 +122,6 @@
   .hstrip > .grow { font-size:16px; color:var(--dim); }
   .hstrip .btn { min-height:48px; padding:0 22px; font-family:var(--disp); font-size:16px; }
   /* HAUL: body >= 16px, values >= 22px, touch rows >= 56px; contract colour = 6px edge + dot (--lc) */
-  #details .lbl, #details .mh .sub { font-size:16px; }
   .hcol { display:flex; flex-direction:column; gap:8px; flex:1; min-width:0; min-height:0; overflow:hidden; }
   .hcol > * { flex:none; }
   .ct { padding:8px 10px; background:#08141C; border:1px solid var(--line); border-left:6px solid var(--lc, var(--cyan)); display:flex; flex-direction:column; gap:4px; min-width:0; }
@@ -164,6 +163,18 @@
            background:#0F2A31; border:1px solid var(--cyan); color:var(--cyan); }
   #toast.err { background:#2A1210; border-color:var(--red); color:var(--red); }
   #details { position:absolute; inset:22px; z-index:4; height:auto; background:#02050AF2; }
+  /* DETAILS readability (WP12): body >= 18px, values >= 24px, no unit text. Scoped: the HAUL panel shares these classes. */
+  #details .lbl, #details .mh .sub, #details .meta, #details .note, #details .more, #details .lg, #details .kv, #details .stops > div, #details .btn { font-size:18px; }
+  #details .ttl { font-size:22px; }
+  #details .val, #details .meta > .num { font-size:24px; }
+  #details .kv > .num { font-size:18px; }
+  #details .tag { font-size:18px; line-height:22px; }
+  #details .box { flex:1; gap:14px; }
+  #details .hold { height:28px; }
+  #details .stops > div { line-height:32px; }
+  #details .box .btn { font-size:22px; min-height:56px; }
+  #details .box .btn.add, #details .box .btn.sub { min-height:72px; }
+  #details .cinput { height:56px; font-size:22px; }
   /* HAUL panel (WP10): no unit text, load/unload icons, station rows 48px, material lines 42px (not tappable), numbers >= 22px, body >= 16px */
   .ico { flex:none; display:block; }
   .hp { gap:8px; }
@@ -565,22 +576,22 @@ const STEPS = [1, 8, 32];
 function mkCargo(parent) {
   const box = el("div", "box");
   const top = el("div", "kv"), ship = el("span"), src = el("span", "num"); ship.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-  src.style.fontSize = "16px"; top.append(ship, src);
-  const big = el("div", "num"); big.style.cssText = "font-size:34px;line-height:1;color:var(--hi)";
+  src.style.fontSize = "18px"; top.append(ship, src);
+  const big = el("div", "num"); big.style.cssText = "font-size:44px;line-height:1;color:var(--hi)";
   const hold = el("div", "hold");
   const bar = [...Array(32)].map(() => hold.appendChild(el("i"))); hold.style.gridTemplateColumns = "repeat(32,minmax(0,1fr))";
-  const note = el("div", null); note.style.cssText = "font-size:16px;letter-spacing:.08em;min-height:20px";
-  const ctr = el("div", null); ctr.style.cssText = "flex:none;font-size:16px;letter-spacing:.06em;color:var(--cyan);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"; ctr.hidden = true;
-  const ops = el("div", "grid"); ops.style.cssText = "grid-template-columns:repeat(6,minmax(0,1fr));gap:6px";
+  const note = el("div", null); note.style.cssText = "font-size:18px;letter-spacing:.08em;min-height:24px";
+  const ctr = el("div", null); ctr.style.cssText = "flex:none;font-size:18px;letter-spacing:.06em;color:var(--cyan);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"; ctr.hidden = true;
+  const ops = el("div", "grid"); ops.style.cssText = "grid-template-columns:repeat(3,minmax(0,1fr));gap:6px";
   const lo = STEPS.map(n => { const b = el("button", "btn chf add", "+" + n); b.type = "button"; b.setAttribute("aria-label", `Load ${n} SCU`); b.onclick = () => cargoOp(b, "load", n); return b; });
   const un = STEPS.map(n => { const b = el("button", "btn chf sub", "−" + n); b.type = "button"; b.setAttribute("aria-label", `Unload ${n} SCU`); b.onclick = () => cargoOp(b, "unload", n); return b; });
   ops.append(...lo, ...un);
   const cap = el("div", "grid"); cap.style.cssText = "grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,.9fr);gap:6px";
-  const inp = el("input", "cinput"); inp.type = "number"; inp.min = "0"; inp.max = "100000"; inp.step = "any"; inp.inputMode = "decimal"; inp.placeholder = "capacity SCU"; inp.setAttribute("aria-label", "Hold capacity in SCU");
+  const inp = el("input", "cinput"); inp.type = "number"; inp.min = "0"; inp.max = "100000"; inp.step = "any"; inp.inputMode = "decimal"; inp.placeholder = "capacity"; inp.setAttribute("aria-label", "Hold capacity in SCU");
   const set = el("button", "btn chf", "SET"), reset = el("button", "btn chf", "TABLE"), empty = el("button", "btn chf", "EMPTY");
   [set, reset, empty].forEach(b => { b.type = "button"; });
   set.setAttribute("aria-label", "Set custom capacity"); reset.setAttribute("aria-label", "Reset capacity to table value"); empty.setAttribute("aria-label", "Set hold to empty");
-  set.onclick = () => { const x = parseFloat(inp.value); if (!isFinite(x) || x < 0 || x > 100000) return toast("Capacity must be 0–100000 SCU", true); cargoOp(set, "set_capacity", x); inp.value = ""; };
+  set.onclick = () => { const x = parseFloat(inp.value); if (!isFinite(x) || x < 0 || x > 100000) return toast("Capacity must be 0–100000", true); cargoOp(set, "set_capacity", x); inp.value = ""; };
   reset.onclick = () => cargoOp(reset, "clear_capacity", 0);
   empty.onclick = () => cargoOp(empty, "set_loaded", 0);
   cap.append(inp, set, reset, empty);
@@ -597,11 +608,11 @@ function paintCargo(c) {
   c.src.textContent = !ok ? "" : d.capacity_source === "override" ? "CAPACITY · CUSTOM" : d.capacity_source === "table" ? "CAPACITY · TABLE" : "CAPACITY · —";
   c.src.style.color = ok && d.capacity_source === "override" ? "var(--amber)" : "var(--dim)";
   const over = ok && d.over_capacity === true;
-  c.big.textContent = !ok ? "— / — SCU" : `${loaded == null ? "—" : fmtScu(loaded)} / ${hasCap ? fmtScu(d.capacity_scu) : "—"} SCU`;
+  c.big.textContent = !ok ? "— / —" : `${loaded == null ? "—" : fmtScu(loaded)} / ${hasCap ? fmtScu(d.capacity_scu) : "—"}`;
   c.big.style.color = over ? "var(--red)" : "";
   const ratio = hasCap && d.capacity_scu > 0 && loaded != null ? Math.min(1, loaded / d.capacity_scu) : 0, f = Math.round(ratio * c.bar.length);
   c.bar.forEach((b, i) => { b.className = i < f ? (over ? "over" : "on") : ""; });
-  c.note.textContent = !ok ? "Board a ship to log cargo" : over ? "OVER CAPACITY" : !hasCap ? "Capacity unknown: enter it below" : `${fmtScu(Math.max(0, d.capacity_scu - (loaded || 0)))} SCU free`;
+  c.note.textContent = !ok ? "Board a ship to log cargo" : over ? "OVER CAPACITY" : !hasCap ? "Capacity unknown: enter it below" : `${fmtScu(Math.max(0, d.capacity_scu - (loaded || 0)))} free`;
   c.note.style.color = over ? "var(--red)" : "var(--dim)";
   [...c.lo, ...c.un, c.set, c.empty].forEach(b => { b.disabled = !ok; });
   c.inp.disabled = !ok; c.reset.disabled = !ok || d.capacity_source !== "override";
@@ -609,12 +620,12 @@ function paintCargo(c) {
   c.ctr.hidden = !haveC;
   if (haveC) {
     const free = cp && num(cp.free_scu) ? cp.free_scu : null, ov = cp && cp.over === true;
-    c.ctr.textContent = `Contracts: ${fmtScu(mt.scu_remaining)} SCU to deliver · ` + (free == null ? "free —" : ov ? `over by ${fmtScu(Math.abs(free))}` : `${fmtScu(free)} free`);
+    c.ctr.textContent = `Contracts: ${fmtScu(mt.scu_remaining)} to deliver · ` + (free == null ? "free —" : ov ? `over by ${fmtScu(Math.abs(free))}` : `${fmtScu(free)} free`);
     c.ctr.style.color = ov ? "var(--red)" : "var(--cyan)";
   }
   const log = ok && Array.isArray(d.log) ? d.log.slice(-3).reverse() : [];
   c.log.replaceChildren(...log.map(e => { const r = el("div", "done"); r.append(el("b", null, e.delta >= 0 ? "+" : "−"),
-    el("span", null, `${fmtScu(Math.abs(e.delta))} → ${fmtScu(e.loaded_scu)} SCU${e.where ? " · " + e.where : ""}`)); return r; }));
+    el("span", null, `${fmtScu(Math.abs(e.delta))} → ${fmtScu(e.loaded_scu)}${e.where ? " · " + e.where : ""}`)); return r; }));
 }
 
 /* ---------- SHIP view ---------- */
@@ -1042,10 +1053,10 @@ function armDetails() { clearTimeout(detailsTimer); detailsTimer = setTimeout(cl
   H.capLbl = el("div", "lbl", "FREE");
   H.free = el("div", "num"); H.free.style.cssText = "font-size:72px;line-height:76px;color:var(--hi);text-shadow:0 0 14px #5FF3FF55;white-space:nowrap";
   H.bar = el("div"); H.bar.style.cssText = "display:flex;height:56px;flex:none;background:#10283A;position:relative;margin:4px 0";
-  H.line = el("div", "meta grow"); H.line.style.flex = "none";
+  H.line = el("div", "meta grow"); H.line.style.cssText = "flex:none;font-size:20px;color:var(--dim)";
   H.status = el("div", "note"); H.status.style.color = "var(--amber)";
   const sh = el("div", "hrow"); sh.style.cssText = "border-top:1px solid var(--line);padding-top:10px;margin-top:8px";
-  H.earn = el("span", "num val fix"); H.earn.style.color = "var(--green)";
+  H.earn = el("span", "num val fix"); H.earn.style.color = "var(--green)"; H.earn.style.fontSize = "26px";
   sh.append(el("span", "lbl grow", "SESSION · EARNED"), H.earn);
   H.ended = el("div", "hcol"); H.ended.style.gap = "4px";
   H.reset = el("button", "btn chf", "RESET"); H.reset.type = "button"; H.reset.setAttribute("aria-label", "Reset mission tracking");
@@ -1105,8 +1116,8 @@ function legRow(g, color, cap) {
     const q = el("span", "num val fix", `${fmtScu(g.scu_done || 0)}/${fmtScu(g.scu_total)}`); if (g.done) q.style.color = "var(--dim)";
     d.append(q);
     const sh = g.done ? "" : pctTxt(legShare(g, cap));
-    if (cap) { const p = el("span", "num meta fix", sh); p.style.cssText = "width:44px;text-align:right"; d.append(p); }
-  } else if (pick && g.done) { const q = el("span", "fix", "✓"); q.style.cssText = "font-size:22px;color:var(--green)"; d.append(q); }
+    if (cap) { const p = el("span", "num meta fix", sh); p.style.cssText = "width:60px;text-align:right"; d.append(p); }
+  } else if (pick && g.done) { const q = el("span", "fix", "✓"); q.style.cssText = "font-size:24px;color:var(--green)"; d.append(q); }
   if (id) d.onclick = () => selectLegs([g.id]);
   return d;
 }
@@ -1157,11 +1168,11 @@ function renderDetails() {
   H.earn.textContent = okLog ? fmtAuec(num(tot.earned_auec) ? tot.earned_auec : 0) : "—";
   H.ended.replaceChildren();
   if (okLog && !ended.length) H.ended.append(emptyNote("No contract ended yet"));
-  ended.slice(0, 3).forEach(e => {
-    const st = endedGlyph(e), r = el("div", "hrow"); r.style.cssText = "height:30px;font-size:16px";
+  ended.slice(0, 5).forEach(e => {
+    const st = endedGlyph(e), r = el("div", "hrow"); r.style.cssText = "height:40px;font-size:18px";
     const g = el("b", "fix", st[0]); g.style.cssText = `width:18px;color:${st[1]};font-family:var(--mono)`; g.title = e.status || "";
     g.setAttribute("aria-label", e.status || "");
-    const w = el("span", "num fix", num(e.reward_auec) ? fmtAuec(e.reward_auec) : "—"); w.style.color = num(e.reward_auec) ? "var(--green)" : "var(--mute)";
+    const w = el("span", "num fix", num(e.reward_auec) ? fmtAuec(e.reward_auec) : "—"); w.style.color = num(e.reward_auec) ? "var(--green)" : "var(--mute)"; w.style.fontSize = "22px";
     r.append(g, el("span", "grow", e.title || "—"), w); H.ended.append(r);
   });
   H.m2.sub.textContent = okLog ? `${num(tot.contracts) ? tot.contracts : active.length} ACTIVE` : "";

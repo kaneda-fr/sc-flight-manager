@@ -448,3 +448,17 @@ in DETAILS, reachable from the ship view):
 Hunger, thirst, radiation, gravity and pressure get **no threshold**: whether a full
 hunger/thirst gauge means fed or starving, and the unit and danger level of radiation, are
 not established. They stay neutral until a recorded session shows how they move.
+
+## WP12 — DETAILS readability
+
+The DETAILS overlay was left out of the WP11 readability pass. All rules are scoped to
+`#details`, so the HAUL panel (which shares classes) is unchanged.
+
+- Body text ≥ 18 px (labels, meta, notes, tags, "+N more", leg rows, buttons). Panel
+  headers stay 17 px, as everywhere in the app.
+- Values ≥ 24 px; contract titles 22 px; leg share % 18 px.
+- Left panel: USED / CAP line 20 px, SESSION · EARNED value 26 px, up to 5 ended
+  contracts in 40 px rows (18 px text, 22 px value). RESET stays at the bottom.
+- Cargo log: ship and source 18 px, readout 44 px, hold bar 28 px; load and unload steps
+  on two rows of 72 px buttons with 22 px labels; SET / TABLE / EMPTY and input 56 px, 22 px.
+- **No unit text in DETAILS** (no visible "SCU"; aria-labels keep it, they are spoken).
