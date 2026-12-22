@@ -399,3 +399,52 @@ without scrolling: one 48 px row per contract (color edge, title, left to unload
 contract's legs in the panel ("◂ ALL CONTRACTS" to go back; back to the list after 30 s
 without touch or when the contract ends). Contracts ended in the last 10 minutes use only
 the space left under the list.
+
+## WP11 — readability, ship view and on-foot view
+
+Follows the design review of 2026-12-21 (HAUL was done first in WP9/WP10). HAUL stays as is.
+
+**Type floor, everywhere on the cockpit page.** Running text ≥ 16 px, uppercase labels
+≥ 14 px, values ≥ 22 px. Exceptions, kept small on purpose because the space is fixed: the
+7 operator-mode buttons and the 8 SEM LED captions (≥ 13 px). No 10–12 px text remains.
+Tappable controls keep ≥ 48 px. The "Read-only rows have no game action…" note in POWER
+goes (its meaning moves to each read-only row's `title`/`aria-label`).
+
+**Ship view.** Panels and widths unchanged; only type sizes change, except MFD-05:
+- **MFD-05 without a cargo contract** becomes **MISSION**: the mission block by type,
+  with larger text (title 22 px, objective 20 px, stops 17 px on 26 px lines, giver 16 px).
+  The manual cargo log (±1/8/32, capacity edit, last 3 entries) leaves the main panel. A
+  one-line **HOLD strip** stays at the bottom of the panel: icon, `loaded / capacity` (or
+  "—"), ship name, and a 48 px **HOLD** button that opens the DETAILS overlay, which already
+  holds the manual cargo log. DETAILS must therefore open without a cargo contract too
+  (its contract zones then show their empty notes).
+- With a cargo contract, MFD-05 is still the HAUL panel (WP10).
+
+**On-foot view.** Four panels instead of five; "Cargo · last ship" goes (the hold log is
+in DETAILS, reachable from the ship view):
+- **VITALS (520 px)** — an **alert banner** at the top when any vital is critical (red,
+  blinking edge, reduced motion: steady) or low (amber): e.g. "OXYGEN 12%". Hero row:
+  HEALTH and OXYGEN as 44 px numbers with their segment bars. Then body temperature and
+  heart rate (22 px values), then hunger, thirst and intoxication on one compact row.
+  Values are coloured by state (green ok / amber low / red critical).
+- **ENVIRONMENT (400 px)** — five 56 px rows (AIR first, then outside temperature,
+  radiation, gravity, pressure), value 26 px. AIR "NO AIR" is amber (information: the suit
+  may cope); it turns the oxygen alert red sooner (see thresholds).
+- **IDENTITY & LOCATION (520 px)** — location as the hero (innermost place 28 px, path
+  under it 16 px), then ARMISTICE, JURISDICTION, CRIMESTAT, UEC as 22 px rows; pilot name,
+  state and seat/role last.
+- **MISSION (flex)** — same mission block as the ship view; with a cargo contract the HAUL
+  panel (440 px) sits after it, as in WP10.
+
+**Thresholds (UI choices, not game facts; revisit with a recording of a real session).**
+
+| Value | Low (amber) | Critical (red) |
+|---|---|---|
+| Health | < 50 % | < 25 % |
+| Oxygen | < 30 % (< 50 % with NO AIR) | < 15 % (< 25 % with NO AIR) |
+| Body temperature | outside 35.0–38.5 °C | outside 33.0–40.0 °C |
+| Intoxication | level 2 | level 3 (overdosed) |
+
+Hunger, thirst, radiation, gravity and pressure get **no threshold**: whether a full
+hunger/thirst gauge means fed or starving, and the unit and danger level of radiation, are
+not established. They stay neutral until a recorded session shows how they move.
