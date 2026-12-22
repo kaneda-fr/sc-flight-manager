@@ -366,7 +366,10 @@ FREE 26                      70 / 96   ← hold, no "SCU" anywhere
   another station focuses it (manual focus); a ⌖ QT button returns to automatic focus and
   is shown only while the focus is manual. A new quantum destination also returns to
   automatic focus.
-- Rows ≥ 56 px; numbers ≥ 22 px; contract color dot on every material line.
+- Station rows 48 px (tappable, like the CONTRACTS rows); material lines in the focused card
+  42 px (read-only); numbers ≥ 22 px; contract color dot on every material line. The focus
+  card plus 3 other stations always fit; when space runs out, material lines are trimmed
+  before stations.
 
 **Data (backend, `missions.stations`):** one entry per station that has something left to
 load or unload, sorted by total to move:
