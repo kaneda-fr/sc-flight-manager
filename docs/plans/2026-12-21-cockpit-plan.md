@@ -121,6 +121,9 @@ done/total count. So:
   POSTs) takes `{op: "load"|"unload"|"set_loaded"|"set_capacity"|"clear_capacity", scu}`;
   `scu` is finite, 0–100000; loaded never goes below 0; 409 when no ship is known yet.
 
+*Superseded by WP14: the cockpit no longer logs load/unload. The capacity table and override
+remain.*
+
 ## WP6 — V2 sci-fi cockpit screen
 
 Port the V2 mockup (Claude Design board "V2 · Sci-fi cockpit") into
@@ -132,6 +135,7 @@ tiles; reduced motion stops the animations. No external fonts or CDN: system fon
   Cautions + controls, MFD-05 Mission & Cargo (contract title, giver, deadline countdown,
   current objective, stops, done/total; hold bar loaded/capacity with load/unload buttons
   and capacity edit).
+  *(Load/unload superseded by WP14.)*
 - **On-foot view**: MFD-01 Vitals (health, oxygen, body temperature, heart rate, hunger,
   thirst, intoxication), MFD-02 Environment (outside temperature, radiation, breathable
   air, gravity, pressure), MFD-03 Identity & location (player, location, jurisdiction,
@@ -236,6 +240,7 @@ warning, contracts count), MFD-02+03 active contracts (title, giver, legs with
 commodity · place · done/total SCU, ✓ when done), MFD-04 by drop-off (place → commodity
 SCU, "unload here"), MFD-05 session (ended contracts with status and reward, aUEC
 earned). The ship view's cargo block adds one line: "Contracts: X SCU to deliver · Y free".
+*(Superseded by WP14: that block and its line are gone.)*
 Log status `not_found` shows "Game.log not found" on the HAUL view.
 
 ### WP7 addendum — stacked capacity bar, per-delivery view, quantum destination
@@ -341,6 +346,8 @@ place of "Cargo · last ship"). The four flight panels stay unchanged. The HAUL 
 away; the WP9 three-zone page becomes a DETAILS overlay (contracts, session, RESET, manual
 cargo log) opened from the panel, closed by a tap or after 30 s.
 
+*(The manual cargo log in that overlay is superseded by WP14.)*
+
 **What the pilot needs** (accept → load → fly → unload): free hold space; the station he is
 going to and what he loads / unloads there; the other stations with their load / unload
 totals. Everything else is behind DETAILS.
@@ -422,6 +429,8 @@ goes (its meaning moves to each read-only row's `title`/`aria-label`).
   (its contract zones then show their empty notes).
 - With a cargo contract, MFD-05 is still the HAUL panel (WP10).
 
+*(The `loaded / capacity` strip and the manual log are superseded by WP14.)*
+
 **On-foot view.** Four panels instead of five; "Cargo · last ship" goes (the hold log is
 in DETAILS, reachable from the ship view):
 - **VITALS (520 px)** — an **alert banner** at the top when any vital is critical (red,
@@ -452,6 +461,8 @@ hunger/thirst gauge means fed or starving, and the unit and danger level of radi
 not established. They stay neutral until a recorded session shows how they move.
 
 ## WP12 — DETAILS readability
+
+*The cargo log rules below are superseded by WP14.*
 
 The DETAILS overlay was left out of the WP11 readability pass. All rules are scoped to
 `#details`, so the HAUL panel (which shares classes) is unchanged.
@@ -519,3 +530,37 @@ the sum. With its own "Collect n/m" count: its own numbers and `scu_done`. With 
 inferred from the unattached drop-offs when it is the only such open pickup, else nulls;
 done, `[]` or its own commodity. A pickup with no count is done only when the log completes
 it. `stations[].pickups` use the same amounts.
+
+## WP14 — manual cargo log removed
+
+Contracts are tracked from `Game.log` and telemetry, so the pilot no longer counts cargo.
+
+- **Removed from the cockpit:** the DETAILS panel "CARGO LOG · MANUAL" (load / unload steps,
+  EMPTY, `loaded / capacity` readout and bar, last three entries) and, in the SHIP view
+  mission block's labels, the unit text ("DELIVERED", "COLLECTED").
+- **Capacity override** moved to the left DETAILS panel, under the hold bar: the
+  ship name, the source ("TABLE", amber "CUSTOM" or "—"), an input (0–100000), ✓ (set) and ↺ (back to
+  the table value, enabled only over a custom one). The row is disabled while no ship is known.
+- **CONTRACTS** takes the freed width, in three columns instead of two.
+- The session list still shows up to 5 ended contracts.
+- **HOLD strip** (SHIP view, MISSION): capacity and ship name, no loaded amount; red when
+  the mission data says the contracts exceed the hold.
+- **Backend unchanged:** `CargoBook` and `POST /api/cargo` keep `load`, `unload` and
+  `set_loaded`, which the cockpit no longer calls; it uses `set_capacity` and
+  `clear_capacity`.
+
+**Nothing twice, icons over words, one line.**
+
+- **Hold hero** (DETAILS and HAUL panel), one line: the free amount, or when over a warning
+  triangle and the excess in red; then a crate icon and `used / capacity`. DETAILS adds a
+  small "over capacity" after the excess. The words FREE / OVER / OVER BY and the
+  "USED · CAP · ship" line are gone; aria-labels say "Free 43" / "Over capacity by 316".
+- **Titles** drop what the backend parsed into its own field: a leading "<Rank> Rank - " and
+  the size word (the size tag and the rank on the giver line or list row stay). The full
+  title is in the element's `title`. Supersedes WP13's "titles truncate sooner".
+- **Contract cards** drop the contract-level done/total (the legs carry it), the remaining
+  total when a card has a single drop-off, and a station total over a single open line. The
+  PICKUP / DELIVER labels are gone: each station row has its load / unload icon.
+- **HAUL focus card:** the load / unload icons alone head the two sides; a side's total shows
+  only over two lines or more.
+- CONTRACTS view: no "Hold size unknown" line, `used / —` says it.
