@@ -812,8 +812,8 @@ jump under way while aligning or travelling (`remaining_distance_m`), else the l
 pending route stop that is not where the player is; times the learned `fuel_per_gm`. Violet stripes
 at half opacity with a thin separator. More than the fuel aboard: the whole level is striped red
 and the percentage is red; less than 10 % left after the leg: the arc and percentage are amber. The
-percentage stays the current level. The line under the ring gives the same leg ("next leg n% · m%
-left", same colours); the whole route's need moves to the maintenance screen (roadmap). The on-foot
+percentage stays the current level. The line under the ring appears only when the fuel aboard does
+not cover the next leg ("next leg n% · refuel", red); the whole route's need moves to the maintenance screen (roadmap). The on-foot
 route fuel bar in HAUL stays a whole-route figure.
 
 **Header.** The ship title is the ship's name only ("C2 HERCULES"), without the manufacturer; the
@@ -836,6 +836,26 @@ the fallback.
 - **Cockpit:** fetched once per slug; only the paths' `d` data is inlined, filled like the generic
   hull, 1.6 px non-scaling stroke, centred and scaled to stay inside the inner shield ring. No art,
   or a fetch or parse error: the hull-type drawing. The aria-label is "Shields by face, <ship name>".
+
+## WP25 — the quantum button follows the drive
+
+ENGAGE QT is pressable only when the drive is ready (`IDLE`) and the game lists the action; it then
+has a brighter violet outline and glow. While aligning or in quantum travel the same toggle reads
+ABORT QT, in red. Drive off, cooling down, unknown state or action unavailable: greyed out, and the
+aria-label says why.
+
+## WP26 — keys that look pressable
+
+Buttons are dark glass key caps lit from above (chosen against brushed metal, which clashed with the
+cyan panels, and satin caps with an LED strip, whose "on" state was too small to read at arm's
+length): a deep two-stop face, a gloss band under a bright top edge, a cyan rim, 5 px of key depth
+and a cast shadow. Pressing sinks the key 4 px. A latched key stays sunk, lit cyan from inside with
+a halo. An unavailable key is flat. Power keys keep the raised cap whether on or off (their lamp
+gives the state).
+
+The QT key is a guarded launch key: taller (66 px), in a striped guard frame. ENGAGE QT is violet
+and glowing when the drive is ready; ABORT QT is red and pulses slowly (no pulse with reduced
+motion); greyed, the key says why: DRIVE OFF, COOLDOWN, NO QT DATA or QT UNAVAILABLE.
 
 ## Roadmap (agreed, not built)
 

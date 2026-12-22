@@ -57,14 +57,38 @@
   /* ---------- buttons, pills, lamps ---------- */
   .btn { flex:none; display:flex; align-items:center; justify-content:center; gap:6px; min-height:48px; min-width:0; padding:0 8px; border:none; border-radius:6px;
          font:inherit; font-size:15px; font-weight:500; letter-spacing:.06em; white-space:nowrap; cursor:pointer;
-         background:#0E202C99; color:#A9CBD6; box-shadow:inset 0 0 0 1px #234656; }
-  .btn:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
-  .btn[aria-pressed="true"] { background:#5FF3FF24; color:#EFFFFF; box-shadow:inset 0 0 0 1px #5FF3FFAA; }
+         color:#D8F4FA; position:relative; transition:transform 70ms ease-out, box-shadow 70ms ease-out;
+         text-shadow:0 0 6px #5FF3FF55;
+         /* a dark glass key cap lit from above: deep two-stop face, a gloss band under the bright top edge,
+            a cyan rim, 5 px of key depth and a cast shadow */
+         background:linear-gradient(180deg, #1E4656 0%, #0A1B24 46%, #050E14 100%);
+         box-shadow:inset 0 1px 0 #9FEFFA88, inset 0 14px 12px -12px #FFFFFF2A, inset 0 0 0 1px #5FF3FF59, 0 5px 0 #02080C, 0 9px 14px #000B; }
+  .btn:active:not(:disabled) { transform:translateY(4px);     /* pushed: the depth goes, the face drops into shadow */
+         box-shadow:inset 0 3px 7px #000B, inset 0 0 0 1px #5FF3FF59, 0 1px 0 #02080C, 0 3px 5px #0009; }
+  .btn:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; }
+  .btn[aria-pressed="true"] { transform:translateY(4px); color:#F2FFFF; text-shadow:0 0 10px #5FF3FF, 0 0 2px #5FF3FF;   /* latched in, lit from inside */
+         background:linear-gradient(180deg, #0F4A58 0%, #0B3440 100%);
+         box-shadow:inset 0 3px 7px #000B, inset 0 0 18px #5FF3FF66, inset 0 0 0 2px #5FF3FF, 0 1px 0 #02080C, 0 0 22px #5FF3FF66; }
   .btn:disabled { cursor:default; }
-  .btn:disabled:not([aria-pressed="true"]) { background:#0A1822; color:var(--mute); box-shadow:inset 0 0 0 1px #17323F; }
+  .btn:disabled:not([aria-pressed="true"]) { background:#0A1822; color:var(--mute); box-shadow:inset 0 0 0 1px #17323F; text-shadow:none; }   /* flat: not a key now */
   .btn.pending { opacity:.7; }
-  .btn.qtb { border-radius:8px; background:#C8A6FF29; color:#F2EAFF; box-shadow:inset 0 0 0 1px #C8A6FFBB; font-weight:600; letter-spacing:.2em; }
-  .btn.qtb:disabled { background:#1A1230; color:#6A5A8A; box-shadow:inset 0 0 0 1px #3B2A5C; }
+  /* QUANTUM: a guarded launch key. The guard is a striped frame around it; red and pulsing while it can abort a jump. */
+  .qguard { flex:none; padding:7px; border-radius:14px; background:repeating-linear-gradient(135deg, #C8A6FF33 0 8px, #0E0A1A 8px 16px);
+            box-shadow:inset 0 0 0 1px #C8A6FF55, inset 0 2px 6px #000A; }
+  .qguard.abort { background:repeating-linear-gradient(135deg, #FF4D4D3D 0 8px, #1A0709 8px 16px); box-shadow:inset 0 0 0 1px #FF4D4D77, inset 0 2px 6px #000A; }
+  .qguard.off { background:repeating-linear-gradient(135deg, #3B2A5C40 0 8px, #0B0814 8px 16px); box-shadow:inset 0 0 0 1px #3B2A5C; }
+  .btn.qtb { width:100%; min-height:66px; font-size:22px; border-radius:9px; color:#F4EDFF; font-weight:700; letter-spacing:.22em;
+             background:linear-gradient(180deg, #4A3676 0%, #2A1D48 60%, #1D1433 100%);
+             box-shadow:inset 0 1px 0 #C9B6F5, inset 0 -3px 0 #0D0819, inset 0 0 0 2px #C8A6FF, 0 6px 0 #0B0716, 0 10px 16px #000B, 0 0 22px #C8A6FF55; }
+  .btn.qtb:active:not(:disabled) { transform:translateY(5px); box-shadow:inset 0 3px 8px #000C, inset 0 0 0 2px #C8A6FF, 0 1px 0 #0B0716, 0 0 14px #C8A6FF44; }
+  .btn.qtb:disabled { background:#1A1230; color:#7C6A9E; font-size:18px; letter-spacing:.18em; text-shadow:none; box-shadow:inset 0 0 0 1px #3B2A5C; }
+  .btn.qtb.abort { color:#FFECEC; background:linear-gradient(180deg, #7A2430 0%, #4A141C 60%, #320B11 100%);
+             box-shadow:inset 0 1px 0 #F09AA4, inset 0 -3px 0 #1A0508, inset 0 0 0 2px #FF4D4D, 0 6px 0 #160406, 0 10px 16px #000B, 0 0 22px #FF4D4D66;
+             animation:qabort 1.6s ease-in-out infinite; }
+  .btn.qtb.abort:active:not(:disabled) { animation:none; box-shadow:inset 0 3px 8px #000C, inset 0 0 0 2px #FF4D4D, 0 1px 0 #160406; }
+  .btn.qtb.abort:disabled { animation:none; background:#2A1216; color:#8A5A60; box-shadow:inset 0 0 0 1px #5C2A30; }
+  @keyframes qabort { 50% { box-shadow:inset 0 1px 0 #F09AA4, inset 0 -3px 0 #1A0508, inset 0 0 0 2px #FF8080, 0 6px 0 #160406, 0 10px 16px #000B, 0 0 36px #FF4D4DCC; } }
+  @media (prefers-reduced-motion: reduce) { .btn { transition:none; } .btn.qtb.abort { animation:none; } }
   .btn.chip { flex-direction:column; gap:0; padding:0 18px; font-size:14px; letter-spacing:.12em; margin-left:auto; }
   .btn.chip small { font-size:14px; color:var(--dim); }
   .pill { margin-left:auto; flex:none; padding:3px 12px; border:1px solid currentColor; border-radius:12px; font-size:14px; font-weight:600; letter-spacing:.1em; color:var(--dim); white-space:nowrap; }
@@ -118,7 +142,12 @@
   .grid.power { grid-template-columns:repeat(2, minmax(0,1fr)); gap:4px 6px; }
   .power .btn { justify-content:flex-start; gap:8px; min-height:42px; padding:0 10px; font-size:14px; letter-spacing:.03em; }
   .power .btn.act { min-height:48px; }
-  .power .btn[aria-pressed], .power .btn:disabled:not([aria-pressed="true"]) { background:#0E202C99; color:#A9CBD6; box-shadow:inset 0 0 0 1px #234656; }
+  /* power keys show on/off with their lamp, so on and off keep the same raised cap; read-only ones are flat */
+  .power .btn[aria-pressed] { transform:none; color:#D8F4FA; text-shadow:0 0 6px #5FF3FF55;
+         background:linear-gradient(180deg, #1E4656 0%, #0A1B24 46%, #050E14 100%);
+         box-shadow:inset 0 1px 0 #9FEFFA88, inset 0 14px 12px -12px #FFFFFF2A, inset 0 0 0 1px #5FF3FF59, 0 5px 0 #02080C, 0 9px 14px #000B; }
+  .power .btn[aria-pressed]:active:not(:disabled) { transform:translateY(4px); box-shadow:inset 0 3px 7px #000B, inset 0 0 0 1px #5FF3FF59, 0 1px 0 #02080C; }
+  .power .btn:disabled { transform:none; background:#0E202C99; color:#A9CBD6; box-shadow:inset 0 0 0 1px #234656; }
   .power .btn i { flex:none; width:8px; height:8px; border-radius:50%; background:#2A4652; }
   .power .btn i.on { background:var(--green); box-shadow:0 0 6px var(--green); } .power .btn i.offl { background:var(--red); box-shadow:0 0 6px var(--red); }
   .power .btn span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; text-align:left; }
@@ -150,7 +179,6 @@
   .qbar > div { height:6px; width:0; border-radius:3px; background:var(--violet); box-shadow:0 0 5px #C8A6FF88; }
   .qunl { display:flex; align-items:center; gap:8px; font-size:16px; color:var(--green); white-space:nowrap; overflow:hidden; }
   .qunl .num { font-size:22px; color:#9CF0C3; }
-  .btn.engage { min-height:54px; font-size:20px; }
   .grid.ann { flex:none; grid-template-columns:repeat(5, minmax(0,1fr)); grid-auto-rows:64px; gap:6px; }   /* fixed lamp size: QUANTUM takes the rest */
   .ann .lamp { font-size:15px; }
 
@@ -1012,8 +1040,9 @@ function mkQuantum(parent) {                        // QT fuel is not here: it i
   const spool = bar("SPOOL"), cal = bar("CALIBRATION");
   const unl = el("div", "qunl"); unl.hidden = true;
   const engage = btn("ENGAGE QT", null, "qtb engage"); engage.onclick = () => trigger(engage, "v_toggle_qdrive_engagement");
-  m.body.append(dest, st, bars, unl, engage);
-  return { sec: m.sec, pill, dv, eta, dist, pc, tb, spool, cal, unl, engage };
+  const guard = el("div", "qguard"); guard.append(engage);
+  m.body.append(dest, st, bars, unl, guard);
+  return { sec: m.sec, pill, dv, eta, dist, pc, tb, spool, cal, unl, engage, guard };
 }
 
 /* ---------- ON FOOT view ---------- */
@@ -1779,10 +1808,11 @@ function renderShip(v, a, q, ok) {
     const col = leg == null ? g.col : leg > x ? COL.red : x - leg < .1 ? COL.amber : g.col;   // too little for the next leg, or nearly
     g.g.set(x, col, isNA(g.k), leg);
   });
-  // under the ring: the next leg, as hatched (the whole route's need belongs to the maintenance screen)
-  const legR = num(need) && num(v.quantum_fuel) ? { route_percent: need * 100, left_percent: (v.quantum_fuel - need) * 100 } : null;
-  S.route.hidden = !legR;
-  if (legR) { S.route.textContent = routeText(legR).replace(/^route/, "next leg"); S.route.style.color = routeColor(legR); }
+  // under the ring: the next leg, only when it cannot be flown (the whole route's need belongs to the maintenance screen)
+  // only when the fuel aboard does not cover it, in red
+  const short = num(need) && num(v.quantum_fuel) && need > v.quantum_fuel;
+  S.route.hidden = !short;
+  if (short) { S.route.textContent = `next leg ${Math.round(need * 100)}% · refuel`; S.route.style.color = "var(--red)"; }
 
   const RO_TEXT = " (read only: the game has no action for it)";
   POWER.forEach(([l, key, action], i) => {
@@ -1881,8 +1911,18 @@ function renderQuantum(q, ok) {
     const n = new Set((md.items || []).map(i => i.mission_id)).size || (md.items || []).length;
     Q.unl.replaceChildren(ico("unload"), el("span", "num", fmtScu(md.scu)), el("span", null, "to unload here" + (n ? ` · ${n} contract${n > 1 ? "s" : ""}` : "")));
   }
-  Q.engage.disabled = !canPress("v_toggle_qdrive_engagement");
-  Q.engage.textContent = st === "TRAVELING" || st === "ALIGNING" ? "DISENGAGE" : "ENGAGE QT";
+  // ENGAGE QT only when the drive is ready (IDLE); while aligning or in quantum it is ABORT QT (the same toggle).
+  // Drive off, cooling down or state unknown: greyed out.
+  const abort = st === "TRAVELING" || st === "ALIGNING";
+  const can = canPress("v_toggle_qdrive_engagement");
+  Q.engage.disabled = !can || !(abort || st === "IDLE");
+  Q.engage.classList.toggle("abort", abort);
+  Q.guard.classList.toggle("abort", abort && !Q.engage.disabled); Q.guard.classList.toggle("off", Q.engage.disabled);
+  // greyed: say why on the key itself
+  Q.engage.textContent = !Q.engage.disabled ? (abort ? "ABORT QT" : "ENGAGE QT")
+    : st === "OFF" ? "DRIVE OFF" : st === "COOLDOWN" ? "COOLDOWN" : !st ? "NO QT DATA" : !can ? "QT UNAVAILABLE" : "ENGAGE QT";
+  Q.engage.setAttribute("aria-label", (abort ? "Abort quantum travel" : "Engage quantum travel") +
+    (Q.engage.disabled ? `, not available${st ? " (" + (states[st] || st).toLowerCase() + ")" : ""}` : ""));
 }
 
 function fit() {   // scale the fixed design into the window, centred
