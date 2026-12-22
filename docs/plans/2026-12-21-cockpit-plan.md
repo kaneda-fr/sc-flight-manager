@@ -664,3 +664,6 @@ visit order (a revisit is listed once, badge "1·3") with the flight time from t
 = no, "?" = unknown). While a route is shown the station column scrolls instead of dropping rows,
 and with no quantum target or current station the focus is the first stop. `routeStops(result)`
 is the only mapping from the planner's answer. The planner gives no QT fuel figure.
+The route stays up while it is flown: location changes and completed legs keep it (finished
+stations drop out of the list). It goes stale only when the cargo contracts or their legs change
+(accepted, abandoned, re-planned); then `ROUTE` recalculates in one press.

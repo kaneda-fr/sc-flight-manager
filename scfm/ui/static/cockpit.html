@@ -1053,13 +1053,15 @@ function armIdle() {                                 // an opened contract close
 document.addEventListener("pointerdown", armIdle, true);
 function openContract(id) { hlC = id; armIdle(); render(); }
 function setHaulMode(m) { haulMode = m; try { localStorage.setItem("scfm.haul.mode", m); } catch (e) { /* storage off */ } render(); }
-function haulRouteKey(D) {                           // what a route was calculated from: any change makes it stale
+// What a route was calculated from: the cargo contracts and their legs. Flying it (location changes) and completing
+// legs keep it: finished stations drop out of the list. Accepting, abandoning or re-planning a contract makes it stale.
+function haulRouteKey(D) {
   const cargo = D.active.filter(c => c.kind === "cargo").map(c => [c.id, arr(c.legs).filter(Boolean)
-    .map(g => [g.id, g.action, g.place, g.done, g.from_pickup])]);
-  return JSON.stringify([live(), vals().location_hierarchy, cargo]);
+    .map(g => [g.id, g.action, g.place, g.from_pickup])]);
+  return JSON.stringify(cargo);
 }
 async function toggleHaulRoute() {
-  if (haulRoute) { haulRoute = null; render(); return; }
+  if (haulRoute && !haulRoute.failed) { haulRoute = null; render(); return; }   // stale or failed: one press recalculates
   const request = { key: haulRouteKey(haulData()), message: "Calculating cargo route…", result: null };
   haulRoute = request;
   render();
@@ -1272,7 +1274,7 @@ function renderHaulPanel(P) {
   const D = haulData(), qn = qtName();
   if (hlC && !D.active.some(c => c.id === hlC)) hlC = null;
   const key = haulRoute && haulRouteKey(D);
-  if (haulRoute && haulRoute.key !== key) haulRoute = { key, message: "Cargo or location changed. Calculate the route again.", result: null, failed: true };
+  if (haulRoute && haulRoute.key !== key) haulRoute = { key, message: "Contracts changed. Calculate the route again.", result: null, failed: true };
   const order = routeOrder(D.stations), autoS = autoFocus(order, qn, D.ok && D.mi.destination ? D.mi.destination.name : null);
   if (autoS) lastHaulPlace = autoS.place;
   const route = autoView() === "on_foot" ? routeFuel() : null;
@@ -1285,7 +1287,7 @@ function renderHaulPanel(P) {
   P.cn.textContent = String(num(D.tot.contracts) ? D.tot.contracts : D.active.length);
   paintHero(P.hero, D, true);
   const inHaul = haulMode === "haul", res = haulRoute && haulRoute.result;
-  P.plan.hidden = !inHaul; routeButtonFace(P.plan, !!haulRoute);
+  P.plan.hidden = !inHaul; routeButtonFace(P.plan, !!haulRoute && !haulRoute.failed);
   P.sum.textContent = inHaul ? routeTotal(res) : ""; P.sum.hidden = !P.sum.textContent;
   P.sum.title = "Estimated route distance (UEX) and flight time. ~ includes reference cruise at 0.2c, without spool, acceleration or landing.";
   P.rmsg.textContent = haulRoute ? haulRoute.message : ""; P.rmsg.hidden = !inHaul || !P.rmsg.textContent;
