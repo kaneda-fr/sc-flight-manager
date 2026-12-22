@@ -37,6 +37,7 @@
   .chf { clip-path:polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
   .mh { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:8px; min-height:42px; gap:10px; }
   .mh h1, .mh h2 { margin:0; font-family:var(--disp); font-size:17px; font-weight:700; letter-spacing:.24em; color:var(--cyan); white-space:nowrap; }
+  .mh h1 { min-width:0; overflow:hidden; text-overflow:ellipsis; }   /* ship name title can be long */
   .mh .sub { font-family:var(--mono); font-size:16px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-left:auto; }
   .lbl { font-size:14px; font-weight:600; letter-spacing:.18em; color:var(--dim); }
   .sect { display:flex; justify-content:space-between; align-items:baseline; font-size:14px; letter-spacing:.2em; color:var(--dim); font-weight:600; }
@@ -1355,9 +1356,11 @@ function idPaint(id, v) {
   show(id.name, "player_name", v.player_name);
   show(id.crime, "crime_stat", v.crime_stat == null ? null : `CS ${v.crime_stat}` + (v.crime_stat === 0 ? " · CLEAN" : ""));
   id.crime.style.color = v.crime_stat === 0 ? "var(--green)" : v.crime_stat > 0 ? "var(--red)" : "";
+  // The vehicle is the ship panel's title (the SHIP tab already says which view this is), so not repeated here.
   const veh = [v.vehicle_manufacturer, v.vehicle_name].filter(Boolean).join(" ");
+  S.m1.title.textContent = veh ? veh.toUpperCase() : "—"; S.m1.title.title = veh;
   const where = [(v.location_hierarchy || []).join(" › "), v.jurisdiction].filter(Boolean).join(" · ");
-  id.loc.replaceChildren(veh ? veh + (where ? " · " : "") : "", where || (veh ? "" : "—"));
+  id.loc.replaceChildren(where || "—");
   if (v.armistice_zone) { const z = el("span", null, " · ARMISTICE"); z.style.color = "var(--green)"; id.loc.append(z); }
   id.loc.classList.toggle("na", isNA("location_hierarchy"));
 }
