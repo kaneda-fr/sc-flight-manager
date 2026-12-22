@@ -337,6 +337,21 @@ class Tracker:
 
     # ---- output ----
 
+    def ended_since(self, stamp: str | None) -> tuple:
+        """(SCU delivered, contracts completed) by the contracts that ended at or after
+        `stamp`; (0, 0) without one."""
+        since = _seconds(stamp)
+        delivered, completed = 0, 0
+        for m in self._missions.values():
+            at = _seconds(m.ended_at)
+            if since is None or at is None or at < since or not (m.status and m.known):
+                continue
+            complete = m.status == "complete"
+            completed += complete
+            delivered += sum((leg.total or 0) if complete or leg.done else leg.done_scu
+                             for leg in m.dropoffs())
+        return _num(delivered), completed
+
     def snapshot(self, capacity_status: dict | None = None, status: str = "ok",
                  destination: str | None = None, tracked: dict | None = None) -> dict:
         """The hub `missions` dict. `tracked` is the telemetry's tracked contract

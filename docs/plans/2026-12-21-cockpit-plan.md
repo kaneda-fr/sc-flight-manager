@@ -839,9 +839,9 @@ the fallback.
 
 ## WP25 — the quantum button follows the drive
 
-ENGAGE QT is pressable only when the drive is ready (`IDLE`) and the game lists the action; it then
-has a brighter violet outline and glow. While aligning or in quantum travel the same toggle reads
-ABORT QT, in red. Drive off, cooling down, unknown state or action unavailable: greyed out, and the
+ENGAGE QT is pressable when the drive is ready (`IDLE`) or aligning, and the game lists the action;
+it then has a brighter violet outline and glow. Only once in quantum travel (`TRAVELING`) does the
+same toggle read ABORT QT, in red. Drive off, cooling down, unknown state or action unavailable: greyed out, and the
 aria-label says why.
 
 ## WP26 — keys that look pressable
@@ -877,12 +877,37 @@ none and both terminals are in the same star system and orbit, the planner uses 
 estimate ("~" on the cockpit). Pairs in different orbits without a distance still have no route.
 Both values are placeholders to tune with real flights.
 
+## WP29 — FLIGHT DATA when landed
+
+Speed and altitude mean nothing on a pad. While the live telemetry says `is_landed`, the FLIGHT DATA
+module replaces its tiles and heading tape with the times of the game session, with "LANDED" in its
+header. `is_landed` false or unknown, or no live link: the flight tiles. The trend lines keep sampling
+underneath.
+
+- **LANDED HERE:** time since the landing was seen (mm:ss under an hour, then h:mm). A ship already
+  landed when the app first hears of it has no landing to time: "—".
+- **FLIGHT TIME:** airborne time of the game session, counted between live frames with `is_landed`
+  false (unknown does not count, nor a silence over 5 s). Reset when the game restarts: Game.log
+  truncated, replaced or another one; in replay, at each loop. A link outage alone does not reset it,
+  nor the mission reset button.
+- **RUN:** time since the oldest active contract was accepted; "—" without one.
+- **Summary:** delivered (unload icon) is what the active log contracts have delivered plus what the
+  contracts that ended since the run started delivered (the telemetry-only tracked entry is left out:
+  it can repeat a contract that just ended). Contracts finished (check) are those completed since the
+  run started. Both show "—" without a run, so also after the last contract of a run is handed in.
+  aUEC is every reward in Game.log this game session (`missions.totals.earned_auec`), not only the run's.
+
+The core publishes this as the hub key `flight_log` (`scfm/flight_log.py`), durations in whole seconds.
+
+## WP30 — the HAUL header gives the route's peak
+
+In HAUL mode with a route, the "n / capacity" figure next to the hold icon is the most on board at
+once along the route (`peak_scu`), red when it exceeds the hold; when no route fits it is what the
+best order would need (`needed_scu`). The free figure on the left stays the room now. Without a
+route, and in CONTRACTS and DETAILS, it stays what is on board now.
+
 ## Roadmap (agreed, not built)
 
-- **FLIGHT DATA when landed.** Speed and altitude mean nothing on a pad, so the module shows instead:
-  time landed here, time on the current run (since the oldest active contract was accepted), flight
-  time this game session (airborne time, reset when the game restarts), and a run summary (SCU
-  delivered, contracts finished, aUEC earned from Game.log rewards). More can be added later.
 - **QUANTUM DRIVE as a maintenance screen when landed.** Repair from hull health; refuel for quantum
   fuel: *needed* when the fuel aboard does not cover the next leg, or the legs up to the first route
   station with a refuel service; *recommended* below 30 %. Hydrogen: recommended below 30 % only (no

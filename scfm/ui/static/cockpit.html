@@ -101,6 +101,12 @@
   .tile { min-width:0; padding:6px 12px; border-radius:6px; background:#091A26B3; box-shadow:inset 0 0 0 1px #17323F; display:flex; flex-direction:column; gap:2px; }
   .tile .num { font-size:30px; color:var(--hi); white-space:nowrap; }
   .tile .num small { font-size:16px; color:var(--dim); margin-left:4px; }
+  .fdview { flex:1; min-height:0; display:flex; flex-direction:column; gap:9px; }
+  .fdtimes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .fdg > * { flex:1; } .fdg .tile { justify-content:center; align-items:center; gap:12px; }
+  .fdg .num { line-height:1.2; } .fdg .fdtimes { display:grid; } .fdg .fdtimes .num, .fdg > .tile > .num { font-size:38px; }
+  .fdg > .fdsum { flex-direction:row; flex-wrap:wrap; justify-content:space-around; }
+  .fdsum .tot { display:flex; align-items:center; gap:6px; } .fdcheck { color:var(--green); }
   .skews { display:flex; gap:5px; align-items:center; } .skews i { width:24px; height:22px; background:#123341; transform:skewX(-15deg); }
 
   .picker { position:absolute; left:0; right:0; top:52px; bottom:0; z-index:3; padding:14px 16px; background:#050E16; display:grid;
@@ -684,13 +690,18 @@ function mkHero() {
   row.append(free, used);
   return { row, free, used, amt };
 }
-function paintHero(h, D, known) {
+// `peak` (HAUL with a route): the right figure is the most on board at once along the route, not on board now.
+function paintHero(h, D, known, peak) {
   const free = known && D.free != null ? fmtScu(Math.abs(D.free)) : "—", over = known && D.over;
   const cap = D.capN == null ? "—" : fmtScu(D.capN);
   h.free.replaceChildren(...(over ? [warnIco()] : []), free, ...(over && h.word ? [el("small", null, "over capacity")] : []));
   h.free.setAttribute("aria-label", !known || D.free == null ? "Free space unknown" : over ? `Over capacity by ${free}` : `Free ${free}`);
-  h.amt.textContent = known ? `${fmtScu(D.used)} / ${cap}` : "—";
-  h.used.setAttribute("aria-label", known ? `Used ${fmtScu(D.used)} of ${D.capN == null ? "unknown capacity" : cap}` : "Hold use unknown");
+  const right = num(peak) ? peak : D.used;
+  h.amt.textContent = known ? `${fmtScu(right)} / ${cap}` : "—";
+  h.amt.style.color = num(peak) && D.capN != null && peak > D.capN ? "var(--red)" : "";
+  h.used.title = num(peak) ? "Most on board at once along the route / hold" : "";
+  h.used.setAttribute("aria-label", !known ? "Hold use unknown"
+    : `${num(peak) ? "Route peak" : "Used"} ${fmtScu(right)} of ${D.capN == null ? "unknown capacity" : cap}`);
   h.row.classList.toggle("over", !!over);
 }
 
@@ -992,16 +1003,18 @@ const S = {};
   m3.body.append(S.pages, S.leds.box);
 
   // MFD-03 FLIGHT DATA
-  const m4 = mfd(root, "330px", "FLIGHT DATA");
+  const m4 = mfd(root, "330px", "FLIGHT DATA"); S.m4 = m4;
+  const air = el("div", "fdview"); S.fdAir = air;
   const tile = (parent, label, w, h, color) => { const t = el("div", "tile"), v = el("span", "num"); t.append(el("span", "lbl", label), v); parent.append(t); return { v, trend: spark(t, w, h, color) }; };
-  S.flight = { speed: tile(m4.body, "SPEED", 262, 68, COL.cyan) };
+  S.flight = { speed: tile(air, "SPEED", 262, 68, COL.cyan) };
   S.flight.speed.v.style.fontSize = "38px";
-  const pairs = el("div", "grid"); pairs.style.cssText = "grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"; m4.body.append(pairs);
+  const pairs = el("div", "grid"); pairs.style.cssText = "grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"; air.append(pairs);
   S.flight.altitude = tile(pairs, "ALTITUDE", 112, 60, COL.cyan); S.flight.radar_altitude = tile(pairs, "RADAR ALT", 112, 60, COL.cyan);
   S.flight.vertical_speed = tile(pairs, "VERT SPEED", 112, 60, COL.amber); S.flight.g_meter = tile(pairs, "G-FORCE", 112, 60, COL.cyan);
   const hw = el("div"); hw.style.marginTop = "auto";
   S.tape = sv("svg", { width: 286, height: 54, viewBox: "0 0 286 54", role: "img" }); S.tape.style.display = "block";
-  hw.append(el("div", "lbl", "HEADING"), S.tape); m4.body.append(hw);
+  hw.append(el("div", "lbl", "HEADING"), S.tape); air.append(hw);
+  m4.body.append(air); buildGround(m4.body);
 
   // MFD-04 QUANTUM DRIVE, then CAUTION
   const col4 = el("div", "col"); root.append(col4);
@@ -1020,6 +1033,41 @@ const S = {};
   strip.append(holdIco(), S.hold.amt, el("span", "grow", "hold"), hb); S.mission.main.append(strip);
   S.haul = mkHaulPanel(root);   // replaces MFD-05 while a cargo contract is active
 })();
+// FLIGHT DATA while landed (snap.flight_log, scfm/flight_log.py): speed and altitude mean nothing on a pad.
+function buildGround(body) {
+  const root = el("div", "fdview fdg"); root.hidden = true; S.fdGround = root;
+  const times = el("div", "fdtimes"), big = (parent, label, cls = "") => {
+    const t = el("div", "tile" + cls), v = el("span", "num"); t.append(el("span", "lbl", label), v); parent.append(t); return v; };
+  S.fd = { landed: big(times, "LANDED HERE"), airborne: big(times, "FLIGHT TIME") };
+  root.append(times); S.fd.run = big(root, "RUN");
+  const sum = el("div", "tile fdsum");
+  const item = (icon, unit) => { const w = el("span", "tot"), v = el("span", "num"); if (icon) w.append(icon); w.append(v); if (unit) w.append(el("span", "lbl", unit)); sum.append(w); return { w, v }; };
+  const check = glyph("fdcheck", "M4 13L9.5 18.5L20 6"); check.removeAttribute("aria-hidden");
+  check.setAttribute("role", "img"); check.setAttribute("aria-label", "Contracts finished");
+  const unl = ico("unload"); unl.setAttribute("aria-label", "Delivered");
+  S.fd.delivered = item(unl); S.fd.done = item(check); S.fd.earned = item(null, "aUEC");
+  root.append(sum); body.append(root);
+}
+let flSig = "", flAt = 0;                       // when the shown flight_log values arrived: the timers tick from there
+const isLanded = () => live() && (snap.flight_log || {}).landed === true;
+function fmtDur(s) {                            // mm:ss under an hour, then h:mm with its "h"
+  if (!num(s)) return ["—", ""];
+  const t = Math.max(0, Math.floor(s)), two = n => String(n).padStart(2, "0");
+  return t < 3600 ? [`${two(Math.floor(t / 60))}:${two(t % 60)}`, ""] : [`${Math.floor(t / 3600)}:${two(Math.floor(t / 60) % 60)}`, "h"];
+}
+function paintGround() {
+  const on = isLanded();
+  S.fdAir.hidden = on; S.fdGround.hidden = !on; S.m4.sub.textContent = on ? "LANDED" : "";
+  if (!on) return;
+  const f = snap.flight_log, since = num(f.landed_for_s) ? f.landed_for_s + (Date.now() - flAt) / 1000 : null;
+  const set = (node, s) => { const [text, unit] = fmtDur(s); node.replaceChildren(text, ...(unit ? [el("small", null, unit)] : [])); };
+  set(S.fd.landed, since); set(S.fd.airborne, f.airborne_s);
+  const started = Date.parse(f.run_started_at);
+  set(S.fd.run, Number.isNaN(started) ? null : (Date.now() - started) / 1000);
+  S.fd.delivered.v.textContent = f.run_started_at ? fmtScu(f.delivered_scu) : "—";
+  S.fd.done.v.textContent = f.run_started_at ? String(f.contracts_done) : "—";
+  S.fd.earned.v.textContent = num(f.earned_auec) ? f.earned_auec.toLocaleString("en-US") : "—";
+}
 function paintHold(h) {
   const d = snap.cargo, ok = connected && !!d && !!d.class_name;
   h.amt.textContent = ok && num(d.capacity_scu) ? fmtScu(d.capacity_scu) : "—";
@@ -1479,8 +1527,10 @@ function renderHaulPanel(P) {
   P.sec.classList.toggle("compact", haulMode === "contracts");
   P.bH.setAttribute("aria-pressed", String(haulMode === "haul")); P.bC.setAttribute("aria-pressed", String(haulMode === "contracts"));
   P.cn.textContent = String(num(D.tot.contracts) ? D.tot.contracts : D.active.length);
-  paintHero(P.hero, D, true);
   const inHaul = haulMode === "haul";
+  // over capacity: what the best order would need; else the planned route's peak
+  const peak = !inHaul ? null : num(hr.needed_scu) ? hr.needed_scu : res && num(res.peak_scu) ? res.peak_scu : null;
+  paintHero(P.hero, D, true, peak);
   P.sum.textContent = inHaul ? routeTotal(res) : ""; P.sum.hidden = !P.sum.textContent;
   P.sum.title = "Estimated route distance (UEX) and flight time. ~ includes reference cruise at 0.2c, without spool, acceleration or landing.";
   P.learn.hidden = !inHaul || !res || !learning;
@@ -1844,6 +1894,7 @@ function renderShip(v, a, q, ok) {
   put("radar_altitude", dist(v.radar_altitude), 50);
   put("vertical_speed", v.vertical_speed == null ? [null] : [(v.vertical_speed > 0 ? "+" : "") + v.vertical_speed.toFixed(0), "m/s"], 10);
   put("g_meter", v.g_meter ? [v.g_meter.current.toFixed(1), "g"] : [null], 1);
+  paintGround();
   const h = v.heading == null ? null : Math.round(v.heading), hsig = `${h}|${isNA("heading")}`;
   if (S.tape.dataset.sig !== hsig) {
     S.tape.dataset.sig = hsig; S.tape.innerHTML = headingSvg(h, isNA("heading"));
@@ -1922,9 +1973,9 @@ function renderQuantum(q, ok) {
   }
   // ENGAGE QT only when the drive is ready (IDLE); while aligning or in quantum it is ABORT QT (the same toggle).
   // Drive off, cooling down or state unknown: greyed out.
-  const abort = st === "TRAVELING" || st === "ALIGNING";
+  const abort = st === "TRAVELING";                  // ABORT only once in quantum; aligning is when you engage
   const can = canPress("v_toggle_qdrive_engagement");
-  Q.engage.disabled = !can || !(abort || st === "IDLE");
+  Q.engage.disabled = !can || !(abort || st === "IDLE" || st === "ALIGNING");
   Q.engage.classList.toggle("abort", abort);
   Q.guard.classList.toggle("abort", abort && !Q.engage.disabled); Q.guard.classList.toggle("off", Q.engage.disabled);
   // greyed: say why on the key itself
@@ -1939,12 +1990,17 @@ function fit() {   // scale the fixed design into the window, centred
   $("stage").style.transform = `translate(${-1280 * s}px, ${-360 * s}px) scale(${s})`;
 }
 addEventListener("resize", fit); fit();
-setInterval(() => { if (!document.hidden) { paintCountdown(S.mission); paintCountdown(F.mission); } }, 1000);
+setInterval(() => { if (!document.hidden) { paintCountdown(S.mission); paintCountdown(F.mission); paintGround(); } }, 1000);
 
 const es = new EventSource("/api/events");   // same stream as the status page
 es.onopen = () => { connected = true; render(); };
 es.onerror = () => { connected = false; render(); };
-es.onmessage = ev => { snap = JSON.parse(ev.data); sample(); render(); };
+es.onmessage = ev => {
+  snap = JSON.parse(ev.data);
+  const sig = JSON.stringify(snap.flight_log || null);
+  if (sig !== flSig) { flSig = sig; flAt = Date.now(); }
+  sample(); render();
+};
 render();
 </script>
 </body>

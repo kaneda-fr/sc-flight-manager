@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from scfm.cargo import CargoBook, load_book, load_table, save_book
+from scfm.flight_log import FlightLog
 from scfm.gamelog import LogTail, Tracker, parse_line
 from scfm.mission import MissionOverrides, MissionUnavailable, contract_key, resolve
 from scfm.policy import POSITIONS, evaluate, to_configs
@@ -235,6 +236,9 @@ class Core:
         self._log_tail: LogTail | None = None
         self._log_caught_up = False         # False while reading lines written in the past
         self._missions_published = None
+        self.flight = FlightLog()           # WP29: landed / airborne times of the game session
+        self._flight_published = None
+        self._log_seen = False              # a Game.log was read before: another one is a restart
         self._recording, self._replay_file = recording, replay_file   # WP8
         self._mock = mock                    # the replay file is synthetic (mock mode)
         self._recording_published = None
@@ -324,7 +328,11 @@ class Core:
             state = translate(msg, self._unsupported)
             view = translate_cockpit(msg, self._unsupported)
             self._frame_received_at = time.time()
-            self.store.update(state, self._clock(), view)
+            now = self._clock()
+            self.store.update(state, now, view)
+            if self._link == "live":
+                landed = state.is_landed
+                self.flight.observe(landed.value if isinstance(landed, Known) else None, now)
             self._measure_qt_fuel(state, view)
             self.refresh()
         except Exception:  # noqa: BLE001
@@ -376,6 +384,7 @@ class Core:
         self._link = state
         if state != "live":
             self.qt_fuel.abandon()
+            self.flight.unlink()
         if state == "live" and previous != "live":
             self._refresh_actions()
         elif state != "live" and self._actions is not None and previous == "live":
@@ -482,7 +491,33 @@ class Core:
         self._tracker.reset()
         self._dest_name = None
         self.qt_fuel.abandon()
+        self.flight.reset()
         self._publish_missions()
+        self._publish_flight()
+
+    # ---- flight data while landed (WP29) ----
+
+    def _publish_flight(self) -> None:
+        now = self._clock()
+        missions = self._missions_published or {}
+        active = missions.get("active", [])
+        started = min((m["accepted_at"] for m in active if m["accepted_at"]), default=None)
+        delivered, done = self._tracker.ended_since(started)
+        landed_for = self.flight.landed_for(now)
+        payload = {
+            "landed": self.flight.landed,
+            # whole seconds: one publish a second, not one a frame
+            "landed_for_s": None if landed_for is None else int(landed_for),
+            "airborne_s": int(self.flight.airborne_s),
+            "run_started_at": started,
+            # a telemetry-only entry is left out: it can repeat a contract that just ended
+            "delivered_scu": delivered + (sum(m["scu_done"] for m in active
+                                              if m["source"] == "log") if started else 0),
+            "contracts_done": done,
+            "earned_auec": missions.get("totals", {}).get("earned_auec", 0)}
+        if payload != self._flight_published:
+            self._flight_published = payload
+            self.hub.publish(flight_log=payload)
 
     # ---- missions from Game.log (WP7) ----
 
@@ -492,6 +527,7 @@ class Core:
         if payload != self._missions_published:
             self._missions_published = payload
             self.hub.publish(missions=payload)
+            self._publish_flight()
 
     def _tracked_for_missions(self) -> dict | None:
         details = self._tracked_contract()
@@ -538,6 +574,9 @@ class Core:
             self._set_log(None, "not_found")
             return
         if path != self._log_path:
+            if self._log_seen:
+                self.flight.reset()
+            self._log_seen = True
             self._tracker.reset()
             self._recorded_reset()
             self._log_path, self._log_tail = path, LogTail(path)
@@ -552,6 +591,7 @@ class Core:
             self._publish_missions()
             return
         if reset:
+            self.flight.reset()
             self._tracker.reset()
             self._recorded_reset()
             self._log_caught_up = False
@@ -565,6 +605,7 @@ class Core:
                 if self._recording is not None:
                     self._recording.gamelog(line)
         self._publish_missions()
+        self._publish_flight()
 
     def _recorded_reset(self) -> None:
         if self._recording is not None:
@@ -737,6 +778,7 @@ class Core:
         self._follow_ship(view)
         self._update_destination(quantum, now)
         self._publish_missions()
+        self._publish_flight()
         cockpit = cockpit_status(state, view, self._link, self._frame_received_at,
                                  self._mission_override())
         if cockpit != self._cockpit_published:
