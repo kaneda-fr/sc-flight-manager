@@ -732,3 +732,10 @@ the WP17 outlined focus row.
   column height CAUTION leaves.
 - CAUTION: lamps are a fixed 64 px tall in a 5 × 2 grid instead of stretching to the column height.
 - Module 1 is titled SHIP STATUS (was SHIELDS · HULL · FUEL).
+
+## WP20 — destination rows on one line, materials under them when they fit
+
+Each other destination in HAUL is one line: order badge, name, flight time, services, load/unload
+totals. When the column has room, each row also lists its materials (commodity and amount, load and
+unload side by side), as many lines per side as fit; material lines are dropped before whole rows.
+With a route the column still scrolls and is never cut.

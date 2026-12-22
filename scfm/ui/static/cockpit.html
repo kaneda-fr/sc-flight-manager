@@ -277,7 +277,12 @@
   /* HAUL: the next stop's card (its materials) on the left, the other destinations as big rows on the right */
   .hbody.two .srow { height:64px; font-size:22px; }
   .hbody.two .srow .tot .num { font-size:28px; }
-  .hbody.two .srow.routed { height:84px; }
+  /* one line per destination (order, name, flight time, services, totals); its materials under it when there is room */
+  .srow .rline { flex:1; } .srow .rline .rtime { padding-left:0; min-width:0; }
+  .hbody.two .srow.det { height:auto; flex-direction:column; align-items:stretch; gap:0; padding:0 14px 4px; }
+  .srow.det .rline { height:60px; }
+  .srow.det .sides .side { padding:0 8px 0 0; } .srow.det .side + .side { padding-left:10px; }
+  .srow.det .mline { height:34px; } .srow.det .mamt { font-size:22px; }
   .mline { height:42px; display:flex; align-items:center; gap:8px; border-top:1px solid #16303D; min-width:0; }
   .mline.faded { opacity:.4; }
   .mname { flex:1; min-width:0; font-size:17px; line-height:20px; color:var(--ink); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
@@ -1149,14 +1154,23 @@ function totals(s) {
   if (s.unloadN > 0) { const w = el("span", "tot"); w.append(ico("unload"), el("span", "num", fmtScu(s.unloadN))); t.append(w); }
   return t;
 }
-function stationRow(s, qn, autoS, D) {
+function stationRow(s, qn, autoS, D, n = 0) {     // one line; n > 0: up to n material lines per side under it
   const r = el("button", "srow"); r.type = "button";
-  const name = [...chips(s, qn), el("span", "sname grow", s.place), totals(s)];
-  if (!s.stop) r.append(...name);
-  else {                                             // route result: order, name and totals over flight time and services
-    r.classList.add("routed");
-    const l1 = el("span", "rline"), l2 = el("span", "rline");
-    l1.append(orderBadge(s.stop), ...name); l2.append(el("span", "rtime", flightTxt(s.stop)), serviceIcons(s.stop)); r.append(l1, l2);
+  const line = el("span", "rline");
+  line.append(...(s.stop ? [orderBadge(s.stop)] : []), ...chips(s, qn), el("span", "sname grow", s.place));
+  if (s.stop) line.append(el("span", "rtime", flightTxt(s.stop)), serviceIcons(s.stop));
+  line.append(totals(s));
+  r.append(line);
+  if (n > 0 && (s.pickups.length || s.deliveries.length)) {
+    const sides = el("div", "sides"), col = (kind, items) => {
+      const c = el("div", "side " + kind); items.slice(0, n).forEach(x => c.append(matLine(x)));
+      if (items.length > n) c.append(el("div", "more", `+${items.length - n} more`));
+      return c;
+    };
+    if (s.pickups.length) sides.append(col("load", s.pickups));
+    if (s.deliveries.length) sides.append(col("unload", s.deliveries));
+    sides.classList.toggle("one", sides.children.length < 2);
+    r.classList.add("det"); r.append(sides);
   }
   if (hlC && s.mids.includes(hlC)) { const i = D.active.findIndex(c => c.id === hlC); r.style.boxShadow = `inset 0 0 0 2px ${colorOf(D.active[i], i)}`; }
   r.onclick = () => { focusManual = autoS && s.place === autoS.place ? null : s.place; render(); };
@@ -1226,12 +1240,21 @@ function haulBody(P, D, qn, st, autoS) {              // next stop with what to 
   const drawCard = () => left.replaceChildren(focusCard(f, qn, !!man && man !== autoS, lines, autoS));
   drawCard();
   while (lines > 1 && overflows(left)) { lines--; drawCard(); }
+  // material lines per row: each row starts with all of them; while the column overflows, the row with the most
+  // loses one (the later stop first), so the nearest stops keep their detail
   let shown = others.length;
-  const drawOthers = () => right.replaceChildren(...others.slice(0, shown).map(s => stationRow(s, qn, autoS, D)),
+  const ns = others.map(s => Math.max(s.pickups.length, s.deliveries.length));
+  const drawOthers = () => right.replaceChildren(...others.slice(0, shown).map((s, i) => stationRow(s, qn, autoS, D, ns[i])),
     ...(others.length > shown ? [el("div", "more", `+${others.length - shown} more station${others.length - shown > 1 ? "s" : ""}`)] : []));
-  drawOthers();
   if (f.stop) right.className = "rlist";             // a route is never cut short: it scrolls
-  else while (shown > 0 && overflows(right)) { shown--; drawOthers(); }
+  drawOthers();
+  while (overflows(right)) {                         // material lines go first, then (no route) whole rows
+    let k = -1;
+    ns.forEach((x, i) => { if (x > 0 && (k < 0 || x >= ns[k])) k = i; });
+    if (k < 0) break;
+    ns[k]--; drawOthers();
+  }
+  if (!f.stop) while (shown > 0 && overflows(right)) { shown--; drawOthers(); }
 }
 function endedGlyph(e) { return e.status === "complete" ? ["✓", "var(--green)"] : e.status === "failed" ? ["✕", "var(--red)"] : ["⊘", "var(--amber)"]; }
 function shortTitle(c) {                             // the parsed rank and size are shown as their own fields
