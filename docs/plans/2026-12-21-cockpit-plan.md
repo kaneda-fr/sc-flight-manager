@@ -580,3 +580,48 @@ The centre of the SHIP view's shield display draws the current ship's type.
   game or marketing art is copied or traced.
 - **Fallback:** no ship, an unknown ship with no hold, or an unknown type draws `generic`.
   The type is not written on screen; it is in the drawing's aria-label.
+
+## WP16 — A2 hardware-panel redesign
+
+Look: gunmetal bezel with screws, inset modules with hairline borders and chamfers (no cyan
+corner brackets), navy gradient, SVG arc rings with fine ticks, thin-outline rounded buttons,
+medium-weight type. Telemetry reads and actions are unchanged; only `cockpit.html` moved.
+Where this section differs from WP2–WP15 on layout, this one applies.
+
+**Top rail** (58 px, both views): ship view shows the vehicle name, the location breadcrumb,
+jurisdiction, an ARMISTICE note and the link lamp; on foot it shows the locomotion pill, the
+breadcrumb and the lamp.
+
+**Ship view**, left to right:
+
+| Module | Width | Content |
+|---|---|---|
+| SHIELDS · HULL · FUEL | 500 | master mode; shield ring (arc length = face level, amber under 50%, WP15 silhouette) with FRONT/REAR/LEFT/RIGHT/TOTAL beside it; HULL, HYDROGEN, QUANTUM rings; operator mode buttons |
+| POWER CORE / ROLE | 380 | boost ring and the 9 power rows / the 4 role buttons (was JOB PAGE) and SEM LEDs |
+| FLIGHT DATA | 330 | speed, altitude, radar alt, vert speed, g-force tiles with client-side trend lines (last 48 samples, one per 0.5 s, not stored), heading tape |
+| QUANTUM DRIVE / CAUTION | 380 | destination, ETA/LEFT/DONE, SPOOL, CALIBRATION, ENGAGE QT / 10 lamps, 5×2 |
+| MISSION or HAUL | rest | as before; HAUL is two columns (focus card and active contracts / other stations) |
+
+**On foot:** VITALS (600; the alert names the vital, the number stays on its ring),
+ENVIRONMENT (420), JURISDICTION (420: armistice, authority, CrimeStat, UEC, seat), then
+MISSION, which HAUL now replaces (WP11 showed both).
+
+**Removed:** the SHIP / ON FOOT tabs and the manual peek (the view follows telemetry only);
+pilot name; CrimeStat on the ship view; the CONTROLS buttons (their actions stay allowlisted
+in the backend); the quantum route arc and QT FUEL figure (fuel is the QUANTUM ring); ship
+name in the HOLD strip; the bounty block's CrimeStat, armistice, hull and shield rows (all
+shown elsewhere, and hull/shields were the player's own ship).
+
+**CONTRACTS view:** the lower body no longer holds 10 rows in one column, so it goes to two
+columns when needed and hides the empty "— aUEC" there. No scrolling up to the game's cap.
+
+**Pending backend: planned route QT fuel.** When `snap.missions` or `snap.quantum` carries
+`route_qt_fuel: {route_percent, left_percent}`, the QUANTUM ring hatches the planned share and
+reads "route X% · Y% left" (on foot: a bar in HAUL). Nothing publishes it yet, so it is hidden.
+The field shape is the page's assumption; the planner must match it or `routeFuel()` change.
+
+**Pending merge: route order.** With `haulRoute.result` set (it is always null on this
+branch), HAUL station rows are numbered in visit order with the flight time from the previous
+stop ("~" = reference estimate) and flight service / hangar cargo / external cargo icons (dim =
+no, "?" = unknown). `routeStops(result)` is the only mapping from the planner's answer. A place
+visited twice is listed once, at its first stop.

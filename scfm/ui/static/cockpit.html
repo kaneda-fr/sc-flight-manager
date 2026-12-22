@@ -5,174 +5,323 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SC Flight Manager · Cockpit</title>
 <style>
-  /* Fixed 2560x720 design, scaled to the window (letterboxed). System fonts only: the app may be offline. */
-  :root { --bg:#02050A; --line:#1C4A5C; --ink:#CFEFF5; --hi:#E8FDFF; --dim:#6FA4B3; --mute:#3E6676;
-          --cyan:#5FF3FF; --amber:#FFB23F; --red:#FF4D4D; --green:#3BE07F; --violet:#C8A6FF; --raise:#0C1F2B;
-          --disp:Bahnschrift, "Segoe UI Semibold", "Segoe UI", system-ui, sans-serif;
-          --body:Bahnschrift, "Segoe UI", system-ui, sans-serif;
-          --mono:Consolas, "Cascadia Mono", ui-monospace, monospace; }
+  /* Fixed 2560x720 design, scaled to the window (letterboxed). System fonts only: the app may be offline.
+     A2 (WP16): gunmetal bezel, inset modules with hairline borders and chamfers, thin outline buttons. */
+  :root { --bg:#02050A; --line:#1C4A5C; --ink:#CFEFF5; --hi:#E6F6FA; --dim:#8AA9B8; --mute:#47697A;
+          --cyan:#5FF3FF; --amber:#FFB23F; --red:#FF4D4D; --green:#3BE07F; --violet:#C8A6FF; --off:#10283A;
+          --disp:Bahnschrift, "Avenir Next Condensed", "Segoe UI", system-ui, sans-serif; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
-  html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); }
-  body { font-family:var(--body); color:var(--ink); }
-  .num { font-family:var(--mono); font-variant-numeric:tabular-nums; }
-  .disp { font-family:var(--disp); font-weight:700; }
-  #stage { position:absolute; left:50%; top:50%; width:2560px; height:720px; transform-origin:0 0; padding:22px;
-           background:radial-gradient(ellipse at 50% 40%, #0B1A26 0%, #040A11 60%, #02050A 100%); overflow:hidden; }
-  #grid { position:absolute; inset:0; pointer-events:none;
-          background-image:linear-gradient(#5FF3FF0D 1px, transparent 1px), linear-gradient(90deg, #5FF3FF0D 1px, transparent 1px);
-          background-size:40px 40px; }
-  #scan { position:absolute; inset:0; pointer-events:none; z-index:5; background:repeating-linear-gradient(0deg, #00000000 0 2px, #0000002E 2px 3px); }
-  .view { position:relative; height:100%; display:flex; gap:14px; }
-  #stage.dim .mfd { filter:grayscale(1) brightness(.5); }
-  #stage.dim .view button:not(.tab):not(.keep) { pointer-events:none; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#0D1013; }
+  body { font-family:var(--disp); font-weight:500; color:var(--ink); }
+  .num { font-variant-numeric:tabular-nums; font-weight:500; }
+  .na { color:var(--mute) !important; }
+  .disp { font-weight:600; }
+  .ico { flex:none; display:block; }
+  .grow { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .fix { flex:none; white-space:nowrap; }
+
+  /* ---------- hardware bezel ---------- */
+  #stage { position:absolute; left:50%; top:50%; width:2560px; height:720px; transform-origin:0 0; overflow:hidden;
+           background:radial-gradient(ellipse at 30% 0%, #3A4148 0, #1D2227 55%, #121518 100%); }
+  #stage::before { content:""; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(90deg, #FFFFFF05 0 1px, transparent 1px 3px); }
+  .screw { position:absolute; width:12px; height:12px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #8B949C, #3B4248 60%, #1B1F23); box-shadow:0 1px 1px #000, inset 0 0 0 1px #0008; }
+  .screw::after { content:""; position:absolute; left:2px; right:2px; top:5px; height:2px; background:#15191C; transform:rotate(35deg); }
+  .notch { position:absolute; top:250px; width:9px; height:220px; background:linear-gradient(#2B3238, #181C20); box-shadow:inset 0 1px 0 #4A525A, 0 1px 2px #000; }
+  #screen { position:absolute; inset:18px 20px; background:#03070B; padding:8px; display:flex; flex-direction:column; gap:8px; box-shadow:inset 0 0 0 1px #000, inset 0 0 30px #000;
+            clip-path:polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 18px), 0 18px); }
+  .view { display:flex; gap:8px; flex:1; min-height:0; }
+  #stage.dim .view .mod, #stage.dim #rail .scr > :not(.lamp-link) { filter:grayscale(1) brightness(.5); }
+  #stage.dim .view button:not(.keep) { pointer-events:none; }
   #stage.dim .view input { pointer-events:none; }
 
-  .mfd { position:relative; flex:none; min-width:0; padding:14px 18px 16px; display:flex; flex-direction:column; gap:10px;
-         background:linear-gradient(180deg, #0C2230E6, #071420E6); border:1px solid var(--line);
-         clip-path:polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px); }
-  .mfd::before, .mfd::after { content:""; position:absolute; width:26px; height:26px; border:0 solid var(--cyan); opacity:.85; pointer-events:none; }
-  .mfd::before { top:6px; right:6px; border-width:2px 2px 0 0; }
-  .mfd::after { bottom:6px; left:6px; border-width:0 0 2px 2px; }
-  .chf { clip-path:polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
-  .mh { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:8px; min-height:42px; gap:10px; }
-  .mh h1, .mh h2 { margin:0; font-family:var(--disp); font-size:17px; font-weight:700; letter-spacing:.24em; color:var(--cyan); white-space:nowrap; }
-  .mh h1 { min-width:0; overflow:hidden; text-overflow:ellipsis; }   /* ship name title can be long */
-  .mh .sub { font-family:var(--mono); font-size:16px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-left:auto; }
-  .lbl { font-size:14px; font-weight:600; letter-spacing:.18em; color:var(--dim); }
-  .sect { display:flex; justify-content:space-between; align-items:baseline; font-size:14px; letter-spacing:.2em; color:var(--dim); font-weight:600; }
-  .grid { display:grid; gap:8px; }
-  .na { color:var(--mute) !important; }
+  /* ---------- inset module: metal rim > screen ---------- */
+  .mod { position:relative; flex:none; min-width:0; min-height:0; display:flex; flex-direction:column; padding:6px;
+         background:linear-gradient(160deg, #3B4249, #1B2025 45%, #272D33); box-shadow:inset 0 1px 0 #5A636B;
+         clip-path:polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); }
+  .scr { position:relative; flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; gap:9px; padding:9px 16px 12px;
+         background:linear-gradient(180deg, #0C1B28, #07111B); box-shadow:inset 0 0 0 1px #1A3342;
+         clip-path:polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px); }
+  .mod.v .scr { background:linear-gradient(180deg, #171230, #0B0918); box-shadow:inset 0 0 0 1px #33285A; }
+  .col { display:flex; flex-direction:column; gap:8px; flex:none; width:380px; min-height:0; }
+  .mh { flex:none; display:flex; align-items:center; gap:10px; min-height:34px; padding-bottom:6px; border-bottom:1px solid #16303D; }
+  .mh h2 { margin:0; font-size:15px; font-weight:600; letter-spacing:.22em; color:#7FE3EE; white-space:nowrap; }
+  .mod.v .mh { border-color:#2C2350; } .mod.v .mh h2 { color:#CDB6FF; }
+  .mh .sub { margin-left:auto; font-size:16px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lbl { font-size:14px; font-weight:500; letter-spacing:.08em; color:var(--dim); white-space:nowrap; }
+  .grid { display:grid; gap:6px; }
+  .kv { display:flex; justify-content:space-between; align-items:baseline; gap:12px; font-size:16px; }
+  .kv > span:first-child { font-size:14px; letter-spacing:.08em; color:var(--dim); white-space:nowrap; }
+  .kv > .num { font-size:22px; color:var(--hi); text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
-  .btn { flex:none; font:inherit; font-weight:700; cursor:pointer; min-height:56px; border:none; padding:0 6px; letter-spacing:.08em;
-         background:var(--raise); color:#7FB3C2; box-shadow:inset 0 0 0 1px var(--line); }
+  /* ---------- buttons, pills, lamps ---------- */
+  .btn { flex:none; display:flex; align-items:center; justify-content:center; gap:6px; min-height:48px; min-width:0; padding:0 8px; border:none; border-radius:6px;
+         font:inherit; font-size:15px; font-weight:500; letter-spacing:.06em; white-space:nowrap; cursor:pointer;
+         background:#0E202C99; color:#A9CBD6; box-shadow:inset 0 0 0 1px #234656; }
   .btn:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
-  .btn[aria-pressed="true"] { background:linear-gradient(180deg, #14495A, #0B2E3C); color:var(--hi); box-shadow:inset 0 0 0 1px var(--cyan), 0 0 14px #5FF3FF44; }
+  .btn[aria-pressed="true"] { background:#5FF3FF24; color:#EFFFFF; box-shadow:inset 0 0 0 1px #5FF3FFAA; }
   .btn:disabled { cursor:default; }
-  .btn:disabled:not([aria-pressed="true"]) { background:#0A1822; color:var(--mute); }
+  .btn:disabled:not([aria-pressed="true"]) { background:#0A1822; color:var(--mute); box-shadow:inset 0 0 0 1px #17323F; }
   .btn.pending { opacity:.7; }
-  .btn small { display:block; font-family:var(--mono); font-size:14px; font-weight:400; opacity:.85; letter-spacing:.02em; }
-  .btn.qtb { background:#2A1C4A; color:#E6DAFF; box-shadow:inset 0 0 0 1px var(--violet); font-family:var(--disp); letter-spacing:.14em; }
-  .btn.qtb:disabled { background:#1A1230; color:#5A4A7A; box-shadow:inset 0 0 0 1px #3B2A5C; }
-  .tab { min-height:56px; width:92px; font-family:var(--disp); font-size:14px; letter-spacing:.14em; }
-  .chip { min-height:56px; padding:0 14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; font-family:var(--disp); font-size:14px; letter-spacing:.16em; white-space:nowrap; }
-  .chip small { font-size:14px; letter-spacing:.14em; opacity:.7; }
-  .picker { position:absolute; left:0; right:0; top:68px; bottom:0; z-index:3; padding:16px 18px; background:#050E16; display:grid;
+  .btn.qtb { border-radius:8px; background:#C8A6FF29; color:#F2EAFF; box-shadow:inset 0 0 0 1px #C8A6FFBB; font-weight:600; letter-spacing:.2em; }
+  .btn.qtb:disabled { background:#1A1230; color:#6A5A8A; box-shadow:inset 0 0 0 1px #3B2A5C; }
+  .btn.chip { flex-direction:column; gap:0; padding:0 18px; font-size:14px; letter-spacing:.12em; margin-left:auto; }
+  .btn.chip small { font-size:14px; color:var(--dim); }
+  .pill { margin-left:auto; flex:none; padding:3px 12px; border:1px solid currentColor; border-radius:12px; font-size:14px; font-weight:600; letter-spacing:.1em; color:var(--dim); white-space:nowrap; }
+  .lamp { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:42px; min-width:0; border-radius:5px; font-weight:600; letter-spacing:.1em;
+          background:#0A1620; color:var(--mute); box-shadow:inset 0 0 0 1px #1A3240; }
+  .lamp i { font-style:normal; font-size:14px; letter-spacing:.04em; }
+  .lamp.am { background:#FFB23F29; color:#FFC870; box-shadow:inset 0 0 0 1px var(--amber), 0 0 10px #FFB23F44; }
+  .lamp.rd { background:#FF4D4D2E; color:#FF9A9A; box-shadow:inset 0 0 0 1px var(--red), 0 0 10px #FF4D4D44; }
+  .lamp.gn { background:#3BE07F24; color:#8CF2B6; box-shadow:inset 0 0 0 1px var(--green); }
+  .tile { min-width:0; padding:6px 12px; border-radius:6px; background:#091A26B3; box-shadow:inset 0 0 0 1px #17323F; display:flex; flex-direction:column; gap:2px; }
+  .tile .num { font-size:30px; color:var(--hi); white-space:nowrap; }
+  .tile .num small { font-size:16px; color:var(--dim); margin-left:4px; }
+  .skews { display:flex; gap:5px; align-items:center; } .skews i { width:24px; height:22px; background:#123341; transform:skewX(-15deg); }
+
+  .picker { position:absolute; left:0; right:0; top:52px; bottom:0; z-index:3; padding:14px 16px; background:#050E16; display:grid;
             grid-template-columns:repeat(2, minmax(0,1fr)); grid-auto-rows:60px; gap:8px; align-content:start; }
-  .picker .lbl { grid-column:1/-1; }
-
-  .segs { display:grid; gap:3px; height:10px; }
-  .segs i { background:#10283A; }
+  .picker .lbl { grid-column:1/-1; align-self:center; }
+  .segs { display:grid; gap:3px; height:8px; }
+  .segs i { background:var(--off); }
   .segs i.on { background:var(--c, var(--cyan)); box-shadow:0 0 6px var(--c, var(--cyan)); }
-  .kv { display:flex; justify-content:space-between; align-items:baseline; font-size:16px; letter-spacing:.1em; font-weight:600; gap:12px; }
-  .kv > span:first-child { color:var(--dim); white-space:nowrap; }
-  .kv > .num { font-size:22px; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; letter-spacing:0; }
-  .gauge .kv { font-size:14px; letter-spacing:.18em; margin-bottom:5px; }
-
-  .stat { display:flex; flex-direction:column; gap:2px; padding:6px 8px; border-left:2px solid var(--line); min-width:0; }
-  .stat .num { font-size:24px; color:var(--hi); text-shadow:0 0 8px #5FF3FF55; white-space:nowrap; }
-  .stat .num.na { text-shadow:none; }
-  .ann { height:50px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; border:none; }
-  .ann b { font-family:var(--disp); font-size:16px; font-weight:800; letter-spacing:.18em; }
-  .ann i { font-style:normal; font-size:14px; font-weight:600; letter-spacing:.14em; color:var(--dim); }
   .flash { animation:blink 1s steps(1) infinite; }
   @keyframes blink { 50% { opacity:.3; } }
-  @keyframes sweep { to { transform:rotate(360deg); } }
-  .sweep { transform-origin:100px 100px; animation:sweep 6s linear infinite; }
-  .leds { display:grid; grid-template-columns:repeat(8, minmax(0,1fr)); gap:5px; }
-  .leds > div { display:flex; flex-direction:column; align-items:center; gap:4px; font-family:var(--mono); font-size:13px; color:var(--dim); }
-  .leds i { width:16px; height:16px; border-radius:8px; background:#2E4A57; }
+
+  /* ---------- top rail ---------- */
+  #rail { height:58px; }
+  #rail .scr { flex-direction:row; align-items:center; gap:18px; padding:4px 18px; }
+  #rail h1 { margin:0; font-size:20px; font-weight:600; letter-spacing:.2em; color:var(--cyan); white-space:nowrap; max-width:720px; overflow:hidden; text-overflow:ellipsis; }
+  #rail .div { width:1px; height:28px; background:var(--line); flex:none; }
+  .crumbs { flex:1; min-width:0; display:flex; align-items:center; gap:10px; font-size:18px; color:#A9CFD8; white-space:nowrap; overflow:hidden; }
+  .crumbs b { color:var(--hi); font-weight:700; } .crumbs .sep { color:var(--dim); }
+  .crumbs .arm { color:var(--green); font-weight:600; letter-spacing:.1em; }
+  #rail .pill.state { margin-left:0; font-size:16px; color:var(--cyan); }
+  #rail .lamp-link { color:var(--amber); } #rail .lamp-link.ok { color:var(--green); }
+
+  /* ---------- module 1: shields, hull, fuel ---------- */
+  .shields { display:flex; align-items:center; gap:14px; }
+  .shieldcol { flex:1; display:grid; grid-template-columns:auto 1fr; gap:4px 14px; align-items:baseline; }
+  .shieldcol .lbl { font-size:16px; } .shieldcol .num { font-size:26px; text-align:right; }
+  .shieldcol .tot-l { padding-top:6px; border-top:1px solid var(--line); }
+  .shieldcol .num.tot-l { font-size:30px; color:var(--cyan); }
+  .rings3 { display:flex; justify-content:space-between; align-items:flex-start; }
+  .rings3 > div { display:flex; flex-direction:column; align-items:center; gap:2px; width:150px; }
+  .rings3 .route { font-size:15px; color:var(--violet); white-space:nowrap; }
+  .oper .btn { font-size:13px; letter-spacing:0; padding:0; }
+
+  /* ---------- column 2: power core, role ---------- */
+  .core { flex:none; display:flex; align-items:center; justify-content:center; gap:16px; }
+  .core .lbl { text-align:right; line-height:18px; white-space:normal; width:80px; }
+  .core .state { width:80px; font-size:16px; color:#7FD9A4; }
+  .grid.power { grid-template-columns:repeat(2, minmax(0,1fr)); gap:4px 6px; }
+  .power .btn { justify-content:flex-start; gap:8px; min-height:42px; padding:0 10px; font-size:14px; letter-spacing:.03em; }
+  .power .btn.act { min-height:48px; }
+  .power .btn[aria-pressed], .power .btn:disabled:not([aria-pressed="true"]) { background:#0E202C99; color:#A9CBD6; box-shadow:inset 0 0 0 1px #234656; }
+  .power .btn i { flex:none; width:8px; height:8px; border-radius:50%; background:#2A4652; }
+  .power .btn i.on { background:var(--green); box-shadow:0 0 6px var(--green); } .power .btn i.offl { background:var(--red); box-shadow:0 0 6px var(--red); }
+  .power .btn span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; text-align:left; }
+  .power .btn small { flex:none; font-size:14px; color:var(--dim); letter-spacing:0; }
+  .leds { display:flex; justify-content:space-between; }
+  .leds > div { display:flex; flex-direction:column; align-items:center; gap:3px; font-size:13px; font-weight:700; color:var(--dim); }
+  .leds i { width:24px; height:24px; border-radius:50%; background:#1B252B; border:4px solid #20282E; box-shadow:inset 0 1px 3px #000, 0 1px 0 #3A444C; }
   .leds i.green { background:var(--green); box-shadow:0 0 10px var(--green); }
   .leds i.red { background:var(--red); box-shadow:0 0 10px var(--red); }
   .leds i.amber { background:var(--amber); box-shadow:0 0 10px var(--amber); }
   .leds i.slow, .leds i.fast, .leds i.ultra { animation:blink 1s steps(1) infinite; }
   .leds i.fast { animation-duration:.5s; } .leds i.ultra { animation-duration:.2s; }
 
-  .qt { flex:1; min-height:0; padding:8px 16px 10px; display:flex; flex-direction:column; gap:5px;
-        background:linear-gradient(180deg, #140C2AE6, #0A0718E6); border:1px solid #3B2A5C; }
-  .qt.active { border-color:var(--violet); }
-  .qt > * { flex:none; }
+  /* ---------- columns 3 and 4: flight, quantum, caution ---------- */
+  .spark { display:block; }
   .qt .lbl { color:#8E7BB8; }
-  .pill { font-family:var(--disp); font-size:14px; font-weight:700; padding:5px 12px; background:#6FA4B3; color:#05030A; letter-spacing:.14em; }
-  .qbar { height:6px; background:#241A3A; } .qbar > div { height:100%; width:0; background:var(--violet); box-shadow:0 0 8px var(--violet); }
+  .qdest { display:flex; align-items:flex-start; gap:10px; font-size:21px; font-weight:600; line-height:1.2; color:#E6DAFF; min-height:26px; }
+  .qdest span { min-width:0; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .qstats { display:flex; align-items:flex-end; gap:26px; }
+  .qstats .num { display:block; font-size:22px; color:#E6DAFF; white-space:nowrap; }
+  .qstats .num.eta { font-size:38px; line-height:38px; }
+  .qbars { display:flex; gap:14px; } .qbars > div { flex:1; min-width:0; }
+  .qbar { height:6px; border-radius:3px; background:#1D1736; }
+  .qbar > div { height:6px; width:0; border-radius:3px; background:var(--violet); box-shadow:0 0 5px #C8A6FF88; }
+  .qunl { display:flex; align-items:center; gap:8px; font-size:16px; color:var(--green); white-space:nowrap; overflow:hidden; }
+  .qunl .num { font-size:22px; color:#9CF0C3; }
+  .btn.engage { min-height:54px; font-size:20px; }
+  .grid.ann { flex:1; min-height:0; grid-template-columns:repeat(5, minmax(0,1fr)); grid-auto-rows:1fr; gap:5px; }
+  .ann .lamp { font-size:15px; }
 
-  .box { padding:8px 12px; background:#08141C; border:1px solid var(--line); display:flex; flex-direction:column; gap:6px; min-height:0; }
+  /* ---------- mission ---------- */
+  .mbox { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:16px; }
+  .mbox.two { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .mcol { display:flex; flex-direction:column; gap:10px; min-width:0; min-height:0; overflow:hidden; }
+  .mtitle { font-size:22px; font-weight:600; color:var(--hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mobj { font-size:20px; color:#A9CFD8; min-height:26px; }
   .stops { display:flex; flex-direction:column; gap:3px; min-height:0; overflow:hidden; }
   .stops > div { flex:none; display:flex; gap:8px; font-size:17px; line-height:26px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .stops b { flex:none; width:18px; font-family:var(--mono); color:var(--mute); }
+  .stops b { flex:none; width:18px; color:var(--mute); }
   .stops .done { color:var(--dim); } .stops .done b { color:var(--green); }
   .stops .cur { color:var(--hi); } .stops .cur b { color:var(--cyan); }
   .stops .more { color:var(--mute); font-size:16px; }
-  /* on foot: alert banner, hero vitals, rows (WP11) */
-  .valert { flex:none; padding:8px 14px; font-family:var(--disp); font-size:26px; font-weight:700; letter-spacing:.1em; line-height:32px; color:var(--amber); background:#33230A; border:4px solid var(--amber); }
-  .valert.crit { color:var(--red); background:#3A0E10; border-color:var(--red); animation:edge 1s steps(1) infinite; }
-  @keyframes edge { 50% { border-color:#3A0E10; } }
-  .hero { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
-  .hero .num { display:block; font-size:44px; line-height:52px; color:var(--hi); }
-  .hero .segs { height:16px; margin-top:6px; }
-  .trio { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
-  .trio .num { display:block; font-size:22px; color:var(--hi); margin-bottom:5px; }
-  .vrow { flex:none; height:56px; align-items:center; border-bottom:1px solid var(--line); }
-  .vrow > .num { color:var(--hi); }
-  .env .vrow > .num { font-size:26px; }
-  .hstrip { flex:none; display:flex; align-items:center; gap:12px; border-top:1px solid var(--line); padding-top:10px; }
-  .hstrip > .num { flex:none; font-size:22px; color:var(--hi); white-space:nowrap; }
-  .hstrip > .grow { font-size:16px; color:var(--dim); }
-  .hstrip .btn { min-height:48px; padding:0 22px; font-family:var(--disp); font-size:16px; }
-  /* HAUL: body >= 16px, values >= 22px, touch rows >= 56px; contract colour = 6px edge + dot (--lc) */
+  .hstrip { flex:none; display:flex; align-items:center; gap:12px; border-top:1px solid var(--line); padding-top:10px; margin-top:auto; color:var(--dim); }
+  .hstrip .num { font-size:22px; color:var(--hi); white-space:nowrap; }
+  .hstrip .grow { font-size:16px; }
+  .hstrip .btn { width:96px; }
+
+  /* ---------- on foot ---------- */
+  .valert { flex:none; display:flex; align-items:center; gap:12px; min-height:48px; padding:6px 14px; border-radius:6px; font-size:20px; font-weight:600; letter-spacing:.12em;
+            color:#FFC870; background:#FFB23F1F; box-shadow:inset 0 0 0 1px var(--amber); }
+  .valert.crit { color:#FFB0B0; background:#FF4D4D1F; box-shadow:inset 0 0 0 1px var(--red); animation:edge 1s steps(1) infinite; }
+  @keyframes edge { 50% { box-shadow:inset 0 0 0 1px #3A0E10; } }
+  .hero { flex:1; min-height:0; display:flex; justify-content:space-around; align-items:center; }
+  .hero > div { display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .pair { flex:none; display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
+  .pair .tile { height:104px; justify-content:space-between; }
+  .needs { flex:none; display:flex; justify-content:space-around; align-items:center; }
+  .needs > div { display:flex; align-items:center; gap:10px; }
+  .needs > div.intox { flex-direction:column; align-items:flex-start; gap:6px; }
+  .lamp.airlamp { flex:none; min-height:60px; font-size:22px; }
+  .kv.vrow { flex:none; min-height:62px; align-items:center; border-top:1px solid #16394A; }
+  .kv.vrow > .num { font-size:30px; } .vrow > .num small { font-size:16px; color:var(--dim); margin-left:4px; }
+  .crime { display:flex; align-items:center; gap:5px; } .crime .num { margin-left:8px; font-size:22px; }
+
+  /* ---------- HAUL: body >= 16px, values >= 22px, touch rows >= 48px; contract colour = edge + dot (--lc) ---------- */
   .hcol { display:flex; flex-direction:column; gap:8px; flex:1; min-width:0; min-height:0; overflow:hidden; }
   .hcol > * { flex:none; }
-  .ct { padding:8px 10px; background:#08141C; border:1px solid var(--line); border-left:6px solid var(--lc, var(--cyan)); display:flex; flex-direction:column; gap:4px; min-width:0; }
-  .ct.here, .ct.deliver { border-color:var(--green); border-left-color:var(--green); }
-  .ct.deliver { background:#0A1F17; }
+  .ct { padding:8px 10px; border-radius:6px; background:#08141C; border:1px solid #17323F; border-left:4px solid var(--lc, var(--cyan)); display:flex; flex-direction:column; gap:4px; min-width:0; }
   .hrow { display:flex; align-items:center; gap:10px; min-width:0; }
-  .grow { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .fix { flex:none; white-space:nowrap; }
   .dot { flex:none; width:12px; height:12px; border-radius:6px; background:var(--lc); }
-  .ttl { font-size:20px; letter-spacing:.05em; color:var(--hi); }
+  .ttl { font-size:20px; letter-spacing:.02em; color:var(--hi); }
   .meta { font-size:16px; color:var(--dim); }
   .val { font-size:22px; color:var(--cyan); }
-  .lg { display:flex; align-items:center; gap:10px; height:56px; flex:none; padding:0 8px; font-size:16px; cursor:pointer; background:#0C1F2B; color:var(--hi); }
-  .lg.mat { border-left:6px solid var(--lc); }
+  .lg { display:flex; align-items:center; gap:10px; height:56px; flex:none; padding:0 8px; font-size:16px; cursor:pointer; background:#0C1F2B; color:var(--hi); border-radius:4px; }
   .lg.done { color:var(--dim); background:#0A1822; }
-  .lg b { flex:none; width:16px; font-family:var(--mono); color:var(--cyan); }
-  .lg.done b { color:var(--green); } .lg b.pk { color:var(--amber); }
   .lg.sel, .seg.sel { box-shadow:inset 0 0 0 2px var(--hi); }
   .lg.sel { background:#153F4A; }
   .dim-others .lg:not(.sel) { opacity:.45; }
-  /* WP13 contract legs: PICKUP / DELIVER, a station row and its material lines */
+  .pmatn { color:var(--dim); }   /* material name sharing a station row (WP13) */
   .lg.pst, .lg.pmat { width:100%; border:none; font-family:inherit; text-align:left; }
   div.lg.pst, div.lg.pmat, .lg.pst:disabled { cursor:default; }
-  .lg.pmat { height:44px; padding-left:40px; border-top:1px solid #10283A; }
+  .lg.pmat { height:44px; padding-left:40px; border-top:1px solid #10283A; border-radius:0; }
   .lg.pmat:not(.done) .grow { color:var(--ink); }
   .lg.done .val { color:var(--dim); }
   .ptail.ok { font-size:24px; color:var(--green); }
   .ptail.col { width:60px; text-align:right; }
-  .tag.size, .crow .tag.size { color:var(--cyan); border:1px solid #2A7A86; line-height:20px; padding:0 6px; align-self:center; }
+  .tag { flex:none; font-size:16px; line-height:20px; color:var(--amber); border:1px solid #8A5E1C; border-radius:4px; padding:0 6px; }
+  .tag.size, .crow .tag.size { color:#9FF6FF; background:#5FF3FF1F; border:1px solid #5FF3FF66; font-size:14px; font-weight:600; letter-spacing:.08em; line-height:20px; padding:0 6px; align-self:center; }
   .lg.sec { margin-top:6px; }
   .hp .lg.pst { height:48px; font-size:18px; }
   .hp .lg.pmat { height:42px; font-size:17px; }
   .hp .lg .val { color:var(--hi); }
   .hp .lg.done .val { color:var(--dim); }
   #details .more, .hp .more { font-size:16px; color:var(--amber); line-height:22px; }
-  .note { font-size:16px; letter-spacing:.06em; color:var(--dim); padding:6px 2px; }
+  .note { font-size:16px; color:var(--dim); padding:6px 2px; }
   .seg { height:100%; border:none; padding:0; margin:0; cursor:pointer; background:var(--lc); border-right:2px solid #02050A; min-width:0; }
   .dim-others .seg:not(.sel) { opacity:.35; }
   .seg.red { background:repeating-linear-gradient(45deg, var(--red) 0 6px, #7A1E1E 6px 12px); }
-  .tag { flex:none; font-size:16px; line-height:20px; color:var(--amber); border:1px solid #8A5E1C; padding:0 6px; }
-  .row2 { display:flex; justify-content:space-between; align-items:baseline; gap:12px; min-width:0; }
-  .cinput { min-width:0; height:56px; font:inherit; font-family:var(--mono); font-size:20px; padding:0 10px; color:var(--hi);
-            background:#06121A; border:none; box-shadow:inset 0 0 0 1px var(--line); }
+  .cinput { min-width:0; height:56px; border-radius:6px; font:inherit; font-size:20px; padding:0 10px; color:var(--hi); background:#06121A; border:none; box-shadow:inset 0 0 0 1px #234656; }
   .cinput:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
   .cinput:disabled { opacity:.4; }
 
+  .hp .scr { gap:8px; }
+  .hp .mh { gap:8px; }
+  .tgl { display:flex; gap:4px; flex:none; }
+  .tgl .btn { padding:0 16px; font-size:16px; }
+  .hcnt { display:flex; align-items:baseline; gap:6px; flex:none; margin-left:auto; }
+  .hcnt .num { font-size:28px; color:var(--hi); }
+  .hcnt .lbl { font-size:16px; }
+  .btn.det { padding:0 16px; font-size:16px; }
+  .hhero { display:flex; align-items:center; gap:12px; flex:none; }
+  .hfree { display:flex; align-items:center; gap:12px; white-space:nowrap; font-size:34px; line-height:40px; color:var(--hi); }
+  .hused { margin-left:auto; display:flex; align-items:center; gap:8px; font-size:26px; color:var(--ink); white-space:nowrap; }
+  .hfree .warn { width:.8em; height:.8em; }
+  .hfree small { font-size:18px; font-weight:500; line-height:1; align-self:flex-end; padding-bottom:8px; white-space:normal; }
+  .hhero.over .hfree, .hhero.over .hused { color:var(--red); }
+  .hbar { position:relative; display:flex; height:18px; flex:none; background:var(--off); border-radius:4px; }
+  .hbar i { display:block; height:100%; min-width:0; background:var(--lc); border-right:2px solid #02050A; }
+  .hbar i.red { background:repeating-linear-gradient(135deg, var(--red) 0 3px, #3A1216 3px 8px); }
+  .hbar.hl i:not(.on) { opacity:.25; }
+  .hbar b { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--hi); }
+  .hroute { flex:none; display:flex; align-items:center; gap:12px; min-height:32px; color:var(--violet); }
+  .hroute .track { flex:1; position:relative; height:10px; border-radius:5px; overflow:hidden; background:#1D1736; }
+  .hroute .track i { position:absolute; top:0; bottom:0; }
+  .hroute .num { font-size:22px; white-space:nowrap; }
+  .hbody { flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column; gap:6px; }
+  .hbody > * { flex:none; }
+  .hbody.two { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); grid-template-rows:minmax(0,1fr); gap:12px; }
+  .hbody.two > div { min-width:0; min-height:0; overflow:hidden; display:flex; flex-direction:column; gap:6px; }
+  .hbody.two > div > * { flex:none; }
+  .hbody.two > div > .clist { margin-top:auto; display:flex; flex-direction:column; gap:4px; }
+  .hbody.scroll { overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
+  .fc { border-radius:6px; background:#08141C; border:1px solid var(--line); }
+  .fc.qt { border-color:#C8A6FF77; background:#C8A6FF10; } .fc.here { border-color:var(--green); background:#0A1A15; }
+  .fch { height:48px; display:flex; align-items:center; gap:10px; padding:0 12px; border-bottom:1px solid #1D2F45; }
+  .sname { font-size:19px; color:var(--hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fch .sname { font-size:21px; font-weight:600; }
+  .schip { flex:none; font-size:15px; font-weight:700; letter-spacing:.08em; padding:1px 7px; border-radius:4px; }
+  .schip.qt { color:#E6DAFF; background:#2A1C4A; box-shadow:inset 0 0 0 1px var(--violet); }
+  .schip.here { color:#05030A; background:var(--green); }
+  .sides { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .sides.one { grid-template-columns:minmax(0,1fr); }
+  .side { display:flex; flex-direction:column; min-width:0; padding:0 10px 4px; }
+  .side + .side { border-left:1px solid #1D2F45; }
+  .sideh { height:34px; display:flex; align-items:center; gap:8px; }
+  .sidet { margin-left:auto; font-size:26px; color:var(--hi); }
+  .side.load .sidet { color:#FFD08A; } .side.unload .sidet { color:#9CF0C3; }
+  .mline { height:42px; display:flex; align-items:center; gap:8px; border-top:1px solid #16303D; min-width:0; }
+  .mline.faded { opacity:.4; }
+  .mname { flex:1; min-width:0; font-size:17px; line-height:20px; color:var(--ink); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .unk { color:var(--dim); font-style:italic; }
+  .mamt { flex:none; font-size:24px; color:var(--hi); }
+  .side.load .mamt { color:#FFC870; }
+  .fch .fcback { margin-right:-6px; padding:0 14px; font-size:16px; letter-spacing:.08em; }
+  .srow { flex:none; height:48px; display:flex; align-items:center; gap:10px; padding:0 14px; border:none; border-radius:6px; font:inherit; color:#D6EDF3; text-align:left;
+          cursor:pointer; background:#0E202C99; box-shadow:inset 0 0 0 1px #234656; }
+  .srow:focus-visible, .lg:focus-visible, .crow:focus-visible, .mini:focus-visible { outline:2px solid var(--cyan); outline-offset:-2px; }
+  /* route result present: order number, then name and totals over flight time and station services */
+  .srow.routed { height:64px; flex-direction:column; align-items:stretch; justify-content:center; gap:3px; padding:0 12px; }
+  .srow .rline { display:flex; align-items:center; gap:10px; min-width:0; }
+  .rord { flex:none; min-width:24px; height:24px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:700; color:#05030A; background:#8FC7D4; }
+  .rtime { font-size:16px; color:var(--dim); white-space:nowrap; min-width:80px; padding-left:34px; }
+  .svcs { display:flex; gap:10px; }
+  .svc { position:relative; display:flex; color:var(--cyan); }
+  .svc.off { color:#2F4A57; } .svc.unk { color:#4C6876; }
+  .svc.unk::after { content:"?"; position:absolute; right:-7px; top:-5px; font-size:14px; font-weight:700; line-height:12px; color:var(--amber); }
+  .mini { flex:none; width:100%; height:48px; display:flex; align-items:center; gap:10px; padding:0 12px; border:none; border-left:3px solid var(--lc); border-radius:3px;
+          font:inherit; color:var(--hi); text-align:left; background:#5FF3FF0C; cursor:pointer; }
+  .mini .grow { font-size:18px; font-weight:600; }
+  .tots { flex:none; display:flex; gap:14px; }
+  .tot { display:flex; align-items:center; gap:5px; }
+  .tot .num { font-size:24px; color:var(--hi); }
+  .lt { display:flex; flex-direction:column; min-width:0; gap:1px; }
+  .lt > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cti { font-size:19px; color:var(--hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lmat { font-size:16px; color:var(--dim); }
+  .rew { font-size:22px; color:var(--green); white-space:nowrap; }
+  /* CONTRACTS view: a one-line hold hero so all 10 active contracts (the game's cap) fit without scrolling */
+  .hp.compact .hfree { font-size:28px; line-height:30px; }
+  .hp.compact .hbar { height:12px; }
+  .hbody.list { gap:2px; }
+  .hbody.list.cols { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); grid-auto-rows:max-content; align-content:start; column-gap:8px; }
+  .hbody.list.cols > .ec, .hbody.list.cols > .note { grid-column:1/-1; }
+  .hbody.list.cols .rew { min-width:0; } .hbody.list.cols .rew.na { display:none; }
+  .crow { flex:none; width:100%; height:48px; display:flex; align-items:center; gap:10px; padding:0 8px 0 10px; border:none; border-left:4px solid var(--lc); border-radius:3px;
+          font:inherit; color:var(--ink); text-align:left; background:#0C1F2B; cursor:pointer; }
+  .crow .cti { line-height:22px; }
+  .crow .tot { flex:none; }
+  .crow .rew { min-width:11ch; text-align:right; }
+  .ec { flex:none; height:30px; display:flex; align-items:center; gap:10px; padding:0 8px 0 14px; font-size:16px; color:var(--dim); }
+  .ec b { flex:none; width:22px; font-size:18px; }
+  .btn.back { align-self:flex-start; font-size:16px; padding:0 16px; }
+  .chead { display:flex; align-items:flex-start; gap:12px; padding:0 2px; }
+  .chead .cti { white-space:normal; line-height:23px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .legs { border-left:4px solid var(--lc); background:#08141C; }
+  .hbody > .legs { flex:0 1 auto; min-height:0; overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
+
   #banner { position:absolute; left:0; right:0; top:50%; transform:translateY(-50%); z-index:6; text-align:center;
-            font-family:var(--disp); font-size:56px; letter-spacing:.2em; color:var(--amber); text-shadow:0 0 24px #000; pointer-events:none; }
+            font-size:56px; font-weight:600; letter-spacing:.2em; color:var(--amber); text-shadow:0 0 24px #000; pointer-events:none; }
   #banner small { display:block; font-size:22px; font-weight:400; color:var(--dim); letter-spacing:.1em; margin-top:10px; }
-  #toast { position:absolute; right:40px; bottom:30px; z-index:7; padding:10px 18px; font-size:18px;
+  #toast { position:absolute; right:40px; bottom:30px; z-index:7; padding:10px 18px; font-size:18px; border-radius:6px;
            background:#0F2A31; border:1px solid var(--cyan); color:var(--cyan); }
   #toast.err { background:#2A1210; border-color:var(--red); color:var(--red); }
-  #details { position:absolute; inset:22px; z-index:4; height:auto; background:#02050AF2; }
+  #details { position:absolute; inset:0; z-index:4; padding:8px; background:#03070B; }
   /* DETAILS readability (WP12): body >= 18px, values >= 24px, no unit text. Scoped: the HAUL panel shares these classes. */
   #details .lbl, #details .mh .sub, #details .meta, #details .note, #details .more, #details .lg, #details .btn { font-size:18px; }
   #details .ttl { font-size:22px; }
@@ -180,96 +329,24 @@
   #details .tag { font-size:18px; line-height:22px; }
   #details .hrow > .btn { font-size:22px; }
   #details .cinput { height:56px; font-size:22px; }
-  /* HAUL panel (WP10): no unit text, load/unload icons, station rows 48px, material lines 42px (not tappable), numbers >= 22px, body >= 16px */
-  .ico { flex:none; display:block; }
-  .pmatn { color:var(--dim); }   /* material name sharing a station row (WP13) */
-  .hp { gap:8px; }
-  .hp .mh { padding-bottom:6px; gap:8px; }
-  .tgl { display:flex; gap:4px; flex:none; }
-  .tgl .btn { padding:0 10px; font-family:var(--disp); font-size:16px; letter-spacing:.05em; }
-  .hcnt { display:flex; align-items:baseline; gap:6px; flex:none; margin-left:auto; }
-  .hcnt .num { font-size:28px; color:var(--hi); }
-  .hcnt .lbl { font-size:16px; letter-spacing:.08em; }
-  .btn.det { padding:0 10px; font-family:var(--disp); font-size:16px; letter-spacing:.05em; }
-  .hhero { display:flex; align-items:center; gap:12px; flex:none; }
-  .hfree { font-size:60px; line-height:60px; color:var(--hi); text-shadow:0 0 14px #5FF3FF55; }
-  .hused { margin-left:auto; display:flex; align-items:center; gap:8px; font-size:28px; color:var(--ink); white-space:nowrap; }
-  .hfree { display:flex; align-items:center; gap:12px; white-space:nowrap; }
-  .hfree .warn { width:.75em; height:.75em; }
-  .hfree small { font-family:var(--disp); font-size:18px; font-weight:400; letter-spacing:.04em; line-height:1; align-self:flex-end; padding-bottom:16px; text-shadow:none; white-space:normal; }
-  .hhero.over .hfree, .hhero.over .hused { color:var(--red); }
-  .hbar { position:relative; display:flex; height:24px; flex:none; background:#10283A; }
-  .hbar i { display:block; height:100%; min-width:0; background:var(--lc); border-right:2px solid #02050A; }
-  .hbar i.red { background:repeating-linear-gradient(45deg, var(--red) 0 6px, #7A1E1E 6px 12px); }
-  .hbar.hl i:not(.on) { opacity:.25; }
-  .hbar b { position:absolute; top:-4px; bottom:-4px; width:3px; background:var(--hi); }
-  .hbody { flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column; gap:6px; }
-  .hbody > * { flex:none; }
-  .hbody.scroll { overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
-  .fc { background:#08141C; border:1px solid var(--line); border-left:6px solid var(--cyan); }
-  .fc.qt { border-color:var(--violet); background:#0F0B20; } .fc.here { border-color:var(--green); background:#0A1A15; }
-  .fch { height:48px; display:flex; align-items:center; gap:10px; padding:0 10px; border-bottom:1px solid var(--line); }
-  .sname { font-size:20px; letter-spacing:.04em; color:var(--hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .fch .sname { font-size:24px; }
-  .schip { flex:none; font-family:var(--disp); font-size:16px; font-weight:700; letter-spacing:.1em; padding:2px 8px; }
-  .schip.qt { color:#E6DAFF; background:#2A1C4A; box-shadow:inset 0 0 0 1px var(--violet); }
-  .schip.here { color:#05030A; background:var(--green); }
-  .sides { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
-  .side { display:flex; flex-direction:column; min-width:0; padding:0 8px 4px; }
-  .side + .side { border-left:1px solid var(--line); }
-  .sideh { height:34px; display:flex; align-items:center; gap:8px; }
-  .sidet { margin-left:auto; font-size:26px; color:var(--hi); }
-  .side.load .sidet { color:#FFD08A; } .side.unload .sidet { color:#9CF0C3; }
-  .side .none { height:42px; display:flex; align-items:center; font-size:22px; color:var(--mute); padding-left:4px; }
-  .mline { height:42px; display:flex; align-items:center; gap:8px; border-top:1px solid #10283A; min-width:0; }
-  .mline.faded { opacity:.4; }
-  .mname { flex:1; min-width:0; font-size:17px; line-height:20px; color:var(--ink); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
-  .unk { color:var(--dim); font-style:italic; }
-  .mamt { flex:none; font-size:24px; color:var(--hi); }
-  .fch .fcback { min-height:48px; margin-right:-6px; padding:0 16px; font-size:18px; }
-  .srow { flex:none; height:48px; display:flex; align-items:center; gap:10px; padding:0 10px; border:none; font:inherit; color:var(--ink); text-align:left;
-          cursor:pointer; background:#0C1F2B; box-shadow:inset 0 0 0 1px var(--line); }
-  .srow:focus-visible, .lg:focus-visible, .crow:focus-visible { outline:2px solid var(--cyan); outline-offset:-2px; }
-  .tots { flex:none; display:flex; gap:14px; }
-  .tot { display:flex; align-items:center; gap:5px; }
-  .tot .num { font-size:24px; color:var(--hi); }
-  .unpl { flex:none; height:56px; display:flex; align-items:center; gap:10px; padding:0 10px; background:#1A1408; box-shadow:inset 0 0 0 1px #8A5E1C; }
-  .unpl.faded { opacity:.4; }
-  .unpl .lmat { color:#FFD08A; letter-spacing:.04em; }
-  .lt { display:flex; flex-direction:column; min-width:0; gap:1px; }
-  .lt > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .cti { font-size:19px; color:var(--hi); letter-spacing:.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .lmat { font-size:16px; color:var(--dim); }
-  .rew { font-size:22px; color:var(--green); white-space:nowrap; }
-  /* CONTRACTS view: a one-line hold hero so all 10 active contracts (the game's cap) fit without scrolling */
-  .hp.compact .hfree { font-size:32px; line-height:34px; }
-  .hp.compact .hbar { height:14px; }
-  .hbody.list { gap:2px; }
-  .crow { flex:none; width:100%; height:48px; display:flex; align-items:center; gap:10px; padding:0 8px 0 10px; border:none; border-left:6px solid var(--lc);
-          font:inherit; color:var(--ink); text-align:left; background:#0C1F2B; cursor:pointer; }
-  .crow .cti { line-height:22px; }
-  .crow .tag { align-self:flex-start; line-height:16px; border:none; padding:0; }
-  .crow .tot { flex:none; }
-  .crow .rew { min-width:11ch; text-align:right; }
-  .ec { flex:none; height:30px; display:flex; align-items:center; gap:10px; padding:0 8px 0 16px; font-size:16px; color:var(--dim); }
-  .ec b { flex:none; width:22px; font-size:18px; font-family:var(--mono); }
-  .back { align-self:flex-start; min-height:48px; padding:0 16px; font-family:var(--disp); font-size:16px; }
-  .chead { display:flex; align-items:flex-start; gap:12px; padding:0 2px; }
-  .chead .cti { white-space:normal; line-height:23px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
-  .legs { border-left:6px solid var(--lc); background:#08141C; }
-  .hbody > .legs { flex:0 1 auto; min-height:0; overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
-  @media (prefers-reduced-motion:reduce) { .flash, .sweep, .leds i, .valert.crit { animation:none !important; } }
+  #details .hfree { font-size:60px; line-height:72px; } #details .hused { font-size:28px; }
+  @media (prefers-reduced-motion:reduce) { .flash, .leds i, .valert.crit { animation:none !important; } }
 </style>
 </head>
 <body>
 <div id="stage" class="dim">
-  <div id="grid" aria-hidden="true"></div>
-  <div id="scan" aria-hidden="true"></div>
+  <i class="screw" style="left:6px;top:5px"></i><i class="screw" style="left:2542px;top:5px"></i><i class="screw" style="left:6px;top:703px"></i><i class="screw" style="left:2542px;top:703px"></i>
+  <i class="screw" style="left:1274px;top:3px"></i><i class="screw" style="left:1274px;top:705px"></i><i class="screw" style="left:640px;top:3px"></i><i class="screw" style="left:1908px;top:3px"></i>
+  <i class="screw" style="left:640px;top:705px"></i><i class="screw" style="left:1908px;top:705px"></i>
+  <i class="notch" style="left:0"></i><i class="notch" style="right:0"></i>
+  <div id="screen">
+    <section id="rail" class="mod"><div class="scr"></div></section>
+    <div id="view-ship" class="view"></div>
+    <div id="view-foot" class="view" hidden></div>
+    <div id="details" class="view" hidden></div>
+  </div>
   <div id="banner" role="status">Waiting for game</div>
   <div id="toast" role="status" aria-live="polite" hidden></div>
-  <div id="view-ship" class="view"></div>
-  <div id="view-foot" class="view" hidden></div>
-  <div id="details" class="view" hidden></div>
 </div>
 
 <script>
@@ -285,21 +362,6 @@ const POWER = [["POWERPLANT", "power_powerplants", "v_power_toggle"], ["ENGINES"
   ["WEAPONS", "power_weapons", "v_power_toggle_weapons"], ["SHIELDS", "power_shield_generators", "v_power_toggle_shields"],
   ["COOLERS", "power_coolers", null], ["LIFE SUPPORT", "power_life_support", null], ["GRAVITY", "power_gravity_generators", null],
   ["SENSORS", "power_sensors", null], ["SHIELD EMIT.", "power_shield_emitters", null]];
-const active = x => x ? x.active === true : null;
-const CONTROLS = [   // [label, action, availability key, pressed(values), state text(values)]
-  ["GEAR", "v_toggle_landing_system", "gear", v => v.gear == null ? null : ["DEPLOYED", "DEPLOYING"].includes(v.gear), v => v.gear && v.gear.toLowerCase()],
-  ["LIGHTS", "v_lights", "lights_enabled", v => v.lights_enabled, v => v.lights_enabled == null ? null : v.lights_enabled ? "on" : "off"],
-  ["LAMP", "toggle_flashlight", null, null, () => "action"],
-  ["VTOL", "v_vtol_toggle", "vtol", v => v.vtol == null ? null : v.vtol === "DEPLOYED", v => v.vtol && v.vtol.toLowerCase()],
-  ["DECOUPLE", "v_ifcs_vector_decoupling_toggle", "ifcs_coupled", v => v.ifcs_coupled ? v.ifcs_coupled.active === false : null,
-   v => v.ifcs_coupled ? (v.ifcs_coupled.active ? "coupled" : "decoupled") : null],
-  ["CRUISE", "v_ifcs_throttle_swap_mode", "ifcs_cruise_mode", v => active(v.ifcs_cruise_mode), v => v.ifcs_cruise_mode ? (v.ifcs_cruise_mode.active ? "on" : "off") : null],
-  ["SPD LIM", "v_ifcs_speed_limiter_toggle", "ifcs_speed_limiter", v => active(v.ifcs_speed_limiter), v => v.ifcs_speed_limiter ? (v.ifcs_speed_limiter.active ? "on" : "off") : null],
-  ["FLT READY", "v_flightready", null, null, () => "action"],
-  ["ATC", "v_atc_request", null, null, () => "action"],
-  ["DOCKING", "v_toggle_docking_request", null, null, () => "action"],
-  ["HAIL", "v_target_hail", null, null, () => "action"],
-];
 const PAGES = [["combat", "COMBAT"], ["hauling", "HAULING"], ["salvage", "SALVAGE"], ["mining", "MINING"]];
 const ANN = [["pwr", "PWR"], ["wpn", "WPN"], ["thr", "THR"], ["shld", "SHLD"], ["cool", "COOL"], ["qdrv", "QDRV"],
              ["radr", "RADR"], ["prox", "PROX"], ["hit", "HIT"], ["misl", "MISL"]];
@@ -336,11 +398,13 @@ function vitalState(key, value, noAir) {
   return null;
 }
 
+
 const $ = id => document.getElementById(id);
 const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const svgns = "http://www.w3.org/2000/svg";
 const sv = (t, attrs) => { const e = document.createElementNS(svgns, t); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
-let snap = {}, connected = false, pendingAction = null, toastTimer = 0, peek = null, peekTimer = 0, lastAuto = null;
+let snap = {}, connected = false, pendingAction = null, toastTimer = 0;
+const TREND_N = 48;
 const vals = () => (snap.cockpit || {}).values || {}, av = () => (snap.cockpit || {}).availability || {};
 const isNA = key => av()[key] === "unsupported";
 function show(node, key, text, unit) {                    // unknown "—", unsupported muted "n/a"
@@ -353,7 +417,6 @@ const live = () => connected && snap.link === "live" && (snap.cockpit || {}).sta
 const canPress = action => live() && !!action && ((snap.actions || {}).available || []).includes(action);
 let heldView = "ship";   // values.view is null when not live: keep the last view
 const autoView = () => { const w = vals().view; if (w === "ship" || w === "on_foot") heldView = w; return heldView; };
-const shownView = () => peek || autoView();
 
 function toast(text, err) {
   const t = $("toast"); t.textContent = text; t.className = err ? "err" : ""; t.hidden = false;
@@ -385,22 +448,22 @@ async function cargoOp(button, op, scu) {
 }
 
 /* ---------- building blocks ---------- */
-function mfd(parent, width, title, sub, tag = "h2") {
-  const s = el("section", "mfd"); s.style.width = width; if (width === "flex") { s.style.flex = "1"; s.style.width = "auto"; }
-  const h = el("div", "mh"), t = el(tag, null, title), r = el("span", "sub", sub || "");
-  h.append(t, r); s.append(h); parent.append(s);
-  return { sec: s, head: h, sub: r, title: t };
+function mfd(parent, width, title, cls = "") {             // module: metal rim > screen with a header
+  const s = el("section", "mod" + (cls ? " " + cls : "")), body = el("div", "scr");
+  if (width === "flex") s.style.flex = "1"; else if (width) s.style.width = width;
+  const h = el("div", "mh"), t = el("h2", null, title), r = el("span", "sub");
+  h.append(t, r); body.append(h); s.append(body); parent.append(s);
+  return { sec: s, body, head: h, sub: r, title: t };
 }
 function btn(label, action, extra) {
-  const b = el("button", "btn chf" + (extra ? " " + extra : ""), label); b.type = "button";
+  const b = el("button", "btn" + (extra ? " " + extra : ""), label); b.type = "button";
   if (action) b.onclick = () => trigger(b, action);
   return b;
 }
-function paint(b, { pressed, enabled, label, state }) {
+function paint(b, { pressed, enabled, label }) {
   b.disabled = !enabled;
   if (pressed == null) b.removeAttribute("aria-pressed"); else b.setAttribute("aria-pressed", String(!!pressed));
   if (label) b.setAttribute("aria-label", label);
-  if (state !== undefined) b.querySelector("small").textContent = state == null ? "—" : state.replace("transitioning", "moving");   // fits the button at 14px
 }
 function segs(n, color) {
   const w = el("div", "segs"); w.style.gridTemplateColumns = `repeat(${n}, minmax(0,1fr))`; if (color) w.style.setProperty("--c", color);
@@ -411,10 +474,75 @@ function segs(n, color) {
 function kv(parent, label) {
   const r = el("div", "kv"), v = el("span", "num"); r.append(el("span", null, label), v); parent.append(r); return v;
 }
-function gauge(parent, label, color, n = 20) {
-  const w = el("div", "gauge"), r = el("div", "kv"), v = el("span", "num"), s = segs(n, color);
-  v.style.color = color; r.append(el("span", null, label), v); w.append(r, s); parent.append(w); return { v, s };
+
+/* ---------- SVG: rings, sparklines, heading tape ---------- */
+const COL = { cyan: "#5FF3FF", amber: "#FFB23F", red: "#FF4D4D", green: "#3BE07F", violet: "#C8A6FF", pale: "#8FC7D4", mute: "#47697A" };
+const pt = (c, r, a) => { const t = (a - 90) * Math.PI / 180; return [(c + r * Math.cos(t)).toFixed(2), (c + r * Math.sin(t)).toFixed(2)]; };
+function arcD(c, r, a0, a1) {                               // clockwise from a0 to a1 degrees (0 = up)
+  if (a1 - a0 <= 0) return "";
+  a1 = Math.min(a1, a0 + 359.9);
+  return `M${pt(c, r, a0).join(" ")}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${pt(c, r, a1).join(" ")}`;
 }
+function ticks(c, r, len, n, col) {
+  let s = "";
+  for (let i = 0; i < n; i++) s += `M${pt(c, r, i * 360 / n).join(" ")}L${pt(c, r - len, i * 360 / n).join(" ")}`;
+  return `<path d="${s}" stroke="${col}" stroke-width="1.5" fill="none"/>`;
+}
+const glow = (node, col) => { node.style.filter = `drop-shadow(0 0 5px ${col})`; };
+function ring(parent, size, w, valSize, label) {            // ticks, track, value arc, centred "nn%"
+  const c = size / 2, r = c - w / 2 - 9, s = sv("svg", { width: size, height: size, viewBox: `0 0 ${size} ${size}`, role: "img" });
+  s.innerHTML = ticks(c, c - 1, 4, 60, "#1D4352") + `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="#10283A" stroke-width="${w}"/>` +
+    `<path class="v" fill="none" stroke-width="${w}"/><path class="x" fill="none" stroke-width="${w}" stroke="url(#hatch)"/>` +
+    `<circle cx="${c}" cy="${c}" r="${r - w / 2 - 5}" fill="none" stroke="#14303D"/>` +
+    `<text x="${c}" y="${c + valSize * .36}" text-anchor="middle" font-size="${valSize}" font-weight="500"><tspan></tspan><tspan font-size="${Math.max(14, Math.round(valSize / 2))}" fill-opacity=".7">%</tspan></text>`;
+  parent.append(s);
+  const arc = s.querySelector(".v"), extra = s.querySelector(".x"), text = s.querySelector("text"), [value, unit] = text.children;
+  return {
+    // ratio 0..1 or null; `from` (a ratio below it) hatches the part between from and ratio
+    set(ratio, color, na, from) {
+      const x = ratio == null || na ? null : Math.max(0, Math.min(1, ratio)), col = x == null ? COL.mute : color;
+      const split = from == null || x == null ? x : Math.max(0, Math.min(x, from));
+      arc.setAttribute("d", x == null ? "" : arcD(c, r, 0, split * 360)); arc.setAttribute("stroke", col); glow(arc, col + "99");
+      extra.setAttribute("d", x == null || split === x ? "" : arcD(c, r, split * 360, x * 360));
+      value.textContent = na ? "n/a" : x == null ? "—" : String(Math.round(x * 100)); unit.style.display = x == null ? "none" : "";
+      text.setAttribute("fill", col);
+      s.setAttribute("aria-label", `${label} ${na ? "not available" : x == null ? "unknown" : Math.round(x * 100) + "%"}`);
+    },
+  };
+}
+function spark(parent, w, h, color) {
+  const s = sv("svg", { width: w, height: h, viewBox: `0 0 ${w} ${h}`, class: "spark", "aria-hidden": "true" });
+  s.innerHTML = `<path d="M0 ${h - .5}H${w}" stroke="#163442"/><polyline fill="none" stroke="${color}" stroke-width="1.5"/>`;
+  parent.append(s);
+  const line = s.querySelector("polyline");
+  return (data, minSpan) => {                               // scaled to its own range, never finer than minSpan
+    if (data.length < 2) return line.setAttribute("points", "");
+    const lo = Math.min(...data), hi = Math.max(...data), span = Math.max(hi - lo, minSpan), mid = (lo + hi) / 2;
+    line.setAttribute("points", data.map((y, i) => `${(i * w / (TREND_N - 1)).toFixed(1)},${(h / 2 - (y - mid) / span * (h - 8)).toFixed(1)}`).join(" "));
+  };
+}
+function headingSvg(hdg, na) {                              // 4 px per degree, value in the box
+  const W = 286, H = 54, cx = W / 2, ppd = 4; let s = `<rect width="${W}" height="${H}" rx="4" fill="#071722"/>`;
+  if (hdg != null) for (let d = Math.ceil((hdg - cx / ppd) / 5) * 5; d <= hdg + cx / ppd; d += 5) {
+    const x = cx + (d - hdg) * ppd, dd = (d % 360 + 360) % 360, big = dd % 30 === 0;
+    s += `<line x1="${x}" y1="${H}" x2="${x}" y2="${H - (big ? 20 : dd % 10 === 0 ? 12 : 7)}" stroke="${big ? "#5FF3FFAA" : "#24566A"}"/>`;
+    if (big) s += `<text x="${x}" y="${H - 26}" text-anchor="middle" font-size="16" fill="${dd % 90 ? "#8AA9B8" : COL.cyan}">${{ 0: "N", 90: "E", 180: "S", 270: "W" }[dd] || String(dd).padStart(3, "0")}</text>`;
+  }
+  const t = na ? "n/a" : hdg == null ? "—" : `${(hdg % 360 + 360) % 360}°`;
+  return s + `<path d="M${cx - 34} 0H${cx + 34}V28H${cx + 6}L${cx} 36L${cx - 6} 28H${cx - 34}Z" fill="#07202B" stroke="#5FF3FFAA"/>` +
+    `<text x="${cx}" y="22" text-anchor="middle" font-size="22" fill="${na || hdg == null ? COL.mute : "#E6F6FA"}">${t}</text>`;
+}
+function qtIco(size = 22) {
+  const s = sv("svg", { width: size, height: size, viewBox: "0 0 24 24", class: "ico", "aria-hidden": "true" });
+  s.innerHTML = '<g fill="none" stroke="#C8A6FF" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1"/><path d="M12 1V5M12 19V23M1 12H5M19 12H23"/></g>';
+  return s;
+}
+// Planned QT fuel for the haul route: {route_percent, left_percent}. No backend publishes it yet (plan WP16), so it stays hidden.
+function routeFuel() {
+  const r = (snap.missions && snap.missions.route_qt_fuel) || (snap.quantum && snap.quantum.route_qt_fuel);
+  return r && Number.isFinite(r.route_percent) && Number.isFinite(r.left_percent) ? r : null;
+}
+const routeText = r => `route ${Math.round(r.route_percent)}% · ${Math.round(r.left_percent)}% left`;
 
 /* ---------- load / unload icons (crate + arrow in = load, arrow out = unload) ---------- */
 const ICO = { load: ["M12 1.5V16", "M7.5 11.5L12 16L16.5 11.5", "#FFB23F", "Load"], unload: ["M12 17V2.5", "M7.5 7L12 2.5L16.5 7", "#3BE07F", "Unload"] };
@@ -474,53 +602,48 @@ function fmtField(kind, x) {                              // [text|null, ratio|n
   if (kind === "bpm") return [Math.round(x) + " bpm", null, null];
   return [fmtNum(x), null, null];
 }
-function field(v, [label, key, kind], s) { return { label, key, kind, v, s }; }
-function rowField(parent, f) { const v = kv(parent, f[0]); v.parentNode.classList.add("vrow"); return field(v, f); }
-function cellField(parent, f, n) {                        // label, value, then a segment bar
-  const w = el("div"), v = el("span", "num"), s = segs(n); w.append(el("div", "lbl", f[0]), v, s); parent.append(w); return field(v, f, s);
-}
-function paintFields(rows) {                              // returns the vitals that need the pilot's attention
+function paintFields(fields) {                              // returns the vitals that need the pilot's attention
   const noAir = vals().breathable_atmosphere === false, alerts = [];
-  rows.forEach(({ label, key, kind, v, s }) => {
+  fields.forEach(({ label, key, kind, set }) => {
     const f = pick([key]), [text, ratio, color] = fmtField(kind, f.value), state = vitalState(key, f.value, noAir);
-    v.classList.toggle("na", f.na && text == null);
-    v.textContent = f.na && text == null ? "n/a" : text == null ? "—" : text;
-    v.style.color = STATE_COLOR[state] || color || "";
-    if (s) { s.style.setProperty("--c", STATE_COLOR[state] || "var(--cyan)"); s.set(ratio); }
-    if (state === "low" || state === "crit") alerts.push({ state, text: `${label} ${text}` });
+    set({ text, ratio, state, color: STATE_COLOR[state] || color || "", na: f.na && text == null, raw: f.value });
+    // the number is on its gauge: the banner does not repeat it
+    if (state === "crit") alerts.push({ state, text: `${label} CRITICAL` });
+    else if (state === "low") alerts.push({ state, text: `${label} ${key === "vital_health" || key === "vital_oxygen" ? "LOW" : "WARNING"}` });
   });
   return alerts.sort((a, b) => (b.state === "crit") - (a.state === "crit"));
+}
+function valueUnit(node, text, na, unit) {                  // value, then a small unit; "36.9 °C" is split when no unit is given
+  node.classList.toggle("na", na);
+  if (na || text == null) return node.replaceChildren(na ? "n/a" : "—");
+  const i = unit == null ? text.lastIndexOf(" ") : -1, v = i < 0 ? text : text.slice(0, i), u = unit ?? (i < 0 ? "" : text.slice(i + 1));
+  node.replaceChildren(v, ...(u ? [el("small", null, u)] : []));
 }
 
 /* ---------- mission block (layout follows the contract type) ---------- */
 function mkMission(panel) {   // panel = mfd(); the type chip goes in its header, the picker over its body
-  const box = el("div", "box"); box.style.flex = "1";
-  const title = el("div", "disp"), meta = el("div", "kv"), giver = el("span", null), eta = el("span", "num");
-  title.style.cssText = "font-size:22px;letter-spacing:.06em;color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
-  eta.style.cssText = "font-size:24px;color:var(--amber);flex:none"; giver.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-  meta.append(giver, eta);
-  const objL = el("div", "lbl", "OBJECTIVE"), obj = el("div", null); obj.style.cssText = "font-size:20px;color:#A9CFD8;min-height:26px";
+  const box = el("div", "mbox"), main = el("div", "mcol"), side = el("div", "mcol");
+  const title = el("div", "mtitle"), meta = el("div", "kv"), giver = el("span"), eta = el("span", "num");
+  eta.style.cssText = "font-size:26px;flex:none"; giver.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap"; meta.append(giver, eta);
+  const objL = el("div", "lbl", "OBJECTIVE"), obj = el("div", "mobj");
   const prog = el("div", "kv"), pc = el("span", "num"), ps = segs(20, "var(--green)"); prog.append(el("span", null, "OBJECTIVES"), pc);
   const scuRow = el("div", "kv"), scuV = el("span", "num"), scuS = segs(20, "var(--cyan)"), scuP = el("div", "kv"), scuPV = el("span", "num");
   scuRow.append(el("span", null, "DELIVERED"), scuV); scuP.append(el("span", null, "COLLECTED"), scuPV);
   const scuWrap = el("div"); scuWrap.style.cssText = "display:flex;flex-direction:column;gap:4px"; scuWrap.append(scuRow, scuS, scuP);
-  const stopsWrap = el("div"); stopsWrap.style.cssText = "display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden";
-  const list = el("div", "stops"); stopsWrap.append(el("div", "lbl", "STOPS"), list);
-  const bty = el("div"); bty.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-top:4px";
-  const bountyRows = { crime: kv(bty, "CRIMESTAT"), arm: kv(bty, "ARMISTICE"), hull: kv(bty, "HULL"), shield: kv(bty, "SHIELDS") };
-  box.append(title, meta, objL, obj, prog, ps, scuWrap, stopsWrap, bty); panel.sec.append(box);
+  const list = el("div", "stops"); side.append(el("div", "lbl", "STOPS"), list);
+  main.append(title, meta, objL, obj, prog, ps, scuWrap); box.append(main, side); panel.body.append(box);
   // type chip + picker
-  const chip = el("button", "btn chf chip"); chip.type = "button"; const chipT = el("span"), chipS = el("small"); chip.append(chipT, chipS);
+  const chip = el("button", "btn chip"); chip.type = "button"; const chipT = el("span"), chipS = el("small"); chip.append(chipT, chipS);
   chip.setAttribute("aria-haspopup", "true"); panel.head.append(chip);
-  const picker = el("div", "picker"); picker.hidden = true; panel.sec.append(picker);
+  const picker = el("div", "picker"); picker.hidden = true; panel.body.append(picker);
   picker.append(el("div", "lbl", "MISSION TYPE"));
   const pbtns = [...MTYPES.map(t => [t, t.toUpperCase()]), [null, "AUTO"]].map(([t, l]) => {
-    const b = el("button", "btn chf", l); b.type = "button"; b.dataset.type = t || "";
+    const b = el("button", "btn", l); b.type = "button"; b.dataset.type = t || "";
     b.onclick = async () => { picker.hidden = true; try { await postJson("/api/mission", { type: t }); } catch (e) { toast(`Mission type: ${e.message}`, true); } };
     picker.append(b); return b;
   });
   chip.onclick = () => { picker.hidden = !picker.hidden; };
-  return { box, title, giver, eta, obj, objL, pc, ps, scuWrap, scuRow, scuV, scuS, scuP, scuPV, list, stopsWrap, bty, bountyRows, chip, chipT, chipS, picker, pbtns };
+  return { box, main, side, title, giver, eta, obj, objL, pc, ps, scuWrap, scuRow, scuV, scuS, scuP, scuPV, list, chip, chipT, chipS, picker, pbtns };
 }
 function fmtCountdown(ms) {
   if (ms <= 0) return "EXPIRED";
@@ -545,7 +668,7 @@ function paintMission(m) {
   m.chip.setAttribute("aria-label", c ? `Mission type ${type}, ${c.type_source === "override" ? "set by you" : "automatic"}. Change` : "Mission type");
   m.pbtns.forEach(b => b.setAttribute("aria-pressed", String(!!c && (c.type_source === "override" ? b.dataset.type === type : b.dataset.type === ""))));
   if (!c) m.picker.hidden = true;
-  m.stopsWrap.hidden = !L.stops; m.bty.hidden = !L.bounty;
+  m.side.hidden = !c || !L.stops; m.box.classList.toggle("two", !m.side.hidden);
   m.objL.textContent = L.bounty ? "TARGET" : "OBJECTIVE";
   m.obj.style.fontSize = L.bounty ? "22px" : "20px"; m.obj.style.color = L.bounty ? "var(--hi)" : "#A9CFD8";
   if (!c) {
@@ -567,14 +690,6 @@ function paintMission(m) {
     m.scuP.hidden = !cl;
     if (cl) m.scuPV.textContent = `${fmtScu(cl.done)}/${fmtScu(cl.total)}`;
   }
-  if (L.bounty) {
-    const R = m.bountyRows;
-    show(R.crime, "crime_stat", v.crime_stat == null ? null : `${v.crime_stat}` + (v.crime_stat === 0 ? " · CLEAN" : ""));
-    R.crime.style.color = v.crime_stat === 0 ? "var(--green)" : v.crime_stat > 0 ? "var(--red)" : "";
-    show(R.arm, "armistice_zone", v.armistice_zone == null ? null : v.armistice_zone ? "IN ZONE" : "NO");
-    R.arm.style.color = v.armistice_zone ? "var(--green)" : "";
-    show(R.hull, "health", pct(v.health), "%"); show(R.shield, "shield_level", pct(v.shield_level), "%");
-  }
   if (L.stops) {
     const stops = Array.isArray(c.stops) ? c.stops : [];
     const draw = n => {                                // the latest n stops
@@ -582,8 +697,7 @@ function paintMission(m) {
     const rows = [];
     if (hidden > 0) rows.push(el("div", "more", `+${hidden} earlier`));
     shown.forEach(s => {
-      const d = el("div", s.done ? "done" : "cur"), t = el("span", null, s.text || "—");
-      t.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis";
+      const d = el("div", s.done ? "done" : "cur"), t = el("span", "grow", s.text || "—");
       d.append(el("b", null, s.done ? "✓" : "▸"), t);
       if (s.scu) { const q = el("span", "num", `${s.scu.action === "collect" ? "↑" : "↓"} ${fmtScu(s.scu.done)}/${fmtScu(s.scu.total)}`); q.style.cssText = "flex:none;color:var(--cyan)"; d.append(q); }
       rows.push(d);
@@ -604,7 +718,7 @@ function mkCapacity() {
   const row = el("div", "hrow"); row.style.flex = "none";
   const ship = el("span", "meta grow"), src = el("span", "tag");
   const inp = el("input", "cinput"); inp.type = "number"; inp.min = "0"; inp.max = "100000"; inp.step = "any"; inp.inputMode = "decimal"; inp.placeholder = "capacity"; inp.setAttribute("aria-label", "Hold capacity in SCU"); inp.style.width = "130px";
-  const set = el("button", "btn chf fix", "✓"), reset = el("button", "btn chf fix", "↺");
+  const set = el("button", "btn fix", "✓"), reset = el("button", "btn fix", "↺");
   [set, reset].forEach(b => { b.type = "button"; b.style.cssText = "width:64px;height:56px;padding:0"; });
   set.setAttribute("aria-label", "Set custom capacity"); reset.setAttribute("aria-label", "Reset capacity to table value");
   set.onclick = () => { const x = parseFloat(inp.value); if (!isFinite(x) || x < 0 || x > 100000) return toast("Capacity must be 0–100000", true); cargoOp(set, "set_capacity", x); inp.value = ""; };
@@ -636,148 +750,221 @@ const HULLS = {   // nose up, centred at (100,100), inside the r=56 ring
   capital: "M100 62 L105 74 L107 94 L112 100 V118 L109 122 V138 H91 V122 L88 118 V100 L93 94 L95 74 Z",
 };
 
+/* ---------- top rail: vehicle (ship) or suit state (on foot), location, link ---------- */
+const R = {};
+(function buildRail() {
+  R.ship = el("h1"); R.state = el("span", "pill state");
+  R.crumbs = el("div", "crumbs"); R.link = el("span", "pill lamp-link"); R.link.setAttribute("role", "status");
+  $("rail").firstElementChild.append(R.ship, R.state, el("span", "div"), R.crumbs, R.link);
+})();
+function paintRail(v, ship, ok, linkTitle) {
+  R.ship.hidden = !ship; R.state.hidden = ship;
+  if (ship) { const veh = [v.vehicle_manufacturer, v.vehicle_name].filter(Boolean).join(" "); R.ship.textContent = veh ? veh.toUpperCase() : "—"; R.ship.title = veh; }
+  else show(R.state, "locomotion", v.locomotion == null ? null : String(v.locomotion).replaceAll("_", " "));
+  const loc = v.location_hierarchy || [], nodes = [], sep = t => el("span", "sep", t);
+  loc.forEach((p, i) => { if (i) nodes.push(sep("›")); nodes.push(el(i === loc.length - 1 ? "b" : "span", null, p)); });
+  if (!loc.length) { const n = el("span"); show(n, "location_hierarchy", null); nodes.push(n); }
+  if (ship) {                                        // on foot both are in JURISDICTION
+    if (v.jurisdiction) nodes.push(sep("·"), el("span", null, v.jurisdiction));
+    if (v.armistice_zone) nodes.push(sep("·"), el("span", "arm", "ARMISTICE"));
+  }
+  R.crumbs.replaceChildren(...nodes);
+  R.link.textContent = ok ? "LIVE" : linkTitle.toUpperCase(); R.link.classList.toggle("ok", ok);
+}
+
 /* ---------- SHIP view ---------- */
 const S = {};
 (function buildShip() {
   const root = $("view-ship");
-  // MFD-01 SHIP
-  const m1 = mfd(root, "440px", "SHIP", "", "h1"); S.m1 = m1;
-  S.slot1 = el("div"); m1.head.replaceChild(S.slot1, m1.sub);
+  // MFD-01 SHIELDS, HULL, FUEL
+  const m1 = mfd(root, "500px", "SHIELDS · HULL · FUEL"); S.m1 = m1;
   S.master = el("div", "grid"); S.master.style.gridTemplateColumns = "repeat(3,minmax(0,1fr))";
-  S.masterBtns = MASTER.map(([l, , a]) => { const b = btn(l, a); b.style.height = "60px"; b.classList.add("disp"); b.style.fontSize = "16px"; S.master.append(b); return b; });
-  const opl = el("div", "sect"); S.opLabel = el("span", "num", "—"); S.opLabel.style.cssText = "letter-spacing:0;font-size:22px"; opl.append(el("span", null, "OPERATOR MODE"), S.opLabel);
-  S.oper = el("div", "grid"); S.oper.style.cssText = "grid-template-columns:repeat(7,minmax(0,1fr));gap:5px";
-  S.operBtns = OPERATOR.map(([l, , a]) => { const b = btn(l, a); b.style.fontSize = "13px"; b.style.letterSpacing = "0"; b.style.padding = "0"; S.oper.append(b); return b; });
-  const radar = el("div"); radar.style.cssText = "display:flex;gap:18px;align-items:center";
-  const svg = sv("svg", { width: 180, height: 180, viewBox: "0 0 200 200", role: "img", "aria-label": "Shields by face" });
-  svg.innerHTML = '<circle cx="100" cy="100" r="94" fill="none" stroke="#1C4A5C"/><circle cx="100" cy="100" r="94" fill="none" stroke="#5FF3FF" stroke-width="4" stroke-dasharray="1 6" opacity=".5"/>' +
-    '<circle cx="100" cy="100" r="56" fill="none" stroke="#1C4A5C" stroke-dasharray="3 4"/><path d="M100 100 L100 6 A94 94 0 0 1 166 33 Z" fill="#5FF3FF" opacity=".08" class="sweep"/>' +
-    '<path data-face="0" d="M50 40 A78 78 0 0 1 150 40" fill="none" stroke="#5FF3FF" stroke-width="9"/>' +
-    '<path data-face="3" d="M160 50 A78 78 0 0 1 160 150" fill="none" stroke="#5FF3FF" stroke-width="9"/>' +
-    '<path data-face="1" d="M150 160 A78 78 0 0 1 50 160" fill="none" stroke="#5FF3FF" stroke-width="9"/>' +
-    '<path data-face="2" d="M40 150 A78 78 0 0 1 40 50" fill="none" stroke="#5FF3FF" stroke-width="9"/>' +
-    '<path data-hull="generic" d="' + HULLS.generic + '" fill="#0E2A38" stroke="#5FF3FF" stroke-width="1.5"/>';
-  S.faces = [...svg.querySelectorAll("[data-face]")];
+  S.masterBtns = MASTER.map(([l, , a]) => { const b = btn(l, a); b.style.fontSize = "16px"; S.master.append(b); return b; });
+  const radar = el("div", "shields");
+  const svg = sv("svg", { width: 212, height: 212, viewBox: "0 0 212 212", role: "img", "aria-label": "Shields by face" });
+  const c = 106, r = 83, mid = [360, 540, 630, 450];    // face centres in degrees: Front, Back, Left, Right
+  svg.innerHTML = '<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#2A1F48"/><rect width="3" height="6" fill="#C8A6FF"/></pattern></defs>' +
+    ticks(c, r + 18, 5, 72, "#1D4352") + mid.map((m, i) => `<path d="${arcD(c, r, m - 38, m + 38)}" fill="none" stroke="#10283A" stroke-width="13"/><path data-face="${i}" fill="none" stroke-width="13"/>`).join("") +
+    `<circle cx="${c}" cy="${c}" r="${r - 16}" fill="none" stroke="#173544"/><circle cx="${c}" cy="${c}" r="${r - 34}" fill="none" stroke="#132C38" stroke-dasharray="2 4"/>` +
+    '<path data-hull="generic" d="' + HULLS.generic + '" transform="translate(1 1) scale(1.05)" fill="#0E2A38" stroke="#5FF3FF" stroke-width="1.6" vector-effect="non-scaling-stroke"/>';
+  S.faces = [...svg.querySelectorAll("[data-face]")].map((p, i) => ({ p, i: +p.dataset.face, mid: mid[+p.dataset.face] }));
+  S.faceR = r;
   S.hull = svg.querySelector("[data-hull]");
-  const sh = el("div"); sh.style.cssText = "display:grid;grid-template-columns:auto 1fr;gap:3px 18px;align-items:baseline;font-size:16px;font-weight:600;letter-spacing:.1em;flex:1";
-  S.shieldVals = ["FRONT", "REAR", "LEFT", "RIGHT"].map(l => { const k = el("span", null, l), v = el("span", "num"); k.style.color = "var(--dim)"; v.style.cssText = "text-align:right;font-size:22px"; sh.append(k, v); return v; });
-  const tk = el("span", null, "TOTAL"); tk.style.cssText = "color:var(--dim);padding-top:8px"; S.shieldTotal = el("span", "num"); S.shieldTotal.style.cssText = "padding-top:8px;font-size:26px;color:var(--cyan);text-shadow:0 0 10px #5FF3FF88;text-align:right";
-  sh.append(tk, S.shieldTotal); radar.append(svg, sh);
-  const gw = el("div"); gw.style.cssText = "display:flex;flex-direction:column;gap:9px";
-  S.gauges = [["HULL", "health", "var(--green)"], ["HYDROGEN", "hydrogen_fuel", "var(--cyan)"], ["QUANTUM FUEL", "quantum_fuel", "var(--violet)"]]
-    .map(([l, k, c]) => ({ k, ...gauge(gw, l, c) }));
-  S.id = idBlock();
-  m1.sec.append(S.master, opl, S.oper, radar, gw, S.id.box);
+  const sh = el("div", "shieldcol");
+  S.shieldVals = ["FRONT", "REAR", "LEFT", "RIGHT"].map(l => { const v = el("span", "num"); sh.append(el("span", "lbl", l), v); return v; });
+  S.shieldTotal = el("span", "num tot-l"); sh.append(el("span", "lbl tot-l", "TOTAL"), S.shieldTotal);
+  radar.append(svg, sh);
+  const rings = el("div", "rings3");
+  S.gauges = [["HULL", "health", COL.green, "Hull"], ["HYDROGEN", "hydrogen_fuel", COL.cyan, "Hydrogen fuel"], ["QUANTUM", "quantum_fuel", COL.violet, "Quantum fuel"]]
+    .map(([l, k, col, name]) => { const w = el("div"); w.append(el("span", "lbl", l)); const g = ring(w, 112, 11, 30, name); rings.append(w); return { k, col, g, w }; });
+  S.route = el("span", "num route"); S.gauges[2].w.append(S.route);
+  const opw = el("div"); opw.style.marginTop = "auto";
+  const opl = el("div", "kv"); S.opLabel = el("span", "num"); opl.append(el("span", null, "OPERATOR MODE"), S.opLabel);
+  S.oper = el("div", "grid oper"); S.oper.style.cssText = "grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:4px";
+  S.operBtns = OPERATOR.map(([l, , a]) => { const b = btn(l, a); S.oper.append(b); return b; });
+  opw.append(opl, S.oper);
+  m1.body.append(S.master, radar, rings, opw);
 
-  // MFD-02 POWER
-  const m2 = mfd(root, "470px", "POWER", ""); S.m2 = m2;
-  S.power = el("div", "grid"); S.power.style.cssText = "grid-template-columns:repeat(2,minmax(0,1fr));gap:8px";
-  S.powerBtns = POWER.map(([l, , a]) => { const b = btn(l, a); b.style.cssText = "display:flex;align-items:center;gap:8px;padding:0 10px;text-align:left"; b.textContent = "";
-    const led = el("span"); led.style.cssText = "width:8px;height:24px;flex:none;background:var(--mute)"; const t = el("span", null, l); t.style.cssText = "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;letter-spacing:.02em";
-    const st = el("small"); st.style.cssText = "display:inline;font-size:14px;letter-spacing:0"; b.append(led, t, st); S.power.append(b); return b; });
-  const bs = el("div", "sect"); S.boostState = el("span", "num"); S.boostVal = el("span", "num"); S.boostState.style.fontSize = "22px"; S.boostVal.style.cssText = "font-size:22px;color:var(--cyan);letter-spacing:0";
-  bs.append(el("span", null, "BOOST RESERVE"), S.boostState, S.boostVal); S.boostSegs = segs(30, "var(--cyan)"); S.boostSegs.style.height = "14px";
-  const pg = el("div", "sect"); pg.append(el("span", null, "JOB PAGE"));
-  S.pages = el("div", "grid"); S.pages.style.cssText = "grid-template-columns:repeat(4,minmax(0,1fr));gap:6px";
-  S.pageBtns = PAGES.map(([id, l]) => { const b = el("button", "btn chf", l); b.type = "button"; b.style.fontSize = "14px"; b.onclick = () => setPage(id); S.pages.append(b); return b; });
-  const sl = el("div", "sect"); sl.append(el("span", null, "SEM LEDS")); S.leds = semLeds();
-  m2.sec.append(S.power, bs, S.boostSegs, pg, S.pages, sl, S.leds.box);
+  // MFD-02 POWER CORE, then ROLE
+  const col2 = el("div", "col"); root.append(col2);
+  const m2 = mfd(col2, "", "POWER CORE"); m2.sec.style.flex = "1";
+  const core = el("div", "core"); core.append(el("span", "lbl", "BOOST RESERVE"));
+  S.boost = ring(core, 84, 9, 22, "Boost reserve"); S.boostState = el("span", "state"); core.append(S.boostState);
+  S.power = el("div", "grid power");
+  S.powerBtns = POWER.map(([l, , a]) => { const b = btn("", a, a ? "act" : ""); b.append(el("i"), el("span", null, l), el("small")); S.power.append(b); return b; });
+  m2.body.append(core, S.power);
+  const m3 = mfd(col2, "", "ROLE");
+  S.pages = el("div", "grid"); S.pages.style.gridTemplateColumns = "repeat(4,minmax(0,1fr))";
+  S.pageBtns = PAGES.map(([id, l]) => { const b = btn(l); b.style.fontSize = "14px"; b.onclick = () => setPage(id); S.pages.append(b); return b; });
+  S.leds = semLeds(); S.leds.box.setAttribute("aria-label", "SEM LEDs"); S.leds.box.setAttribute("role", "group");
+  m3.body.append(S.pages, S.leds.box);
 
-  // MFD-03 FLIGHT + QUANTUM
-  const m3 = mfd(root, "640px", "FLIGHT", ""); S.m3 = m3;
-  S.flight = el("div", "grid"); S.flight.style.cssText = "grid-template-columns:repeat(3,minmax(0,1fr));gap:6px";
-  S.flightVals = ["SPEED", "ALTITUDE", "RADAR ALT", "VERT SPEED", "G-FORCE", "HEADING"].map(l => { const t = el("div", "stat"), v = el("span", "num"); t.append(el("span", "lbl", l), v); S.flight.append(t); return v; });
-  S.tape = el("div", "num"); S.tape.setAttribute("role", "img"); S.tape.style.cssText = "position:relative;height:34px;flex:none;border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow:hidden;display:flex;justify-content:space-around;align-items:center;font-size:16px;color:var(--dim);background-image:repeating-linear-gradient(90deg,#5FF3FF55 0 1px,transparent 1px 16px)";
-  S.q = mkQuantum(); m3.sec.append(S.flight, S.tape, S.q.box);
+  // MFD-03 FLIGHT DATA
+  const m4 = mfd(root, "330px", "FLIGHT DATA");
+  const tile = (parent, label, w, h, color) => { const t = el("div", "tile"), v = el("span", "num"); t.append(el("span", "lbl", label), v); parent.append(t); return { v, trend: spark(t, w, h, color) }; };
+  S.flight = { speed: tile(m4.body, "SPEED", 262, 68, COL.cyan) };
+  S.flight.speed.v.style.fontSize = "38px";
+  const pairs = el("div", "grid"); pairs.style.cssText = "grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"; m4.body.append(pairs);
+  S.flight.altitude = tile(pairs, "ALTITUDE", 112, 60, COL.cyan); S.flight.radar_altitude = tile(pairs, "RADAR ALT", 112, 60, COL.cyan);
+  S.flight.vertical_speed = tile(pairs, "VERT SPEED", 112, 60, COL.amber); S.flight.g_meter = tile(pairs, "G-FORCE", 112, 60, COL.cyan);
+  const hw = el("div"); hw.style.marginTop = "auto";
+  S.tape = sv("svg", { width: 286, height: 54, viewBox: "0 0 286 54", role: "img" }); S.tape.style.display = "block";
+  hw.append(el("div", "lbl", "HEADING"), S.tape); m4.body.append(hw);
 
-  // MFD-04 CAUTIONS + controls
-  const m4 = mfd(root, "330px", "CAUTION", ""); S.m4 = m4; S.cw = m4.sub;
-  S.ann = el("div", "grid"); S.ann.style.cssText = "grid-template-columns:repeat(2,minmax(0,1fr));gap:6px";
-  S.annNodes = ANN.map(([, l]) => { const d = el("div", "chf ann"), b = el("b", null, l), i = el("i", null, "—"); d.append(b, i); S.ann.append(d); return [d, b, i]; });
-  const cl = el("div", "sect"); cl.append(el("span", null, "CONTROLS"));
-  S.controls = el("div", "grid"); S.controls.style.cssText = "grid-template-columns:repeat(3,minmax(0,1fr));gap:6px";
-  S.ctlBtns = CONTROLS.map(([l, a]) => { const b = btn(l, a); b.style.cssText = "display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 2px;font-size:14px;letter-spacing:.02em"; b.append(el("small")); S.controls.append(b); return b; });
-  m4.sec.append(S.ann, cl, S.controls);
+  // MFD-04 QUANTUM DRIVE, then CAUTION
+  const col4 = el("div", "col"); root.append(col4);
+  S.q = mkQuantum(col4);
+  const m5 = mfd(col4, "", "CAUTION"); m5.sec.style.flex = "1"; S.cw = el("span", "pill"); m5.head.append(S.cw);
+  S.ann = el("div", "grid ann");
+  S.annNodes = ANN.map(([, l]) => { const d = el("div", "lamp"), t = el("i"); d.append(el("b", null, l), t); d.setAttribute("role", "img"); S.ann.append(d); return [d, t]; });
+  m5.body.append(S.ann);
 
-  // MFD-05 MISSION, with a one-line hold strip: capacity and ship (the capacity override is in DETAILS)
-  const m5 = mfd(root, "flex", "MISSION", ""); S.m5 = m5;
-  S.mission = mkMission(m5);
+  // MFD-05 MISSION, with a one-line hold strip: capacity (the capacity override is in DETAILS)
+  const m6 = mfd(root, "flex", "MISSION"); S.m5 = m6;
+  S.mission = mkMission(m6);
   const strip = el("div", "hstrip"), hb = btn("HOLD"); hb.onclick = openDetails; hb.setAttribute("aria-label", "Hold: open details and capacity");
-  S.hold = { amt: el("span", "num"), ship: el("span", "grow") };
-  strip.append(ico("load"), S.hold.amt, S.hold.ship, hb); m5.sec.append(strip);
+  S.hold = { amt: el("span", "num") };
+  strip.append(holdIco(), S.hold.amt, el("span", "grow", "hold"), hb); S.mission.main.append(strip);
   S.haul = mkHaulPanel(root);   // replaces MFD-05 while a cargo contract is active
 })();
 function paintHold(h) {
   const d = snap.cargo, ok = connected && !!d && !!d.class_name;
   h.amt.textContent = ok && num(d.capacity_scu) ? fmtScu(d.capacity_scu) : "—";
   h.amt.style.color = haulData().over ? "var(--red)" : "";
-  h.ship.textContent = ok ? d.ship_name || d.class_name : "No ship yet";
 }
 
-function idBlock() {   // pilot / location line, shared by the ship view
-  const box = el("div"); box.style.cssText = "display:flex;flex-direction:column;gap:2px;margin-top:auto";
-  const a = el("div", "kv"), name = el("span", "disp"), crime = el("span", "num"); name.style.cssText = "font-size:22px;letter-spacing:.08em;color:var(--ink)"; a.append(name, crime);
-  const loc = el("div"); loc.style.cssText = "font-size:16px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
-  box.append(a, loc); return { box, name, crime, loc };
-}
 function semLeds() {
   const box = el("div", "leds");
   const nodes = SEM_ROWS.map(([, l]) => { const d = el("div"), i = el("i"); d.append(i, el("span", null, l)); box.append(d); return i; });
   return { box, nodes };
 }
-function mkQuantum() {
-  const box = el("div", "qt chf");
-  const h = el("div", "kv"), t = el("span", "disp"), pill = el("span", "pill"); t.style.cssText = "font-size:16px;letter-spacing:.22em;color:var(--violet)"; t.textContent = "QUANTUM DRIVE"; pill.textContent = "—"; h.style.alignItems = "center"; h.append(t, pill);
-  const svg = sv("svg", { width: "100%", height: 40, viewBox: "0 0 616 86", preserveAspectRatio: "none", role: "img", "aria-label": "Quantum route progress unknown" });
-  svg.innerHTML = '<path d="M14 74 Q308 -18 602 74" fill="none" stroke="#3B2A5C" stroke-width="2" stroke-dasharray="4 6"/>' +
-    '<path class="qfill" d="M14 74 Q308 -18 602 74" fill="none" stroke="#C8A6FF" stroke-width="3" pathLength="100" stroke-dasharray="0 100" style="filter:drop-shadow(0 0 6px #C8A6FF)"/>' +
-    '<circle cx="14" cy="74" r="5" fill="#6FA4B3"/><circle cx="602" cy="74" r="7" fill="none" stroke="#C8A6FF" stroke-width="2"/><circle cx="602" cy="74" r="2.5" fill="#C8A6FF"/>' +
-    '<circle class="qship" cx="14" cy="74" r="6" fill="#fff" style="filter:drop-shadow(0 0 8px #C8A6FF)" visibility="hidden"/>';
-  const dest = el("div", "kv"), dl = el("span", null, "DESTINATION"), dv = el("span", "disp"); dl.className = "lbl"; dv.style.cssText = "font-size:22px;color:#E6DAFF;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"; dest.append(dl, dv);
-  const unl = el("div"); unl.style.cssText = "flex:none;display:flex;align-items:center;gap:8px;font-size:16px;letter-spacing:.06em;color:var(--green);white-space:nowrap;overflow:hidden"; unl.hidden = true;
-  const st = el("div"); st.style.cssText = "display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:10px;align-items:end";
-  const cell = (l, big) => { const c = el("div"), v = el("span", "num"); c.style.cssText = "display:flex;flex-direction:column;gap:2px"; v.style.cssText = big ? "font-size:38px;line-height:1;color:#E6DAFF;text-shadow:0 0 12px #C8A6FF88" : "font-size:22px;color:#E6DAFF;white-space:nowrap";
-    c.append(el("span", "lbl", l), v); st.append(c); return v; };
-  const eta = cell("ETA", true), dist = cell("REMAINING"), pc = cell("PROGRESS"), fuel = cell("QT FUEL");
-  const bars = el("div"); bars.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 190px;gap:12px;align-items:center";
-  const bar = l => { const w = el("div"), r = el("div", "kv"), v = el("span", "num"), b = el("div", "qbar"), f = el("div"); r.style.cssText = "font-size:14px;letter-spacing:.04em;gap:6px"; v.style.color = "#E6DAFF"; r.append(el("span", null, l), v); b.append(f); w.append(r, b); w.style.cssText = "display:flex;flex-direction:column;gap:4px"; bars.append(w); return { v, f }; };
+function mkQuantum(parent) {                        // QT fuel is not here: it is the QUANTUM ring in module 1
+  const m = mfd(parent, "", "QUANTUM DRIVE", "v qt"), pill = el("span", "pill"); m.head.append(pill);
+  const dest = el("div", "qdest"), dv = el("span"); dest.append(qtIco(24), dv); dest.title = "Destination";
+  const st = el("div", "qstats");
+  const cell = (l, cls) => { const c = el("div"), v = el("span", "num" + (cls ? " " + cls : "")); c.append(el("span", "lbl", l), v); st.append(c); return v; };
+  const eta = cell("ETA", "eta"), dist = cell("LEFT"), pc = cell("DONE");
+  const bars = el("div", "qbars");
+  const bar = l => { const w = el("div"), r = el("div", "kv"), v = el("span", "num"), b = el("div", "qbar"), f = el("div"); v.style.color = "#E6DAFF"; r.append(el("span", "lbl", l), v); b.append(f); w.append(r, b); bars.append(w); return { v, f }; };
   const spool = bar("SPOOL"), cal = bar("CALIBRATION");
-  const engage = el("button", "btn chf qtb", "ENGAGE QT"); engage.type = "button"; engage.onclick = () => trigger(engage, "v_toggle_qdrive_engagement"); bars.append(engage);
-  box.append(h, svg, dest, unl, st, bars);
-  return { unl, box, pill, svg, qfill: svg.querySelector(".qfill"), qship: svg.querySelector(".qship"), dv, eta, dist, pc, fuel, spool, cal, engage };
+  const unl = el("div", "qunl"); unl.hidden = true;
+  const engage = btn("ENGAGE QT", null, "qtb engage"); engage.onclick = () => trigger(engage, "v_toggle_qdrive_engagement");
+  m.body.append(dest, st, bars, unl, engage);
+  return { pill, dv, eta, dist, pc, spool, cal, unl, engage };
 }
 
 /* ---------- ON FOOT view ---------- */
 const F = {};
 (function buildFoot() {
   const root = $("view-foot");
-  const m1 = mfd(root, "520px", "VITALS", "", "h1"); F.m1 = m1;
-  F.slot1 = el("div"); m1.head.replaceChild(F.slot1, m1.sub);
+  const m1 = mfd(root, "600px", "VITALS"); F.m1 = m1;
   F.alert = el("div", "valert"); F.alert.setAttribute("role", "alert"); F.alert.hidden = true;
-  const body = el("div"); body.style.cssText = "display:flex;flex-direction:column;flex:1;min-height:0;justify-content:space-around;gap:8px";
-  const hero = el("div", "hero"), rows = el("div"), trio = el("div", "trio");
-  F.vitals = [...VITALS.slice(0, 2).map(f => cellField(hero, f, 20)), ...VITALS.slice(2, 4).map(f => rowField(rows, f)),
-              ...VITALS.slice(4).map(f => cellField(trio, f, f[2] === "level" ? 3 : 10))];
-  body.append(hero, rows, trio); m1.sec.append(F.alert, body);
+  F.alertText = el("span"); F.alert.append(warnIco(), F.alertText);
+  const hero = el("div", "hero"), pair = el("div", "pair"), needs = el("div", "needs");
+  const mk = ([label, key, kind], set) => ({ label, key, kind, set });
+  const big = f => { const w = el("div"); w.append(el("span", "lbl", f[0])); const g = ring(w, 224, 18, 56, f[0]); hero.append(w);
+    return mk(f, ({ ratio, state, na }) => g.set(ratio, state === "crit" ? COL.red : state === "low" ? COL.amber : COL.green, na)); };
+  const temp = f => { const t = el("div", "tile"), v = el("span", "num"), b = el("div", "qbar"), fill = el("div"); b.append(fill); t.append(el("span", "lbl", f[0]), v, b); pair.append(t);
+    return mk(f, ({ text, color, na, raw }) => { valueUnit(v, text, na); v.style.color = color;
+      const x = raw && typeof raw === "object" ? raw.current : raw;   // the bar spans 30..42 °C
+      fill.style.width = (num(x) ? Math.max(0, Math.min(1, (x - 30) / 12)) * 100 : 0) + "%"; fill.style.background = color || COL.green; fill.style.boxShadow = "none"; }); };
+  const heart = f => { const t = el("div", "tile"), v = el("span", "num"); t.append(el("span", "lbl", f[0]), v); pair.append(t); F.heartTrend = spark(t, 250, 24, COL.green);
+    return mk(f, ({ text, color, na }) => { valueUnit(v, text, na); v.style.color = color; }); };
+  const small = f => { const w = el("div"); w.append(el("span", "lbl", f[0])); const g = ring(w, 86, 9, 22, f[0]); needs.append(w);
+    return mk(f, ({ ratio, state, na }) => g.set(ratio, state ? STATE_COLOR[state] : COL.pale, na)); };
+  const intox = f => { const w = el("div", "intox"), s = el("span", "skews"); s.setAttribute("role", "img"); for (let i = 0; i < 3; i++) s.append(el("i")); w.append(el("span", "lbl", "INTOX"), s); needs.append(w);
+    return mk(f, ({ text, raw, na, color }) => { [...s.children].forEach((i, n) => { i.style.background = num(raw) && n < raw ? color || COL.amber : ""; });
+      s.setAttribute("aria-label", `Intoxication ${na ? "not available" : text || "unknown"}`); s.style.opacity = na || !num(raw) ? .4 : 1; }); };
+  F.vitals = [big(VITALS[0]), big(VITALS[1]), temp(VITALS[2]), heart(VITALS[3]), small(VITALS[4]), small(VITALS[5]), intox(VITALS[6])];
+  m1.body.append(F.alert, hero, pair, needs);
 
-  const m2 = mfd(root, "400px", "ENVIRONMENT", ""); F.m2 = m2;
-  const eb = el("div", "env"); F.env = ENVIRONMENT.map(f => rowField(eb, f)); m2.sec.append(eb);
+  const m2 = mfd(root, "420px", "ENVIRONMENT"); F.m2 = m2;
+  const air = el("div", "lamp airlamp");
+  const tw = el("div"), trow = el("div", "kv"), tv = el("span", "num"); tv.style.fontSize = "30px"; trow.append(el("span", null, "OUTSIDE TEMP"), tv);
+  const W = 374, tx = t => (t + 150) / 300 * W, th = sv("svg", { width: W, height: 46, viewBox: `0 0 ${W} 46`, "aria-hidden": "true" });
+  th.innerHTML = `<defs><linearGradient id="tg"><stop offset="0" stop-color="#6FA8FF"/><stop offset=".5" stop-color="#3BE07F"/><stop offset="1" stop-color="#FF8A5F"/></linearGradient></defs><rect y="8" width="${W}" height="12" fill="url(#tg)" opacity=".35"/>` +
+    [-150, -100, -50, 0, 50, 100, 150].map(t => `<path d="M${tx(t)} 20V28" stroke="#2F7387"/><text x="${Math.min(W - 14, Math.max(16, tx(t)))}" y="44" text-anchor="middle" font-size="14" fill="#8AA9B8">${t}</text>`).join("") +
+    '<path class="m" d="M0 22L-8 2H8Z" fill="#fff" visibility="hidden"/>';
+  const mark = th.querySelector(".m"); tw.append(trow, th);
+  m2.body.append(air, tw);
+  const row = (f, unit) => { const v = kv(m2.body, f[0]); v.parentNode.classList.add("vrow"); return mk(f, ({ text, color, na }) => { valueUnit(v, text, na, unit); v.style.color = color; }); };
+  F.env = [mk(ENVIRONMENT[0], ({ text, raw, na }) => { air.textContent = "AIR · " + (na ? "n/a" : text || "—"); air.className = "lamp airlamp" + (raw === true ? " gn" : raw === false ? " am" : ""); }),
+    mk(ENVIRONMENT[1], ({ text, na, raw }) => { valueUnit(tv, text, na); if (num(raw)) { mark.setAttribute("transform", `translate(${tx(Math.max(-150, Math.min(150, raw)))} 0)`); mark.setAttribute("visibility", "visible"); } else mark.setAttribute("visibility", "hidden"); }),
+    row(ENVIRONMENT[2], ""), row(ENVIRONMENT[3], "g"), row(ENVIRONMENT[4], "atm")];
 
-  const m3 = mfd(root, "520px", "IDENTITY & LOCATION", ""); F.m3 = m3;
-  F.place = el("div", "disp"); F.place.style.cssText = "font-size:28px;line-height:34px;color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
-  F.path = el("div"); F.path.style.cssText = "font-size:16px;line-height:22px;min-height:22px;color:#A9CFD8";
-  const g = el("div");
-  const row = l => { const v = kv(g, l); v.parentNode.classList.add("vrow"); v.parentNode.style.height = "48px"; return v; };
-  F.arm = row("ARMISTICE"); F.jur = row("JURISDICTION"); F.crime = row("CRIMESTAT"); F.uec = row("UEC");
-  const who = el("div"); who.style.cssText = "display:flex;flex-direction:column;gap:6px;margin-top:auto";
-  F.pilot = el("div", "disp"); F.pilot.style.cssText = "font-size:26px;letter-spacing:.08em;color:var(--hi)";
-  who.append(F.pilot); F.state = kv(who, "STATE"); F.seat = kv(who, "SEAT / ROLE");
-  m3.sec.append(el("div", "lbl", "LOCATION"), F.place, F.path, g, who);
+  const m3 = mfd(root, "420px", "JURISDICTION"); F.m3 = m3;
+  F.arm = el("div", "lamp airlamp"); m3.body.append(F.arm);
+  const jrow = l => { const v = kv(m3.body, l); v.parentNode.classList.add("vrow"); return v; };
+  F.jur = jrow("AUTHORITY");
+  const cr = jrow("CRIMESTAT"), crime = el("span", "crime"), sk = el("span", "skews"); F.crime = el("span", "num");
+  for (let i = 0; i < 5; i++) sk.append(el("i"));
+  crime.append(sk, F.crime); cr.replaceWith(crime); F.crimeBoxes = [...sk.children];
+  F.uec = jrow("UEC"); F.seat = jrow("SEAT / ROLE");
 
-  const m4 = mfd(root, "flex", "MISSION", ""); F.m4 = m4; F.mission = mkMission(m4);
-  F.haul = mkHaulPanel(root, "440px");   // after MISSION while a cargo contract is active
+  const m4 = mfd(root, "flex", "MISSION"); F.m4 = m4; F.mission = mkMission(m4);
+  F.haul = mkHaulPanel(root);   // replaces MISSION while a cargo contract is active
 })();
 
+
+/* ---------- haul route (planner developed on another branch; `result` stays null here) ---------- */
+const haulRoute = { result: null };
+// The ONE mapping from a POST /api/haul/route answer to the station rows: fix field names here.
+function routeStops(result) {
+  return arr(result && result.stops).filter(s => s && s.place).map(s => {
+    const v = s.services || {}, known = x => typeof x === "boolean" ? x : null;
+    return { place: String(s.place), flightS: num(s.flight_s) ? s.flight_s : null, source: s.flight_source || "unavailable",
+      services: { flight: known(v.flight), hangar: known(v.hangar_cargo), external: known(v.external_cargo) } };
+  });
+}
+// Stations in visit order, each tagged with its first stop of the route; stations the route skips keep their order, at the end.
+function routeOrder(stations) {
+  const stops = routeStops(haulRoute.result);
+  if (!stops.length) return stations;
+  const at = s => { const i = stops.findIndex(x => normName(x.place) === normName(s.place)); return i < 0 ? null : { n: i + 1, ...stops[i] }; };
+  return stations.map(s => ({ ...s, stop: at(s) })).sort((a, b) => (a.stop ? a.stop.n : Infinity) - (b.stop ? b.stop.n : Infinity));
+}
+function flightTxt(stop) {
+  if (stop.source === "here" || stop.flightS === 0) return "here";
+  if (stop.flightS == null || stop.source === "unavailable") return "—";
+  const s = Math.round(stop.flightS), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return (stop.source === "reference" ? "~" : "") + (h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`);
+}
+const SERVICES = [   // [key, name, our own 24x24 line drawing]
+  ["flight", "Flight service", "M14.5 3.5a5 5 0 0 0-4.6 6.9L3.5 16.8a2.2 2.2 0 0 0 3.1 3.1l6.4-6.4a5 5 0 0 0 6.9-4.6l-3 2-3.4-1-1-3.4Z"],
+  ["hangar", "Hangar cargo", "M2.5 21V10L12 4l9.5 6v11M7 21v-7h10v7M7 17.5h10"],
+  ["external", "External cargo", "M5 21V3h15M5 8l5-5M16 3v8M12.5 11h7v5h-7ZM2 21h10"],
+];
+function serviceIcons(stop) {
+  const box = el("span", "svcs");
+  SERVICES.forEach(([key, name, d]) => {
+    const x = stop.services[key], w = el("span", "svc" + (x === true ? "" : x === false ? " off" : " unk")), s = sv("svg", { width: 22, height: 22, viewBox: "0 0 24 24", "aria-hidden": "true" });
+    s.innerHTML = `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+    w.setAttribute("role", "img"); w.setAttribute("aria-label", `${name}: ${x === true ? "available" : x === false ? "not available" : "unknown"}`); w.title = w.getAttribute("aria-label");
+    w.append(s); box.append(w);
+  });
+  return box;
+}
+function orderBadge(stop) { const b = el("span", "rord", String(stop.n)); b.setAttribute("aria-label", `Stop ${stop.n}`); return b; }
 
 /* ---------- HAUL data (snap.missions; stations from the backend, else derived from the legs) ---------- */
 const PALETTE = ["#5FF3FF", "#FFB23F", "#C8A6FF", "#3BE07F", "#FF7AB6", "#6FA8FF", "#E8E35F", "#FF8A5F"];   // one per contract, same everywhere
@@ -838,7 +1025,7 @@ function isHere(place) {                             // a location name of the p
   return !!p && (vals().location_hierarchy || []).some(h => { const n = normName(h); return n === p || n.includes(p); });
 }
 
-/* ---------- HAUL panel: 5th panel of both views while a cargo contract is active ---------- */
+/* ---------- HAUL panel: the last panel of both views while a cargo contract is active ---------- */
 let haulMode = (() => { try { return localStorage.getItem("scfm.haul.mode") === "contracts" ? "contracts" : "haul"; } catch (e) { return "haul"; } })();
 let focusManual = null, lastQt = null, hlC = null;   // screen-only state; hlC = the contract opened in CONTRACTS
 let idleTimer = null;
@@ -849,20 +1036,24 @@ function armIdle() {                                 // an opened contract close
 document.addEventListener("pointerdown", armIdle, true);
 function openContract(id) { hlC = id; armIdle(); render(); }
 function setHaulMode(m) { haulMode = m; try { localStorage.setItem("scfm.haul.mode", m); } catch (e) { /* storage off */ } render(); }
-function mkHaulPanel(root, width = "flex") {
-  const p = mfd(root, width, "HAUL", ""); p.sec.classList.add("hp"); p.sec.hidden = true;
+function mkHaulPanel(root) {
+  const p = mfd(root, "flex", "HAUL"); p.sec.classList.add("hp"); p.sec.hidden = true;
   p.title.remove(); p.sub.remove();
-  const tg = el("div", "tgl"), bH = el("button", "btn chf", "HAUL"), bC = el("button", "btn chf", "CONTRACTS");
+  const tg = el("div", "tgl"), bH = el("button", "btn", "HAUL"), bC = el("button", "btn", "CONTRACTS");
   [bH, bC].forEach(b => { b.type = "button"; tg.append(b); });
   bH.onclick = () => setHaulMode("haul"); bC.onclick = () => { if (haulMode === "contracts") hlC = null; setHaulMode("contracts"); };
   const cnt = el("div", "hcnt"), cn = el("span", "num"); cnt.append(cn, el("span", "lbl", "ACTIVE"));
-  const det = el("button", "btn chf det", "DETAILS"); det.type = "button"; det.onclick = openDetails;
+  const det = el("button", "btn det", "DETAILS"); det.type = "button"; det.onclick = openDetails;
   p.head.append(tg, cnt, det);
-  const hero = mkHero();
+  const hero = mkHero(); hero.word = true;
   const bar = el("div", "hbar"), msg = el("div", "note"), body = el("div", "hbody");
   msg.style.color = "var(--amber)";
-  p.sec.append(hero.row, bar, msg, body);
-  return { ...p, bH, bC, cn, hero, bar, msg, body, sig: "" };
+  // on foot only: the ship view shows the route fuel on the QUANTUM ring
+  const route = el("div", "hroute"), track = el("div", "track"), rKeep = el("i"), rNeed = el("i"), rText = el("span", "num");
+  rKeep.style.cssText = "left:0;background:var(--violet)"; rNeed.style.background = "repeating-linear-gradient(135deg,#C8A6FF 0 3px,#2A1F48 3px 7px)";
+  track.append(rKeep, rNeed); route.append(qtIco(24), el("span", "lbl", "QT FUEL"), track, rText); route.hidden = true;
+  p.body.append(hero.row, bar, route, msg, body);
+  return { ...p, bH, bC, cn, hero, bar, msg, body, route, rKeep, rNeed, rText, sig: "" };
 }
 function chips(s, qn) {
   const out = [];
@@ -889,7 +1080,6 @@ function sideCol(kind, items, total, shown) {        // LOAD (left) or UNLOAD (r
   h.append(ico(kind));
   if (total != null && items.length > 1) h.append(el("span", "num sidet", total));   // one line: its amount is the total
   c.append(h);
-  if (!items.length) { c.append(el("div", "none", "—")); return c; }
   items.slice(0, shown).forEach(x => c.append(matLine(x)));
   if (items.length > shown) c.append(el("div", "more", `+${items.length - shown} more`));
   return c;
@@ -898,11 +1088,14 @@ function focusCard(s, qn, manual, nRows, autoS) {
   const qt = qn && sameName(s.place, qn), here = isHere(s.place);
   const card = el("div", "fc" + (qt ? " qt" : here ? " here" : ""));
   const h = el("div", "fch");
-  h.append(...chips(s, qn), el("span", "disp sname grow", s.place));
+  h.append(...(s.stop ? [orderBadge(s.stop)] : []), ...chips(s, qn), el("span", "disp sname grow", s.place));
+  if (s.stop) h.append(el("span", "rtime fix", flightTxt(s.stop)), serviceIcons(s.stop));
   const sides = el("div", "sides");
-  sides.append(sideCol("load", s.pickups, loadTxt(s), nRows), sideCol("unload", s.deliveries, s.unloadN > 0 ? fmtScu(s.unloadN) : null, nRows));
+  if (s.pickups.length) sides.append(sideCol("load", s.pickups, loadTxt(s), nRows));       // an empty side gives its width to the other
+  if (s.deliveries.length) sides.append(sideCol("unload", s.deliveries, s.unloadN > 0 ? fmtScu(s.unloadN) : null, nRows));
+  sides.classList.toggle("one", sides.children.length < 2);
   if (manual) {                                      // back to the automatic focus (the quantum target when one is set)
-    const b = el("button", "btn chf qtb fcback", qn ? "⌖ QT" : "⌖ AUTO"); b.type = "button";
+    const b = el("button", "btn qtb fcback", qn ? "⌖ QT" : "⌖ AUTO"); b.type = "button";
     b.setAttribute("aria-label", autoS ? `Focus ${qn ? "the quantum target" : "automatically"}: ${autoS.place}` : "Back to automatic focus");
     b.onclick = () => { focusManual = null; render(); };
     h.append(b);
@@ -912,7 +1105,13 @@ function focusCard(s, qn, manual, nRows, autoS) {
 }
 function stationRow(s, qn, autoS, D) {
   const r = el("button", "srow"); r.type = "button";
-  r.append(...chips(s, qn), el("span", "sname grow", s.place), totals(s));
+  const name = [...chips(s, qn), el("span", "sname grow", s.place), totals(s)];
+  if (!s.stop) r.append(...name);
+  else {                                             // route result: order, name and totals over flight time and services
+    r.classList.add("routed");
+    const l1 = el("span", "rline"), l2 = el("span", "rline");
+    l1.append(orderBadge(s.stop), ...name); l2.append(el("span", "rtime", flightTxt(s.stop)), serviceIcons(s.stop)); r.append(l1, l2);
+  }
   if (hlC && s.mids.includes(hlC)) { const i = D.active.findIndex(c => c.id === hlC); r.style.boxShadow = `inset 0 0 0 2px ${colorOf(D.active[i], i)}`; }
   r.onclick = () => { focusManual = autoS && s.place === autoS.place ? null : s.place; render(); };
   return r;
@@ -921,28 +1120,35 @@ function autoFocus(st, qn) {                         // quantum target, else the
   if (qn) { const s = st.find(s => sameName(s.place, qn)); if (s) return s; }
   return st.find(s => isHere(s.place)) || st[0] || null;
 }
-function haulBody(P, D, qn) {
-  const st = D.stations, un = D.unplaced, body = P.body;
-  body.className = "hbody";
+function miniRow(c, ci) {                           // HAUL mode: an active contract, tap to open it in CONTRACTS
+  const r = el("button", "mini"); r.type = "button"; r.style.setProperty("--lc", colorOf(c, ci)); r.title = c.title || "";
+  const d = dot(colorOf(c, ci)); r.append(d, el("span", "grow", shortTitle(c)), sizeTag(c), toUnload(c));
+  r.onclick = () => { setHaulMode("contracts"); openContract(c.id); };
+  return r;
+}
+function haulBody(P, D, qn) {                         // two columns: focus card + contracts, then the other stations
+  const st = routeOrder(D.stations), un = D.unplaced, body = P.body;
+  body.className = "hbody two";
+  const left = el("div"), right = el("div"), list = el("div", "clist");
+  body.replaceChildren(left, right);
+  const rows = D.active.map(miniRow);
+  const drawList = n => list.replaceChildren(...rows.slice(0, n), ...(rows.length > n ? [el("div", "more", `+${rows.length - n} more`)] : []));
+  const fitList = () => { let n = rows.length; drawList(n); while (n > 0 && overflows(left)) drawList(--n); };
   // Pickups whose station the game does not give stay in the CONTRACTS view only: here they
   // would cost a full row without telling the pilot where to go.
-  if (!st.length) { body.replaceChildren(el("div", "note", un.length ? "Loads pending · station not given (see CONTRACTS)" : "Nothing left to load or unload")); return; }
+  if (!st.length) { left.append(el("div", "note", un.length ? "Loads pending · station not given (see CONTRACTS)" : "Nothing left to load or unload"), list); fitList(); return; }
   const autoS = autoFocus(st, qn), man = focusManual ? st.find(s => s.place === focusManual) : null;
   if (focusManual && !man) focusManual = null;
   const f = man || autoS, others = st.filter(s => s !== f);
-  const L = { f: f ? Math.max(f.pickups.length, f.deliveries.length) : 0, o: others.length };
-  const draw = () => {
-    const nodes = [];
-    if (f) nodes.push(focusCard(f, qn, !!man && man !== autoS, L.f, autoS));
-    others.slice(0, L.o).forEach(s => nodes.push(stationRow(s, qn, autoS, D)));
-    if (others.length > L.o) nodes.push(el("div", "more", `+${others.length - L.o} more station${others.length - L.o > 1 ? "s" : ""}`));
-    body.replaceChildren(...nodes);
-  };
-  // Keep 4 stations in view (focus + 3) before trimming further; material lines go first.
-  const steps = [() => L.f > 3 && L.f--, () => L.o > 3 && L.o--, () => L.f > 2 && L.f--, () => L.o > 2 && L.o--,
-                 () => L.o > 0 && L.o--, () => L.f > 1 && L.f--];
-  draw();
-  while (overflows(body) && steps.find(fn => fn())) draw();
+  let lines = Math.max(f.pickups.length, f.deliveries.length), shown = others.length;
+  const drawCard = () => { left.replaceChildren(focusCard(f, qn, !!man && man !== autoS, lines, autoS), list); drawList(Math.min(1, rows.length)); };
+  drawCard();                                        // material lines go first, so one contract row always stays
+  while (lines > 1 && overflows(left)) { lines--; drawCard(); }
+  fitList();
+  const drawOthers = () => right.replaceChildren(...others.slice(0, shown).map(s => stationRow(s, qn, autoS, D)),
+    ...(others.length > shown ? [el("div", "more", `+${others.length - shown} more station${others.length - shown > 1 ? "s" : ""}`)] : []));
+  drawOthers();
+  while (shown > 0 && overflows(right)) { shown--; drawOthers(); }
 }
 function endedGlyph(e) { return e.status === "complete" ? ["✓", "var(--green)"] : e.status === "failed" ? ["✕", "var(--red)"] : ["⊘", "var(--amber)"]; }
 function shortTitle(c) {                             // the parsed rank and size are shown as their own fields
@@ -981,12 +1187,12 @@ function endedRow(e) {
 }
 function contractDetail(P, c, ci, D) {
   const body = P.body, old = body.querySelector(".legs"), top = old && old.dataset.id === String(c.id) ? old.scrollTop : 0;
-  const back = el("button", "btn chf back", "◂ ALL CONTRACTS"); back.type = "button"; back.onclick = () => openContract(null);
+  const back = el("button", "btn back", "◂ ALL CONTRACTS"); back.type = "button"; back.onclick = () => openContract(null);
   const head = el("div", "chead"), t = contractTitle(c), right = el("span", "tot"), gv = el("span", "lmat", giverLine(c) || "—");
   t.insertBefore(gv, t.children[1] || null);
   right.append(sizeTag(c), reward(c)); head.append(t, right);
   const legs = el("div", "legs"); legs.dataset.id = String(c.id); legs.style.setProperty("--lc", colorOf(c, ci));
-  const focus = st => !st.place ? null : () => { const s = D.stations.find(x => sameName(x.place, st.place)), autoS = autoFocus(D.stations, qtName());
+  const focus = st => !st.place ? null : () => { const order = routeOrder(D.stations), s = order.find(x => sameName(x.place, st.place)), autoS = autoFocus(order, qtName());
     focusManual = s && s !== autoS ? s.place : null; setHaulMode("haul"); };
   legs.append(...legNodes(c, D, { onStation: focus, onLine: () => null }));
   body.className = "hbody";
@@ -1000,7 +1206,8 @@ function contractsBody(P, D) {
   body.className = "hbody list";
   const rows = D.active.map(contractRow);
   body.replaceChildren(...(rows.length ? rows : [el("div", "note", "No active contracts")]));
-  if (overflows(body)) body.classList.add("scroll");  // only past the game's cap of 10: never hide a contract
+  if (overflows(body)) body.classList.add("cols");    // the game's cap of 10 must show without scrolling: two columns
+  if (overflows(body)) body.classList.add("scroll");  // only past the cap: never hide a contract
   const recent = (D.ok ? arr(D.mi.ended) : []).filter(e => e && Date.now() - Date.parse(e.ended_at) < 600000)   // ended in the last 10 min
     .sort((a, b) => Date.parse(b.ended_at) - Date.parse(a.ended_at)).map(endedRow);
   body.append(...recent);                             // only the space the active rows leave: the oldest are dropped first
@@ -1009,7 +1216,8 @@ function contractsBody(P, D) {
 function renderHaulPanel(P) {
   const D = haulData(), qn = qtName();
   if (hlC && !D.active.some(c => c.id === hlC)) hlC = null;
-  const sig = JSON.stringify([D.mi, vals().location_hierarchy, qn, focusManual, haulMode, hlC, connected, P.sec.clientWidth, P.sec.clientHeight,
+  const route = autoView() === "on_foot" ? routeFuel() : null;
+  const sig = JSON.stringify([D.mi, route, haulRoute.result, vals().location_hierarchy, qn, focusManual, haulMode, hlC, connected, P.sec.clientWidth, P.sec.clientHeight,
     haulMode === "contracts" ? Math.floor(Date.now() / 30000) : 0]);
   if (sig === P.sig) return;                         // telemetry frames must not rebuild rows under a finger
   P.sig = sig;
@@ -1017,6 +1225,12 @@ function renderHaulPanel(P) {
   P.bH.setAttribute("aria-pressed", String(haulMode === "haul")); P.bC.setAttribute("aria-pressed", String(haulMode === "contracts"));
   P.cn.textContent = String(num(D.tot.contracts) ? D.tot.contracts : D.active.length);
   paintHero(P.hero, D, true);
+  P.route.hidden = !route;
+  if (route) {
+    const keep = Math.max(0, Math.min(100, route.left_percent));
+    P.rKeep.style.width = keep + "%"; P.rNeed.style.left = keep + "%"; P.rNeed.style.width = Math.max(0, Math.min(100 - keep, route.route_percent)) + "%";
+    P.rText.textContent = routeText(route); P.rText.style.color = route.left_percent < 0 ? "var(--red)" : "";
+  }
   P.msg.textContent = "Hold size unknown · set it in DETAILS";
   P.msg.hidden = D.capN != null || haulMode === "contracts";   // no spare line there: "used / —" already says it
   // hold bar: one segment per undelivered drop-off, coloured by contract; overflow striped red past a capacity marker
@@ -1041,10 +1255,10 @@ function armDetails() { clearTimeout(detailsTimer); detailsTimer = setTimeout(cl
 (function buildDetails() {
   const root = $("details");
   root.addEventListener("pointerdown", armDetails, true);
-  const m1 = mfd(root, "560px", "HAUL · DETAILS", "", "h1");
-  H.close = el("button", "btn chf keep", "✕ CLOSE"); H.close.type = "button"; H.close.style.padding = "0 18px"; H.close.onclick = closeDetails;
+  const m1 = mfd(root, "560px", "HAUL · DETAILS");
+  H.close = el("button", "btn keep", "✕ CLOSE"); H.close.type = "button"; H.close.style.cssText = "margin-left:auto;padding:0 18px"; H.close.onclick = closeDetails;
   m1.head.replaceChild(H.close, m1.sub);
-  H.hero = mkHero(); H.hero.word = true; H.hero.free.style.cssText = "font-size:60px;line-height:76px"; H.hero.used.style.fontSize = "28px";
+  H.hero = mkHero(); H.hero.word = true;
   H.bar = el("div"); H.bar.style.cssText = "display:flex;height:56px;flex:none;background:#10283A;position:relative;margin:4px 0";
   H.cap = mkCapacity();
   H.status = el("div", "note"); H.status.style.color = "var(--amber)";
@@ -1052,17 +1266,17 @@ function armDetails() { clearTimeout(detailsTimer); detailsTimer = setTimeout(cl
   H.earn = el("span", "num val fix"); H.earn.style.color = "var(--green)"; H.earn.style.fontSize = "26px";
   sh.append(el("span", "lbl grow", "SESSION · EARNED"), H.earn);
   H.ended = el("div", "hcol"); H.ended.style.gap = "4px";
-  H.reset = el("button", "btn chf", "RESET"); H.reset.type = "button"; H.reset.setAttribute("aria-label", "Reset mission tracking");
+  H.reset = el("button", "btn", "RESET"); H.reset.type = "button"; H.reset.setAttribute("aria-label", "Reset mission tracking");
   H.reset.onclick = async () => {
     if (H.reset.dataset.arm !== "1") { H.reset.dataset.arm = "1"; H.reset.textContent = "CONFIRM RESET"; H.reset.style.cssText += ";background:#33230A;color:#FFD08A;box-shadow:inset 0 0 0 1px var(--amber)";
       resetTimer = setTimeout(disarmReset, 5000); return; }
     disarmReset();
     try { await postJson("/api/missions/reset", {}); selIds = []; focusManual = null; hlC = null; toast("Mission tracking reset"); render(); } catch (e) { toast(`Reset failed: ${e.message}`, true); }
   };
-  m1.sec.append(H.hero.row, H.bar, H.cap.row, H.status, sh, H.ended, H.reset);
-  H.m2 = mfd(root, "flex", "CONTRACTS", "");
+  m1.body.append(H.hero.row, H.bar, H.cap.row, H.status, sh, H.ended, H.reset);
+  H.m2 = mfd(root, "flex", "CONTRACTS");
   const two = el("div"); two.style.cssText = "display:flex;gap:12px;flex:1;min-height:0";
-  H.cols = [el("div", "hcol"), el("div", "hcol"), el("div", "hcol")]; two.append(...H.cols); H.m2.sec.append(two);
+  H.cols = [el("div", "hcol"), el("div", "hcol"), el("div", "hcol")]; two.append(...H.cols); H.m2.body.append(two);
 })();
 function disarmReset() { clearTimeout(resetTimer); H.reset.dataset.arm = ""; H.reset.textContent = "RESET"; H.reset.style.background = H.reset.style.color = H.reset.style.boxShadow = ""; }
 const isSel = ids => ids.some(id => selIds.includes(id));
@@ -1228,7 +1442,7 @@ function renderDetails() {
   if (okLog && !ended.length) H.ended.append(emptyNote("No contract ended yet"));
   ended.slice(0, 5).forEach(e => {
     const st = endedGlyph(e), r = el("div", "hrow"); r.style.cssText = "height:40px;font-size:18px";
-    const g = el("b", "fix", st[0]); g.style.cssText = `width:18px;color:${st[1]};font-family:var(--mono)`; g.title = e.status || "";
+    const g = el("b", "fix", st[0]); g.style.cssText = `width:18px;color:${st[1]}`; g.title = e.status || "";
     g.setAttribute("aria-label", e.status || "");
     const w = el("span", "num fix", num(e.reward_auec) ? fmtAuec(e.reward_auec) : "—"); w.style.color = num(e.reward_auec) ? "var(--green)" : "var(--mute)"; w.style.fontSize = "22px";
     r.append(g, el("span", "grow", e.title || "—"), w); H.ended.append(r);
@@ -1239,23 +1453,25 @@ function renderDetails() {
   else if (!active.length) H.cols[0].append(emptyNote("No active contracts"));
   else pack(H.cols, active.map((c, i) => ({ size: legRows(c, D).length, build: k => contractCard(c, i, D, k) })), "contract");
 }
-
-/* ---------- view tabs ---------- */
-const tabs = el("div"); tabs.style.cssText = "display:flex;gap:6px";
-const tabBtns = [["ship", "SHIP"], ["on_foot", "ON FOOT"]].map(([id, l]) => {
-  const b = el("button", "btn chf tab", l); b.type = "button"; b.dataset.view = id;
-  b.onclick = () => { clearTimeout(peekTimer); if (id === autoView()) peek = null; else { peek = id; peekTimer = setTimeout(() => { peek = null; render(); }, 20000); } render(); };
-  tabs.append(b); return b;
-});
+/* ---------- trends (client side only): the last TREND_N samples, at most one per half second ---------- */
+const TREND = {}; let trendAt = 0;
+function sample() {
+  const now = Date.now();
+  if (now - trendAt < 500) return;
+  trendAt = now;
+  const v = vals(), ok = live();
+  [["speed", v.speed], ["altitude", v.altitude], ["radar_altitude", v.radar_altitude], ["vertical_speed", v.vertical_speed],
+   ["g_meter", v.g_meter && v.g_meter.current], ["heart_rate", v.heart_rate]].forEach(([k, x]) => {
+    const a = TREND[k] || (TREND[k] = []);
+    if (!ok || !Number.isFinite(x)) a.length = 0; else { a.push(x); if (a.length > TREND_N) a.shift(); }
+  });
+}
 
 /* ---------- render ---------- */
 function render() {
   const v = vals(), a = av(), q = snap.quantum || {};
   const ok = live(), link = connected ? (snap.link || "waiting") : "down";
-  const auto = autoView();
-  if (lastAuto !== null && auto !== lastAuto) { peek = null; clearTimeout(peekTimer); }
-  lastAuto = auto;
-  const view = shownView();
+  const view = autoView();
   const qn = qtName();
   if (qn && qn !== lastQt) focusManual = null;   // a new quantum target returns to automatic focus
   if (qn) lastQt = qn;
@@ -1264,27 +1480,23 @@ function render() {
   const [bt, bs] = BANNERS[link] || BANNERS.down;
   if (!ok) $("banner").replaceChildren(bt, ...(bs ? [el("small", null, bs)] : []));
   $("view-ship").hidden = view !== "ship"; $("view-foot").hidden = view !== "on_foot";
-  (view === "ship" ? S.slot1 : F.slot1).append(tabs);
-  tabBtns.forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.view === view)); b.title = peek ? "Peeking: returns to auto in 20 s" : ""; });
-  const linkTxt = ok ? "● LIVE" : "○ " + bt.toUpperCase(), linkCol = ok ? "var(--green)" : "var(--amber)";
-  if (view === "ship") renderShip(v, a, q, ok, linkTxt, linkCol); else renderFoot(v, linkTxt, linkCol);
-  const hp = view === "ship" ? S : F, on = haulActive();
-  S.m5.sec.hidden = on; hp.haul.sec.hidden = !on;
+  paintRail(v, view === "ship", ok, bt);
+  if (view === "ship") renderShip(v, a, q, ok); else renderFoot(v);
+  const hp = view === "ship" ? S : F, mp = view === "ship" ? S.m5 : F.m4, on = haulActive();
+  mp.sec.hidden = on; hp.haul.sec.hidden = !on;
   if (on) renderHaulPanel(hp.haul);
   const mi = snap.missions, lm = !mi ? (connected ? "Waiting for mission data" : "") : LOG_MSG[mi.status] || "";
-  const ms = (view === "ship" ? S.m5 : F.m4).sub; ms.textContent = lm; ms.style.color = "var(--amber)";
+  mp.sub.textContent = lm; mp.sub.style.color = "var(--amber)";
   if (!$("details").hidden) renderDetails();
 }
-function renderShip(v, a, q, ok, linkTxt, linkCol) {
-  const sysOn = POWER.filter(([, k]) => v[k] === true).length;
-  S.m2.sub.textContent = ok ? `${linkTxt} · ${sysOn}/${POWER.length} ON` : linkTxt; S.m2.sub.style.color = linkCol;
-  S.m3.sub.textContent = v.heading == null ? "" : `HDG ${Math.round(v.heading)}°`;
+function renderShip(v, a, q, ok) {
   MASTER.forEach(([, value, action], i) => paint(S.masterBtns[i], { pressed: v.master_mode == null ? null : v.master_mode === value,
     enabled: canPress(action), label: action ? undefined : "Stealth master mode (read only)" }));
   OPERATOR.forEach(([l, value, action], i) => paint(S.operBtns[i], { pressed: v.operator_mode == null ? null : v.operator_mode === value,
     enabled: canPress(action), label: `Operator mode ${l}` }));
-  const om = OPERATOR.find(([, value]) => value === v.operator_mode);
-  show(S.opLabel, "operator_mode", v.operator_mode == null ? null : om ? om[0] : String(v.operator_mode).replaceAll("_", " "));
+  // the pressed button names the mode; text only for a mode without a button, or unknown
+  const known = OPERATOR.some(([, value]) => value === v.operator_mode);
+  show(S.opLabel, "operator_mode", known ? "" : v.operator_mode == null ? null : String(v.operator_mode).replaceAll("_", " "));
   const hull = HULLS[snap.cargo?.hull] ? snap.cargo.hull : "generic";
   if (S.hull.dataset.hull !== hull) {
     S.hull.dataset.hull = hull; S.hull.setAttribute("d", HULLS[hull]);
@@ -1292,98 +1504,81 @@ function renderShip(v, a, q, ok, linkTxt, linkCol) {
     S.hull.ownerSVGElement.setAttribute("aria-label", "Shields by face" + (hull === "generic" ? "" : `, ${words}`));
   }
   const faces = v.shield_faces || [];
-  S.faces.forEach(p => {   // 4 faces: Front, Back, Left, Right
-    const r = faces.length === 4 ? faces[+p.dataset.face] : null;
-    p.style.opacity = r == null ? .15 : .35 + .65 * r; p.setAttribute("stroke", r != null && r < .5 ? "#FFB23F" : "#5FF3FF");
+  S.faces.forEach(({ p, mid, i }) => {   // arc length = face level, amber under 50%
+    const x = faces.length === 4 ? Math.max(0, Math.min(1, faces[i])) : 0, col = x < .5 ? COL.amber : COL.cyan;
+    p.setAttribute("d", arcD(106, S.faceR, mid - 38 * x, mid + 38 * x)); p.setAttribute("stroke", col); glow(p, col + "99");
   });
-  S.shieldVals.forEach((n, i) => { show(n, "shield_faces", faces.length === 4 ? pct(faces[i]) : null, "%"); n.style.color = faces.length === 4 && faces[i] < .5 ? "var(--amber)" : ""; });
+  S.shieldVals.forEach((n, i) => { show(n, "shield_faces", faces.length === 4 ? pct(faces[i]) : null, "%"); n.style.color = faces.length !== 4 ? "" : faces[i] < .5 ? "var(--amber)" : "var(--cyan)"; });
   show(S.shieldTotal, "shield_level", pct(v.shield_level), "%");
-  S.gauges.forEach(g => { show(g.v, g.k, pct(v[g.k]), "%"); g.s.set(v[g.k]); });
-  idPaint(S.id, v);
+  const route = routeFuel();
+  S.gauges.forEach(g => g.g.set(v[g.k] ?? null, g.col, isNA(g.k), g.k === "quantum_fuel" && route ? Math.max(0, route.left_percent) / 100 : null));
+  S.route.hidden = !route;
+  if (route) { S.route.textContent = routeText(route); S.route.style.color = route.left_percent < 0 ? "var(--red)" : ""; }
 
   const RO_TEXT = " (read only: the game has no action for it)";
   POWER.forEach(([l, key, action], i) => {
     const b = S.powerBtns[i], on = v[key], na = isNA(key);
     paint(b, { pressed: on, enabled: canPress(action), label: `${l} power${action ? "" : RO_TEXT}` });
     b.title = action ? "" : l + " power" + RO_TEXT;
-    b.children[0].style.background = na || on == null ? "var(--mute)" : on ? "var(--green)" : "var(--red)";
-    b.children[0].style.boxShadow = on == null || na ? "none" : `0 0 10px ${on ? "var(--green)" : "var(--red)"}`;
-    b.children[2].textContent = (na ? "n/a" : on == null ? "—" : on ? "ON" : "OFF") + (action ? "" : " · RO");
+    b.children[0].className = na || on == null ? "" : on ? "on" : "offl";
+    b.children[2].textContent = na ? "n/a" : on == null ? "—" : on ? "On" : "Off";
   });
-  show(S.boostState, "boost_engaged", v.boost_engaged == null ? null : v.boost_engaged ? "ENGAGED" : "READY");
-  show(S.boostVal, "boost_reserves", pct(v.boost_reserves), "%"); S.boostSegs.set(v.boost_reserves);
+  S.boost.set(v.boost_reserves ?? null, COL.amber, isNA("boost_reserves"));
+  show(S.boostState, "boost_engaged", v.boost_engaged == null ? null : v.boost_engaged ? "Engaged" : "Ready");
   PAGES.forEach(([id], i) => { S.pageBtns[i].setAttribute("aria-pressed", String(snap.page === id)); S.pageBtns[i].disabled = !connected; });
   paintLeds(S.leds);
 
-  const km = m => Math.abs(m) >= 1000 ? (m / 1000).toFixed(1) + " km" : m.toFixed(0) + " m", spd = v.speed;
-  show(S.flightVals[0], "speed", spd == null ? null : spd >= 1000 ? (spd / 1000).toFixed(1) + " km/s" : spd.toFixed(0) + " m/s");
-  show(S.flightVals[1], "altitude", v.altitude == null ? null : km(v.altitude));
-  show(S.flightVals[2], "radar_altitude", v.radar_altitude == null ? null : km(v.radar_altitude));
-  show(S.flightVals[3], "vertical_speed", v.vertical_speed == null ? null : (v.vertical_speed > 0 ? "+" : "") + v.vertical_speed.toFixed(0) + " m/s");
-  show(S.flightVals[4], "g_meter", v.g_meter ? v.g_meter.current.toFixed(1) + " g" : null);
-  show(S.flightVals[5], "heading", v.heading == null ? null : Math.round(v.heading) + "°");
-  S.tape.replaceChildren();
-  if (v.heading != null) {
-    const h = Math.round(v.heading);
-    [-30, -20, -10, 0, 10, 20, 30].forEach(d => { const n = el("span", null, String(((h + d) % 360 + 360) % 360)); if (d === 0) { n.style.color = "var(--cyan)"; n.style.fontSize = "22px"; } S.tape.append(n); });
-    const tick = el("span"); tick.style.cssText = "position:absolute;left:calc(50% - 7px);top:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:9px solid var(--cyan)"; S.tape.append(tick);
-    S.tape.setAttribute("aria-label", `Heading ${h}°`);
-  } else S.tape.setAttribute("aria-label", "Heading unknown");
+  const spd = v.speed;
+  const dist = m => m == null ? [null] : Math.abs(m) >= 10000 ? [(m / 1000).toFixed(1), "km"] : [Math.round(m).toLocaleString("en-US"), "m"];
+  const put = (key, [text, unit], minSpan) => { const t = S.flight[key]; valueUnit(t.v, text, isNA(key), unit || ""); t.trend(TREND[key] || [], minSpan); };
+  put("speed", spd == null ? [null] : spd >= 1000 ? [(spd / 1000).toFixed(1), "km/s"] : [spd.toFixed(0), "m/s"], 20);
+  put("altitude", dist(v.altitude), 50);
+  put("radar_altitude", dist(v.radar_altitude), 50);
+  put("vertical_speed", v.vertical_speed == null ? [null] : [(v.vertical_speed > 0 ? "+" : "") + v.vertical_speed.toFixed(0), "m/s"], 10);
+  put("g_meter", v.g_meter ? [v.g_meter.current.toFixed(1), "g"] : [null], 1);
+  const h = v.heading == null ? null : Math.round(v.heading), hsig = `${h}|${isNA("heading")}`;
+  if (S.tape.dataset.sig !== hsig) {
+    S.tape.dataset.sig = hsig; S.tape.innerHTML = headingSvg(h, isNA("heading"));
+    S.tape.setAttribute("aria-label", h == null ? "Heading unknown" : `Heading ${h}°`);
+  }
   renderQuantum(q, ok);
 
   let warn = 0;
   ANN.forEach(([k, name], i) => {
-    const [d, b, t] = S.annNodes[i], s = (v.annunciators || {})[k], unsup = (a.annunciators || {})[k] === "unsupported";
+    const [d, t] = S.annNodes[i], s = (v.annunciators || {})[k], unsup = (a.annunciators || {})[k] === "unsupported";
     const major = s && s.startsWith("MAJOR"), minor = s && s.startsWith("MINOR"), off = s === "OFF";
     if (major || minor) warn++;
-    const color = unsup || s == null ? "#3E6676" : major ? "#FF4D4D" : minor ? "#FFB23F" : off ? "#2E4A57" : "#3BE07F";
-    d.style.background = major ? "#3A0E10" : minor ? "#33230A" : off || unsup || s == null ? "#08131B" : "#0A1F17";
-    d.style.boxShadow = `inset 0 0 0 1px ${color}` + (major || minor ? `, 0 0 16px ${color}55` : "");
-    b.style.color = color; b.style.textShadow = off || unsup || s == null ? "none" : `0 0 8px ${color}`;
+    d.className = "lamp" + (unsup || s == null || off ? "" : major ? " rd" : minor ? " am" : "");   // nominal stays dark, like a real caution panel
     d.classList.toggle("flash", !!s && s.endsWith("FLASHING"));
-    t.textContent = unsup ? "n/a" : s == null ? "—" : off ? "OFF" : major ? "MAJOR" : minor ? "MINOR" : "NOMINAL";
-    d.setAttribute("aria-label", `${name} ${t.textContent}`);
+    const word = unsup ? "n/a" : s == null ? "—" : off ? "OFF" : major ? "MAJOR" : minor ? "MINOR" : "NOMINAL";
+    t.textContent = word === "NOMINAL" ? "" : word;          // a dark lamp says it
+    d.setAttribute("aria-label", `${name} ${word}`);
   });
-  S.cw.textContent = ok ? (warn ? warn + " ACTIVE" : "ALL CLEAR") : "";
+  S.cw.hidden = !ok;
+  S.cw.textContent = warn ? String(warn) : "CLEAR";
+  S.cw.setAttribute("aria-label", warn ? `${warn} caution${warn > 1 ? "s" : ""} active` : "All clear");
   S.cw.style.color = warn ? "var(--amber)" : "var(--green)";
-  CONTROLS.forEach(([l, action, key, pressed, text], i) => {
-    paint(S.ctlBtns[i], { pressed: pressed ? pressed(v) : null, enabled: canPress(action), label: l, state: key && isNA(key) ? "n/a" : text(v) });
-  });
   paintHold(S.hold);
   paintMission(S.mission);
 }
-function renderFoot(v, linkTxt, linkCol) {
+function renderFoot(v) {
   const alerts = paintFields(F.vitals); paintFields(F.env);
   F.alert.hidden = !alerts.length;
   F.alert.classList.toggle("crit", alerts.some(a => a.state === "crit"));
   const alertText = alerts.map(a => a.text).join(" · ");
-  if (F.alert.textContent !== alertText) F.alert.textContent = alertText;
-  show(F.pilot, "player_name", v.player_name);
-  show(F.crime, "crime_stat", v.crime_stat == null ? null : `${v.crime_stat}` + (v.crime_stat === 0 ? " · CLEAN" : ""));
-  F.crime.style.color = v.crime_stat === 0 ? "var(--green)" : v.crime_stat > 0 ? "var(--red)" : "";
-  show(F.uec, "uec_balance", num(v.uec_balance) ? v.uec_balance.toLocaleString("en-US") + " aUEC" : null);
-  show(F.state, "locomotion", v.locomotion == null ? null : String(v.locomotion).replaceAll("_", " "));
-  show(F.seat, "seat_name", [v.seat_name, v.crew_role && String(v.crew_role).replaceAll("_", " ")].filter(Boolean).join(" · ") || null);
+  if (F.alertText.textContent !== alertText) F.alertText.textContent = alertText;
+  F.heartTrend(TREND.heart_rate || [], 20);
+  const arm = v.armistice_zone, armNA = isNA("armistice_zone");
+  F.arm.textContent = armNA ? "ARMISTICE n/a" : arm == null ? "ARMISTICE —" : arm ? "ARMISTICE" : "NO ARMISTICE";
+  F.arm.className = "lamp airlamp" + (arm && !armNA ? " gn" : "");
   show(F.jur, "jurisdiction", v.jurisdiction);
-  show(F.arm, "armistice_zone", v.armistice_zone == null ? null : v.armistice_zone ? "IN ZONE" : "NO");
-  F.arm.style.color = v.armistice_zone ? "var(--green)" : "";
-  const loc = v.location_hierarchy || [];
-  show(F.place, "location_hierarchy", loc.length ? loc[loc.length - 1] : null);
-  F.path.textContent = loc.join(" › ");
-  F.m3.sub.textContent = linkTxt; F.m3.sub.style.color = linkCol;
+  const cs = v.crime_stat;
+  show(F.crime, "crime_stat", cs == null ? null : cs === 0 ? "CLEAN" : String(cs));
+  F.crime.style.color = cs === 0 ? "var(--green)" : cs > 0 ? "var(--red)" : "";
+  F.crimeBoxes.forEach((b, i) => { b.style.background = i < cs ? COL.red : ""; });
+  show(F.uec, "uec_balance", num(v.uec_balance) ? v.uec_balance.toLocaleString("en-US") : null);
+  show(F.seat, "seat_name", [v.seat_name, v.crew_role && String(v.crew_role).replaceAll("_", " ")].filter(Boolean).join(" · ") || null);
   paintMission(F.mission);
-}
-function idPaint(id, v) {
-  show(id.name, "player_name", v.player_name);
-  show(id.crime, "crime_stat", v.crime_stat == null ? null : `CS ${v.crime_stat}` + (v.crime_stat === 0 ? " · CLEAN" : ""));
-  id.crime.style.color = v.crime_stat === 0 ? "var(--green)" : v.crime_stat > 0 ? "var(--red)" : "";
-  // The vehicle is the ship panel's title (the SHIP tab already says which view this is), so not repeated here.
-  const veh = [v.vehicle_manufacturer, v.vehicle_name].filter(Boolean).join(" ");
-  S.m1.title.textContent = veh ? veh.toUpperCase() : "—"; S.m1.title.title = veh;
-  const where = [(v.location_hierarchy || []).join(" › "), v.jurisdiction].filter(Boolean).join(" · ");
-  id.loc.replaceChildren(where || "—");
-  if (v.armistice_zone) { const z = el("span", null, " · ARMISTICE"); z.style.color = "var(--green)"; id.loc.append(z); }
-  id.loc.classList.toggle("na", isNA("location_hierarchy"));
 }
 function paintLeds(l) {
   const byPos = Object.fromEntries(Object.values(snap.leds || {}).map(x => [x.position, x]));
@@ -1398,10 +1593,8 @@ function renderQuantum(q, ok) {
   const qa = q.availability || {}, na = k => qa[k] === "unsupported";
   const st = ok && q.status === "live" ? q.state : null;
   Q.pill.textContent = q.status === "unsupported" ? "n/a" : states[st] || "—";
-  const col = { IDLE: "#3BE07F", ALIGNING: "#FFB23F", TRAVELING: "#C8A6FF" }[st] || "#6FA4B3";
-  Q.pill.style.background = col; Q.pill.style.boxShadow = `0 0 14px ${col}`;
+  Q.pill.style.color = { IDLE: COL.green, ALIGNING: COL.amber, TRAVELING: COL.violet }[st] || "var(--dim)";
   Q.pill.classList.toggle("flash", st === "ALIGNING");
-  Q.box.classList.toggle("active", st === "ALIGNING" || st === "TRAVELING");
   const get = k => ok ? q[k] : null;
   const set = (node, k, text) => { node.classList.toggle("na", na(k)); node.textContent = na(k) ? "n/a" : text == null ? "—" : text; };
   const bar = (b, k, x) => { set(b.v, k, x == null ? null : x + "%"); b.f.style.width = (x ?? 0) + "%"; };
@@ -1409,24 +1602,14 @@ function renderQuantum(q, ok) {
   bar(Q.cal, "calibration_ratio", get("calibration_percent"));
   set(Q.dv, "destination", get("destination"));
   const p = get("progress_percent");
-  Q.qfill.setAttribute("stroke-dasharray", `${p ?? 0} 100`);
-  Q.svg.setAttribute("aria-label", p == null ? "Quantum route progress unknown" : `Quantum route progress ${p} percent`);
-  if (p == null) Q.qship.setAttribute("visibility", "hidden");
-  else {   // ship dot on the quadratic arc
-    const t = Math.max(0, Math.min(1, p / 100)), u = 1 - t;
-    Q.qship.setAttribute("cx", u * u * 14 + 2 * u * t * 308 + t * t * 602); Q.qship.setAttribute("cy", u * u * 74 + 2 * u * t * -18 + t * t * 74);
-    Q.qship.setAttribute("visibility", "visible");
-  }
   set(Q.eta, "eta_seconds", get("time_remaining"));
   set(Q.dist, "remaining_distance_m", get("distance_remaining"));
   set(Q.pc, "progress", p == null ? null : p + "%");
-  const f = get("fuel_percent"); set(Q.fuel, "fuel", f == null ? null : f + "%");
   const md = snap.missions && snap.missions.status === "ok" ? snap.missions.destination : null;
-  Q.unl.hidden = !md || !num(md.scu);
+  Q.unl.hidden = !md || !num(md.scu) || haulActive();   // with a cargo contract the HAUL panel shows it
   if (md && num(md.scu)) {   // unload icon + amount, no unit text
-    const n = new Set((md.items || []).map(i => i.mission_id)).size || (md.items || []).length, v = el("span", "num", fmtScu(md.scu));
-    v.style.cssText = "font-size:22px;color:#9CF0C3";
-    Q.unl.replaceChildren(ico("unload"), v, el("span", null, "to unload here" + (n ? ` · ${n} contract${n > 1 ? "s" : ""}` : "")));
+    const n = new Set((md.items || []).map(i => i.mission_id)).size || (md.items || []).length;
+    Q.unl.replaceChildren(ico("unload"), el("span", "num", fmtScu(md.scu)), el("span", null, "to unload here" + (n ? ` · ${n} contract${n > 1 ? "s" : ""}` : "")));
   }
   Q.engage.disabled = !canPress("v_toggle_qdrive_engagement");
   Q.engage.textContent = st === "TRAVELING" || st === "ALIGNING" ? "DISENGAGE" : "ENGAGE QT";
@@ -1442,7 +1625,7 @@ setInterval(() => { if (!document.hidden) { paintCountdown(S.mission); paintCoun
 const es = new EventSource("/api/events");   // same stream as the status page
 es.onopen = () => { connected = true; render(); };
 es.onerror = () => { connected = false; render(); };
-es.onmessage = ev => { snap = JSON.parse(ev.data); render(); };
+es.onmessage = ev => { snap = JSON.parse(ev.data); sample(); render(); };
 render();
 </script>
 </body>
