@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="anvl-crucible-title">
+  <title id="anvl-crucible-title">Crucible — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/anvl-crucible/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 63 121 63 124 66 124 91 128 94 128 105 121 109 120 121 124 132 119 137 112 128 107
+    126 100 131 93 126 88 128 81 137 76 132 80 121 79 109 72 105 72 94 76 91 76 66 79 63Z M84
+    67H116V97H84Z"/>
+</svg>

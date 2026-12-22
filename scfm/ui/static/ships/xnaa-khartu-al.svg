@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="xnaa-khartu-al-title">
+  <title id="xnaa-khartu-al-title">Khartu-al — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/xnaa-khartu-al/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 63 105 70 110 85 125 96 137 120 135 127 128 125 120 113 110 107 111 120 109 129 100
+    136 91 129 89 120 90 107 80 113 72 125 65 127 63 120 75 96 90 85 95 70Z M100 72 105 88 100
+    103 95 88Z"/>
+</svg>

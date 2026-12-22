@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="misc-endeavor-title">
+  <title id="misc-endeavor-title">Endeavor — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/misc-endeavor/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 106 63 109 68 109 74 117 78 114 84 108 86 108 99 112 104 114 111 121 115 121 126
+    117 134 110 135 105 138 100 135 95 138 90 135 83 134 79 126 79 115 86 111 88 104 92 99 92
+    86 86 84 83 78 91 74 91 68 94 63Z M92 117H108V130H92Z"/>
+</svg>

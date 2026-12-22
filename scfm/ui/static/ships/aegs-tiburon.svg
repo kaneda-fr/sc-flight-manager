@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="aegs-tiburon-title">
+  <title id="aegs-tiburon-title">Tiburon — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/aegs-tiburon/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 109 66 113 78 120 84 122 91 117 97 117 108 120 114 118 126 113 129 110 137 100 136
+    90 137 87 129 82 126 80 114 83 108 83 97 78 91 80 84 87 78 91 66Z M95 75H105V86H95Z M100
+    92V127"/>
+</svg>

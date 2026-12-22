@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="krig-l-21-wolf-title">
+  <title id="krig-l-21-wolf-title">L-21 Wolf — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/krig-l-21-wolf/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62Q105 67 111 85L118 94 132 90 133 98 120 104 117 115 109 119 110 129 106 133 102 130
+    100 138 98 130 94 133 90 129 91 119 83 115 80 104 67 98 68 90 82 94 89 85Q95 67 100 62Z
+    M100 76Q105 84 104 93H96Q95 84 100 76Z"/>
+</svg>

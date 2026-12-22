@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="rsi-scorpius-antares-title">
+  <title id="rsi-scorpius-antares-title">Scorpius Antares — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/rsi-scorpius-antares/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 64 106 69 108 80 124 76 137 65 139 68 132 81 119 94 131 113 139 130 136 134 125 121
+    111 112 109 126 104 133 100 132 96 133 91 126 89 112 75 121 64 134 61 130 69 113 81 94 68
+    81 61 68 63 65 76 76 92 80 94 69Z M100 71 104 79V93H96V79Z M100 102A5 5 0 1 1 100 112A5 5
+    0 1 1 100 102Z"/>
+</svg>

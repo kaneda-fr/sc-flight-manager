@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="drak-cutlass-blue-title">
+  <title id="drak-cutlass-blue-title">Cutlass Blue — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/drak-cutlass-blue/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 63 106 68 107 79 120 81V74H124V96H120V89L110 88 116 113H119 L121 107H128L132
+    112V129L129 133H120L117 129H111L107 133H103L102 137 H98L97 133H93L89 129H83L80 133H71L68
+    129V112L72 107H79L81 113H84 L90 88 80 89V96H76V74H80V81L93 79 94 68Z M100 69 103
+    72V81H97V72Z M94 96H106V104H94Z"/>
+</svg>

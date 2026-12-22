@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="anvl-f8c-lightning-title">
+  <title id="anvl-f8c-lightning-title">F8C Lightning — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/anvl-f8c-lightning/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 108 64 112 76 115 85 131 101 133 116 126 129 119 130 115 134 109 134 106 139 100
+    135 94 139 91 134 85 134 81 130 74 129 67 116 69 101 85 85 88 76 92 64Z M100 69 105 84 100
+    97 95 84Z"/>
+</svg>

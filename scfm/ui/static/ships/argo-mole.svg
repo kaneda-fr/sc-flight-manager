@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="argo-mole-title">
+  <title id="argo-mole-title">MOLE — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/argo-mole/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 109 67 113 78 118 82 119 75 123 75 123 88 120 91 120 105 125 108 126 124 120 135
+    114 135 111 132 107 138 100 135 93 138 89 132 86 135 80 135 74 124 75 108 80 105 80 91 77
+    88 77 75 81 75 82 82 87 78 91 67Z M100 72A5 5 0 1 1 100 82A5 5 0 1 1 100 72Z M94
+    95H106V119H94Z"/>
+</svg>

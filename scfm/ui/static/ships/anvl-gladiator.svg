@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="anvl-gladiator-title">
+  <title id="anvl-gladiator-title">Gladiator — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/anvl-gladiator/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 106 66 109 84 115 89 135 108 135 114 123 111 118 109 119 121 126 130 122 134 115
+    128 109 137 105 135 100 138 95 135 91 137 85 128 78 134 74 130 81 121 82 109 77 111 65 114
+    65 108 85 89 91 84 94 66Z M100 75 105 87 102 97H98L95 87Z"/>
+</svg>

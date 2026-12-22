@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="anvl-legionnaire-title">
+  <title id="anvl-legionnaire-title">Legionnaire — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/anvl-legionnaire/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 109 62 117 66 123 74 128 74 128 85 124 86 120 104 115 107 116 117 127 120 127 132
+    120 136 113 131 108 134 100 134 92 134 87 131 80 136 73 132 73 120 84 117 85 107 80 104 76
+    86 72 85 72 74 77 74 83 66 91 62Z M94 64H106V91H94Z"/>
+</svg>

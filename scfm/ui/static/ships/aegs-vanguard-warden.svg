@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="aegs-vanguard-warden-title">
+  <title id="aegs-vanguard-warden-title">Vanguard Warden — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/aegs-vanguard-warden/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 106 67 110 83 117 84 121 95 135 114 133 117 122 110 116 102 117 119 122 128 118
+    132 112 129 109 137 100 133 91 137 88 129 82 132 78 128 83 119 84 102 78 110 67 117 65 114
+    79 95 83 84 90 83 94 67Z M100 69 105 79 100 93 95 79Z"/>
+</svg>

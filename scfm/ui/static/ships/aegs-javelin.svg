@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="aegs-javelin-title">
+  <title id="aegs-javelin-title">Javelin — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/aegs-javelin/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 73 105 70 108 62 112 62 113 77 115 84 115 106 122 116 123 128 116 128 114 137 107 137
+    106 129 100 129 94 129 93 137 86 137 84 128 77 128 78 116 85 106 85 84 87 77 88 62 92 62
+    95 70Z M96 84H104V109H96Z"/>
+</svg>

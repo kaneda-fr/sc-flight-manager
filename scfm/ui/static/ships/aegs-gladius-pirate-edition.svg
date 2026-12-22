@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="aegs-gladius-pirate-edition-title">
+  <title id="aegs-gladius-pirate-edition-title">Gladius Pirate Edition — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/aegs-gladius-pirate-edition/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 105 68 107 83 117 91 128 115 132 117 132 126 122 125 116 134 109 134 107 138 100
+    135 93 138 91 134 84 134 78 125 68 126 68 117 72 115 83 91 93 83 95 68Z M100 72 104 78 103
+    85H97L96 78Z"/>
+</svg>

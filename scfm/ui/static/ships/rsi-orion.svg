@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="rsi-orion-title">
+  <title id="rsi-orion-title">Orion — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/rsi-orion/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 106 67 106 79 113 82 115 88 115 111 110 114 110 120 115 122 115 134 110 138 104
+    135 100 137 96 135 90 138 85 134 85 122 90 120 90 114 85 111 85 88 87 82 94 79 94 67Z M85
+    92H115 M85 100H115 M87 108H113"/>
+</svg>

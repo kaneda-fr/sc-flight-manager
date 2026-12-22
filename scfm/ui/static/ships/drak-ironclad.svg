@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="drak-ironclad-title">
+  <title id="drak-ironclad-title">Ironclad — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/drak-ironclad/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 115 63 120 66 121 101 126 105 126 121 122 121 121 135 114 137 110 131 106 137 100
+    134 94 137 90 131 86 137 79 135 78 121 74 121 74 105 79 101 80 66 85 63Z M87
+    71H113V105H87Z"/>
+</svg>

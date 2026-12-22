@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="orig-85x-title">
+  <title id="orig-85x-title">85X — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/orig-85x/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 65 108 66 112 72 112 91 120 97 126 109 125 115 117 113 111 121 109 132 100 135 91 132
+    89 121 83 113 75 115 74 109 80 97 88 91 88 72 92 66Z M100 72Q110 72 109 84Q107 93 100
+    95Q93 93 91 84Q90 72 100 72Z"/>
+</svg>

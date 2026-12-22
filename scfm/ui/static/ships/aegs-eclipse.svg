@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="aegs-eclipse-title">
+  <title id="aegs-eclipse-title">Eclipse — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/aegs-eclipse/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 65 108 79 115 86 137 116 140 133 129 128 122 121 116 121 112 127 104 120 100 126 96
+    120 88 127 84 121 78 121 71 128 60 133 63 116 85 86 92 79Z M100 74 105 85 100 91 95 85Z"/>
+</svg>

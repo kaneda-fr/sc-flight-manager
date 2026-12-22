@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="rsi-constellation-mk-v-centaurus-title">
+  <title id="rsi-constellation-mk-v-centaurus-title">Constellation Mk V Centaurus — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/rsi-constellation-mk-v-centaurus/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 108 65 113 69 114 78 120 82 124 91 121 101 122 106 128 113 125 126 117 131 113 128
+    108 137 100 135 92 137 87 128 83 131 75 126 72 113 78 106 79 101 76 91 80 82 86 78 87 69
+    92 65Z M100 69 108 78 104 94H96L92 78Z"/>
+</svg>

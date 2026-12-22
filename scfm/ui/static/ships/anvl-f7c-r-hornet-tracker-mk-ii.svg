@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="anvl-f7c-r-hornet-tracker-mk-ii-title">
+  <title id="anvl-f7c-r-hornet-tracker-mk-ii-title">F7C-R Hornet Tracker Mk II — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/anvl-f7c-r-hornet-tracker-mk-ii/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 107 67 109 80 115 83 115 93 134 107 134 113 120 108 122 116 112 112 112 125 115
+    134 110 136 106 129 100 132 94 129 90 136 85 134 88 125 88 112 78 116 80 108 66 113 66 107
+    85 93 85 83 91 80 93 67Z M100 89A7 7 0 1 1 100 103A7 7 0 1 1 100 89Z M100 92V100 M96
+    96H104"/>
+</svg>

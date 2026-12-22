@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="espr-prowler-title">
+  <title id="espr-prowler-title">Prowler — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/espr-prowler/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 106 71 110 82 116 83 126 77 134 73 137 75 129 84 126 91 114 92 110 104 117 119 119
+    130 115 135 110 123 106 120 100 130 94 120 90 123 85 135 81 130 83 119 90 104 86 92 74 91
+    71 84 63 75 66 73 74 77 84 83 90 82 94 71Z M100 74 105 87 100 101 95 87Z"/>
+</svg>

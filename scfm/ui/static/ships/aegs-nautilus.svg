@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="aegs-nautilus-title">
+  <title id="aegs-nautilus-title">Nautilus — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/aegs-nautilus/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 105 68 113 75 117 83 120 83 125 97 124 107 131 127 129 133 120 126 114 132 108 137
+    100 134 92 137 86 132 80 126 71 133 69 127 76 107 75 97 80 83 83 83 87 75 95 68Z M100 79
+    105 94 104 124H96L95 94Z"/>
+</svg>

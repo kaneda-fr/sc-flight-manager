@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="vncl-scythe-title">
+  <title id="vncl-scythe-title">Scythe — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/vncl-scythe/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 68 106 77 109 90 114 93 120 79 123 64 130 67 136 79 136 96 126 111 113 114 113 126
+    107 135H96L90 126 87 113 77 105 71 91 75 87 81 101 90 103 93 83Z M100 82Q107 94 100 105Q93
+    94 100 82Z"/>
+</svg>

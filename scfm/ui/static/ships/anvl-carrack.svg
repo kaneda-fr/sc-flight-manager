@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="anvl-carrack-title">
+  <title id="anvl-carrack-title">Carrack — top view</title>
+  <!-- Visual reference: Weehamster / Star Citizen Wiki, https://starcitizen.tools/File:Carrack_in_space_-_Above.jpg -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M96 63H104L109 68 113 77 115 105 121 111 126 109V117L119 121 121 127 117 133 109
+    137H104L102 134H98L96 137H91L83 133 79 127 81 121 74 117 V109L79 111 85 105 87 77 91 68Z
+    M95 95 97 92H103L105 95V106L103 109H97L95 106Z"/>
+</svg>

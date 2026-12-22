@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="misc-starlancer-tac-title">
+  <title id="misc-starlancer-tac-title">Starlancer TAC — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/misc-starlancer-tac/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 107 63 112 71 113 84 117 88 124 84 127 86 127 110 122 112 122 123 118 133 110 138
+    100 138 90 138 82 133 78 123 78 112 73 110 73 86 76 84 83 88 87 84 88 71 93 63Z M100 83A5
+    5 0 1 1 100 93A5 5 0 1 1 100 83Z M93 101H107V120H93Z"/>
+</svg>

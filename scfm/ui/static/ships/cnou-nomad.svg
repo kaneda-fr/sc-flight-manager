@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="cnou-nomad-title">
+  <title id="cnou-nomad-title">Nomad — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/cnou-nomad/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 112 66 119 72 124 84 124 102 117 116 113 120 113 133 108 137 100 133 92 137 87 133
+    87 120 83 116 76 102 76 84 81 72 88 66Z M89 95 94 90H106L111 95V116H89Z"/>
+</svg>

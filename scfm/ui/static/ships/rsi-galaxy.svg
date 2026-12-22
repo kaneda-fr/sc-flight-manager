@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="rsi-galaxy-title">
+  <title id="rsi-galaxy-title">Galaxy — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/rsi-galaxy/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 106 67 111 74 119 88 124 99 126 113 127 131 123 135 118 131 111 135 106 138 100
+    135 94 138 89 135 82 131 77 135 73 131 74 113 76 99 81 88 89 74 94 67Z M93 91H107L111
+    102V120H89V102Z"/>
+</svg>

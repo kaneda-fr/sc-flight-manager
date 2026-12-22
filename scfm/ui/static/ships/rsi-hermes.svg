@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="rsi-hermes-title">
+  <title id="rsi-hermes-title">Hermes — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/rsi-hermes/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 63 110 65 117 78 119 94 119 108 124 107 127 102 130 103 130 122 124 128 117 126 112
+    135 100 137 88 135 83 126 76 128 70 122 70 103 73 102 76 107 81 108 81 94 83 78 90 65Z M91
+    83H109V111H91Z"/>
+</svg>

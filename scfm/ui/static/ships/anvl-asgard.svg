@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="anvl-asgard-title">
+  <title id="anvl-asgard-title">Asgard — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/anvl-asgard/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 110 65 115 72 120 72 120 66 125 66 125 79 118 79 118 87 129 91 129 97 121 96 116
+    101 117 110 126 112 125 123 120 123 120 137 114 137 113 126 107 129 100 128 93 129 87 126
+    86 137 80 137 80 123 75 123 74 112 83 110 84 101 79 96 71 97 71 91 82 87 82 79 75 79 75 66
+    80 66 80 72 85 72 90 65Z M100 77A6 6 0 1 1 100 89A6 6 0 1 1 100 77Z"/>
+</svg>

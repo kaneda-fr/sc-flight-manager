@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="50 50 100 100" role="img" aria-labelledby="rsi-bengal-title">
+  <title id="rsi-bengal-title">Bengal — top view</title>
+  <!-- Visual reference: FleetYards, https://fleetyards.net/ships/rsi-bengal/ -->
+  <path fill="none" stroke="#5FF3FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="
+    M100 62 109 63 109 80 112 87 116 92 117 103 123 106 123 124 118 126 115 134 107 138 104
+    135 100 136 96 135 93 138 85 134 82 126 77 124 77 106 83 103 84 92 88 87 91 80 91 63Z M95
+    66H105V95H95Z M92 109H108V129H92Z"/>
+</svg>
