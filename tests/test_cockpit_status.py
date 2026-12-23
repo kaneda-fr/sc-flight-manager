@@ -252,3 +252,35 @@ def test_countermeasure_stock_is_published_for_the_maintenance_screen():
     assert cockpit_status(ShipState(), None, "live")["values"]["decoys"] is None
     unsupported = cockpit_status(ShipState(decoys=UNSUPPORTED), None, "live")
     assert unsupported["availability"]["decoys"] == "unsupported"
+
+
+def _critical(ann, link="live", **state):
+    ship, cockpit = snapshot({"vehicle": {"state": {
+        "annunciators": {k: "ANNUNCIATOR_STATE_" + v for k, v in ann.items()}, **state}}})
+    return cockpit_status(ship, cockpit, link, 1.0)["critical"]
+
+
+def test_a_missile_warning_is_always_critical():
+    for level in ("MINOR_ON", "MINOR_FLASHING", "MAJOR_ON", "MAJOR_FLASHING"):
+        assert _critical({"misl": level}) == ["misl"]
+    assert _critical({"misl": "NOMINAL"}) == [] and _critical({"misl": "OFF"}) == []
+
+
+def test_a_hit_is_critical_once_a_shield_is_under_half():
+    hit = {"hit": "MINOR_FLASHING"}
+    assert _critical(hit, shields={"level": 0.9, "faces": [0.9, 0.9, 0.5, 0.9]}) == []
+    assert _critical(hit, shields={"level": 0.8, "faces": [0.49, 0.9, 0.9, 0.9]}) == ["hit"]
+    assert _critical(hit, shields={"level": 0.4}) == ["hit"]
+    assert _critical({"hit": "NOMINAL"}, shields={"level": 0.1}) == []
+
+
+def test_a_hit_with_the_shields_switched_off_is_critical():
+    assert _critical({"hit": "MINOR_ON"}, power={"shield_generators": False}) == ["hit"]
+
+
+def test_a_hit_with_no_shield_reading_keeps_the_games_own_level():
+    assert _critical({"hit": "MINOR_ON"}) == []
+
+
+def test_nothing_is_critical_without_a_live_link():
+    assert _critical({"misl": "MAJOR_ON", "hit": "MAJOR_ON"}, link="waiting") == []

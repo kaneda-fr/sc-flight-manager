@@ -1049,6 +1049,9 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 - **Caution lamps** (user, 2026-12-23: they must look like lights coming on): smoked glass, black at rest, lit from behind,
   amber for minor and red for major: a deep tint in the glass and a bright legend. A fully lit lens was too bright (user). Flashing turns the
   bulb off and on. No CLEAR pill or count, and no MINOR / MAJOR / OFF word on a lamp; "n/a" and "—" stay.
+- **Critical warnings are red** (user, 2026-12-23), whatever level the game gives: MISL always, because the telemetry has no
+  missile distance; HIT when any shield face or the overall level is under 50%, or the generators are off. With no shield
+  reading, HIT keeps the game's own level. Flashing stays the game's.
 - **Boost** (user, 2026-12-23: no live text on the metal): BOOST RESERVE is above its gauge like the other titles, and READY /
   ENGAGED is inside the dial, in the gap at the bottom of the scale. The title sits on the POWER CORE line, so POWER and the
   gauge are high in the panel, each centred over two of the switches below.

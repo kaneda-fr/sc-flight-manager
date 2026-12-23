@@ -14,6 +14,7 @@ from scfm.state.model import ShipState
 from scfm.state.tri import UNKNOWN, UNSUPPORTED, Known
 
 ANNUNCIATORS = ("pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl")
+SHIELD_LOW = 0.5            # under this, a hit is critical
 _FROM_SHIP = ("is_landed", "door_open", "gear", "transformation", "radar_altitude", "hydrogen_fuel",
               "quantum_fuel", "decoys", "noise")
 # CockpitState fields shown as-is; annunciators are assembled separately
@@ -78,6 +79,15 @@ def _scu_sum(stops) -> dict | None:
     return sums if any(sums.values()) else None
 
 
+def _critical(values: dict) -> list[str]:
+    """The warnings shown red whatever level the game gives them. A missile always: the telemetry has
+    no distance for it. A hit when a shield is under half, or switched off."""
+    lit = {a for a, s in values["annunciators"].items() if s and s.startswith(("MINOR", "MAJOR"))}
+    shields = [x for x in (values["shield_level"], *(values["shield_faces"] or ())) if x is not None]
+    bare = values["power_shield_generators"] is False or any(x < SHIELD_LOW for x in shields)
+    return [a for a in ("hit", "misl") if a in lit and (a == "misl" or bare)]
+
+
 def cockpit_status(ship: ShipState | None, cockpit: CockpitState | None, link: str,
                    received_at: float | None = None, mission_override: str | None = None) -> dict:
     ship, view = ship or ShipState(), cockpit or CockpitState()
@@ -97,4 +107,5 @@ def cockpit_status(ship: ShipState | None, cockpit: CockpitState | None, link: s
               "stale" if link == "waiting" else "disconnected" if not live else
               "unavailable" if cockpit is None else "live")
     return {"status": status, "values": values, "availability": availability,
+            "critical": _critical(values),
             "received_at": received_at if live else None}

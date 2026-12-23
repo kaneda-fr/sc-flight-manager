@@ -3196,10 +3196,10 @@ else {
 
   ANN.forEach(([k, name], i) => {
     const [d, t] = S.annNodes[i], s = (v.annunciators || {})[k], unsup = (a.annunciators || {})[k] === "unsupported";
-    const major = s && s.startsWith("MAJOR"), minor = s && s.startsWith("MINOR"), off = s === "OFF";
+    const major = s && s.startsWith("MAJOR") || ((snap.cockpit || {}).critical || []).includes(k), minor = s && s.startsWith("MINOR"), off = s === "OFF";
     d.className = "lamp" + (unsup || s == null || off ? "" : major ? " rd" : minor ? " am" : "");   // nominal stays dark, like a real caution panel
     d.classList.toggle("flash", !!s && s.endsWith("FLASHING"));
-    const word = unsup ? "n/a" : s == null ? "—" : off ? "OFF" : major ? "MAJOR" : minor ? "MINOR" : "NOMINAL";
+    const word = unsup ? "n/a" : s == null ? "—" : off ? "OFF" : major ? "CRITICAL" : minor ? "MINOR" : "NOMINAL";
     t.textContent = unsup || s == null ? word : "";          // the lamp says the rest: dark, amber (minor) or red (major)
     d.setAttribute("aria-label", `${name} ${word}`);
   });
