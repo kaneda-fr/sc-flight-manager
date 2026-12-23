@@ -20,6 +20,7 @@ from typing import NamedTuple
 
 from scfm.haul_route import _NAME_FIELDS, _PLACE_FIELDS, _name
 
+from . import boxes
 from .advice import (_EMPTY_STATUS, _NO_DEMAND_STATUS, HANDLING_SECONDS, MAX_AGE_DAYS, STALE_DAYS,
                      _age_days, _number, _place, _sale_room, site_key, terminals_at)
 
@@ -39,6 +40,7 @@ class Quote(NamedTuple):
     price: float
     limit: float            # stock, or room for a sale; inf = unknown
     age: float              # days
+    sizes: tuple | None = None          # box sizes of that row; None: unknown
 
 
 class Trade(NamedTuple):
@@ -49,6 +51,8 @@ class Trade(NamedTuple):
     price_buy: float
     price_sell: float
     age: float              # of the older price
+    sizes: tuple | None = None          # usable box sizes; None: any quantity
+    max_box: int | None = None          # the shop sells larger boxes than the sale takes
 
 
 @dataclass(frozen=True)
@@ -82,7 +86,8 @@ class Market:
             sells = self.sells[destination]
             found = [((s.price - b.price) / (b.price if by_roi else 1), goods, b, s)
                      for goods, b in self.buys[origin].items()
-                     if (s := sells.get(goods)) is not None and s.price > b.price]
+                     if (s := sells.get(goods)) is not None and s.price > b.price
+                     and boxes.usable(b.sizes, s.sizes) != ()]
             found.sort(key=lambda row: (-row[0], row[1]))
             del found[_PAIR_GOODS:]
             self._pairs[origin, destination, by_roi] = found
@@ -120,6 +125,7 @@ def build_market(prices: Sequence[dict], commodities: list[dict], terminals: lis
         can_sell = sell_price and room != 0 and row.get("status_sell") != _NO_DEMAND_STATUS
         if not (can_buy or can_sell):
             continue
+        sizes = boxes.parse(row.get("container_sizes"))
         key = sites[terminal["id"]]
         i = index.get(key)
         if i is None:
@@ -127,11 +133,11 @@ def build_market(prices: Sequence[dict], commodities: list[dict], terminals: lis
         if can_buy:
             kept = market.buys[i].get(name)
             if kept is None or buy_price < kept.price:
-                market.buys[i][name] = Quote(buy_price, stock, age)
+                market.buys[i][name] = Quote(buy_price, stock, age, sizes)
         if can_sell:
             kept = market.sells[i].get(name)
             if kept is None or sell_price > kept.price:
-                market.sells[i][name] = Quote(sell_price, math.inf if room is None else room, age)
+                market.sells[i][name] = Quote(sell_price, math.inf if room is None else room, age, sizes)
     return market
 
 
@@ -209,9 +215,14 @@ def _fill(options: list, path: Sequence[int], capacity: float, load: list, cash:
                 limit = min(limit, min(cash[i:j]) / b.price)
             if limit < 1:
                 continue
-            quantity = math.floor(limit)
             line = goods, i, j
             kept = lines.get(line)
+            # the whole line must make boxes: not only what is added to it
+            sizes = boxes.usable(b.sizes, s.sizes)
+            held = 0 if kept is None else kept.quantity
+            quantity = boxes.fit(sizes, held + limit) - held
+            if quantity <= 0:
+                continue
             if kept is None:
                 if quantity * (s.price - b.price) < floor:
                     continue
@@ -219,7 +230,8 @@ def _fill(options: list, path: Sequence[int], capacity: float, load: list, cash:
                     capped = True
                     continue
                 used[i] += 1
-                lines[line] = Trade(goods, i, j, quantity, b.price, s.price, max(b.age, s.age))
+                lines[line] = Trade(goods, i, j, quantity, b.price, s.price, max(b.age, s.age), sizes,
+                                    boxes.max_box(b.sizes, sizes))
             else:
                 lines[line] = kept._replace(quantity=kept.quantity + quantity)
             for leg in range(i, j):
@@ -339,7 +351,8 @@ def render(identity: str, places: Sequence[str], trades: Sequence[Trade], legs: 
                       for t in trades if t.sell % n == k],
             "buys": [{"commodity": t.commodity, "quantity_scu": t.quantity, "price": t.price_buy,
                       "cost_auec": round(t.quantity * t.price_buy), "sell_at": t.sell % n,
-                      "age_days": round(t.age, 1)} for t in trades if t.buy == k]}, aboard))
+                      "age_days": round(t.age, 1), "boxes": boxes.boxes(t.sizes, t.quantity),
+                      "max_box": t.max_box} for t in trades if t.buy == k]}, aboard))
     return summary(identity, places, stops, legs, services, capacity, profit=profit_of(trades, n),
                    stale=any(t.age > STALE_DAYS for t in trades), unsold=[])
 

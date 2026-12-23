@@ -141,7 +141,7 @@ def test_one_row_per_commodity_with_up_to_three_other_places():
     assert [r["sell_place"] for r in row["others"]] == ["P5", "P4", "P3"]
     assert row["others"][0] == {
         "sell_place": "P5", "price_sell": 25, "profit_auec": 1500, "distance_gm": 1,
-        "profit_per_hour": row["others"][0]["profit_per_hour"]}
+        "profit_per_hour": row["others"][0]["profit_per_hour"], "quantity_scu": 100}
     assert row["others"][0]["profit_per_hour"] > 0
 
 

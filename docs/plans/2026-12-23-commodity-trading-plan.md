@@ -323,6 +323,34 @@ A buy line's `sell_at` is `null` when no stop of the loop is planned to take it 
 - Editor: ±1, 8, 32, 128, MIN, MAX; the amount opens a keypad, AUTO returns to quantity x price.
 - Hint: its icon on the lit key, its amount and dismiss among the top keys; without a matching line, a row of its own.
 
+## Box sizes (user, 2026-12-23)
+
+UEX price rows carry `container_sizes` ("1,2,4,8,16,24,32") for each side. Measured on the data of 2026-12-23: of 715 buy offers, 147
+(21 %) have no box of 1 (smallest 2, 4, 8, 16 or 24) and 14 give no sizes; of 8,268 profitable pairs none has no common size, 594
+accept only some of the sizes sold. That the game refuses other sizes at the sale is unverified.
+
+- **Usable sizes** of a purchase = sizes sold here that the sale place accepts. One side unknown: the other side's sizes. Both unknown:
+  no restriction, as before. No common size: the pair is left out.
+- **Quantity:** after every other limit, the largest amount that whole usable boxes add up to (75 with 8, 16, 24, 32 gives 72). Nothing
+  fits: no line. Never rounded up. The same in BUY HERE, loops and the recalculation of a pinned loop.
+- **Boxes to take:** the fewest that make the quantity, largest first where equal.
+- The ledger takes any quantity the pilot records: it says what happened. Cargo already aboard has unknown boxes: its sale is not
+  restricted.
+- Not covered: the largest box the ship itself can load.
+
+Formats: a `trade.buys` row and a loop `buys` line (not recorded) get
+`"boxes": [{"size": int, "count": int}]` (largest first; empty when the sizes are unknown) and
+`"max_box": int | None`, set only when this shop sells a larger box that the sale place refuses. `others` rows in `trade.buys` get
+their own `quantity_scu`, which can differ, and `profit_auec` follows it.
+
+Cockpit: the boxes are shown where the quantity is decided (stop card and BUY HERE), with a box icon, as "2×32 1×8". `max_box` is an amber mark: the
+pilot must not take larger boxes. Nothing is shown when the sizes are unknown.
+
+**UI as built (boxes).** A crate icon, the amber "≤16", then "2×32 1×8": on the focused stop card (a second line under the name,
+price beside the name), on BUY HERE rows (a line of their own) and in the quantity editor. The list shows only while it adds up to
+the quantity on screen, so a changed or hinted quantity and a recorded line show none; "≤16" stays. On a card line with keys, a
+list too long (seven sizes) ends in "+N"; the editor has it whole. Other stops' rows show no boxes.
+
 ## Steps
 
 1. Prices and buys here (logic, tests, hub key), then the TRADE view.
@@ -333,10 +361,6 @@ A buy line's `sell_at` is `null` when no stop of the loop is planned to take it 
 Later: hand-built loops, routes mixing contracts and trade with detours, several commodities in one hold.
 
 **Proposed, not decided** (ideas from a review of ArkanisCorporation/ArkanisOverlay, PolyForm Noncommercial: no code copied)
-- **Box sizes** (`container_sizes`, not used today). Measured on the UEX data of 2026-12-23, over 8,268 profitable buy/sell pairs:
-  none has no common size, 594 (7 %) accept only some of the sizes sold, 14 unknown. So no pair to exclude today, but show the box
-  sizes that both sides take. Some places sell no box under 4 or 8: a quantity such as 75 cannot be bought there and must be rounded
-  down to what the boxes allow. How the game applies these limits is unverified.
 - **Where to sell the rest** of the cargo aboard, outside a pinned loop.
 - **Real stop times:** learn the handling time from arrival and departure, instead of 10 min per stop.
 

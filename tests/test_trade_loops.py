@@ -203,7 +203,7 @@ def test_render_follows_the_published_format():
     assert (out["distance_gm"], out["stale"], out["losing"], out["unsold"]) == (4, True, False, [])
     first, second = out["stops"]
     assert first["buys"] == [{"commodity": "Tin", "quantity_scu": 10, "price": 10, "cost_auec": 100,
-                              "sell_at": 1, "age_days": 4.0}]
+                              "sell_at": 1, "age_days": 4.0, "boxes": [], "max_box": None}]
     assert first["sells"] == [{"commodity": "Salt", "quantity_scu": 5, "price": 10, "amount_auec": 50,
                                "bought_at": 1}]
     assert second["buys"][0]["sell_at"] == 0

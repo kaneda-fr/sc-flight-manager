@@ -27,7 +27,7 @@ from pathlib import Path
 from scfm.haul_route import (SAME_ORBIT_GM, SAME_ORBIT_SECONDS, RouteUnavailable, _commodity_terminals,
                              _current_hierarchy, _flight_time, _location_services, _name, _same_orbit)
 
-from . import advice, loops
+from . import advice, boxes, loops
 from .cargo import OPS as CARGO_OPS
 from .cargo import TradeCargo
 from .prices import load_commodities, load_prices
@@ -77,6 +77,12 @@ def trade_ops(trade, loop_service, cargo=None) -> Callable:
             return await cargo.apply(op, value)
         return await trade.apply(op, value)
     return apply
+
+
+def _planned(row: list) -> loops.Trade:
+    """A saved line of the plan."""
+    trade = loops.Trade(*row)
+    return trade if trade.sizes is None else trade._replace(sizes=tuple(trade.sizes))
 
 
 def _position(pin: dict) -> int:
@@ -182,10 +188,12 @@ def view(pin: dict, ledger) -> tuple[dict, list, list]:
                 aboard[lot["commodity"]] -= lot["scu"]
         for commodity, quantity in sales.pop(stop, ()):
             aboard[commodity] -= quantity
-        for commodity, buy, sell, quantity, price_buy, price_sell, age in pin["plan"]:
+        for row in pin["plan"]:
+            commodity, buy, sell, quantity, price_buy, price_sell, age, sizes, max_box = _planned(row)
             if buy != stop or (stop, commodity) in done or stop in pin["skipped"] or sell in pin["skipped"]:
                 continue
-            quantity = loops._plain(max(min(quantity, math.floor(pin["capacity"] - sum(aboard.values()))), 0))
+            room = math.floor(pin["capacity"] - sum(aboard.values()))
+            quantity = loops._plain(boxes.fit(sizes, min(quantity, room)) if room < quantity else quantity)
             if quantity <= 0:
                 continue
             aboard[commodity] = aboard.get(commodity, 0) + quantity
@@ -195,7 +203,7 @@ def view(pin: dict, ledger) -> tuple[dict, list, list]:
             lines[stop]["buys"].append({
                 "commodity": commodity, "quantity_scu": quantity, "price": price_buy,
                 "cost_auec": round(quantity * price_buy), "sell_at": sell % n, "age_days": round(age, 1),
-                "recorded": False})
+                "recorded": False, "boxes": boxes.boxes(sizes, quantity), "max_box": max_box})
             if stop == current:
                 purchases.append((commodity, quantity, price_buy, sell, price_sell, age))
             if not (sell == n and now_at_start):
@@ -328,9 +336,9 @@ class AutoLoops:
         pin = self._pin
         if self.tag() is None:
             return
-        for name, buy, sell, _, _, price, age in pin["plan"]:
-            if name == commodity and buy == pin["current"]:
-                pin["targets"][lot] = [sell, price, age]
+        for trade in map(_planned, pin["plan"]):
+            if trade.commodity == commodity and trade.buy == pin["current"]:
+                pin["targets"][lot] = [trade.sell, trade.price_sell, trade.age]
                 return
 
     def assumption_undone(self, tag: dict) -> None:
@@ -727,6 +735,8 @@ class AutoLoops:
             return
         try:
             _check(data)                    # a step 2 file fails here: that pin is dropped
+            if any(len(row) < 9 for row in data["plan"]):
+                data["dirty"] = True        # saved before box sizes: fetch them
             self._pin = data
             self._pinned_loop()
             if any(lot["id"] not in data["targets"] for lot in self._cargo.ledger.lots):
@@ -764,9 +774,15 @@ def _check(pin: dict) -> None:
           and index(pin["next"], n) and (pin["current"] is None or index(pin["current"], n))
           and (pin["left"] is None or index(pin["left"], n))
           and all(index(x, n) for x in pin["skipped"]) and number(pin["capacity"]))
-    for commodity, buy, sell, *numbers in pin["plan"]:
+    for row in pin["plan"]:             # 7 fields: saved before box sizes
+        commodity, buy, sell, *numbers = row[:7]
         ok = ok and (isinstance(commodity, str) and index(buy, n) and type(sell) is int and buy < sell <= n
-                     and len(numbers) == 4 and all(number(x) for x in numbers))
+                     and len(numbers) == 4 and all(number(x) for x in numbers) and len(row) in (7, 9))
+        if ok and len(row) == 9:
+            sizes, top = row[7:]
+            ok = ((sizes is None or all(type(x) is int and 0 < x <= boxes.MAX_BOX for x in sizes)
+                   and list(sizes) == sorted(set(sizes)) and bool(sizes))
+                  and (top is None or type(top) is int))
     for sell, price, age in pin["targets"].values():
         ok = ok and (sell is None or index(sell, n + 1)) and number(price) and number(age)
     for load in pin["loads"].values():

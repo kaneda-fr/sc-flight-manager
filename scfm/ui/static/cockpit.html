@@ -411,7 +411,7 @@
   .tgrid .num { font-size:22px; color:var(--hi); white-space:nowrap; }
   .trow > .tothers { display:flex; flex-direction:column; gap:0; align-items:stretch; }
   .hbody.trade.tight .trow[aria-expanded="false"] { min-height:52px; }
-  .hbody.trade.tight .trow[aria-expanded="false"] > .tsale { display:none; }   /* room for the opened row */
+  .hbody.trade.tight .trow[aria-expanded="false"] > .tsale { display:none; }   /* room for the opened row: the boxes stay */
   .tothers .tline { height:36px; border-top:1px solid #16303D; }
   .tothers .tplace { display:flex; align-items:center; gap:8px; font-size:18px; }
   .tcredit { font-size:14px; color:var(--dim); margin-left:auto; white-space:nowrap; }
@@ -435,6 +435,14 @@
   .mwhat > .mname { flex:none; font-size:16px; line-height:18px; }
   .msub { display:flex; align-items:center; gap:6px; min-height:20px; }
   .msub .mprice { font-size:16px; } .msub .ico { width:16px; height:16px; color:var(--amber); }
+  .msub.top { gap:6px; } .msub.top > .mname { flex:0 1 auto; font-size:16px; line-height:18px; } .msub.top .mprice { font-size:14px; }
+  .boxes { display:flex; align-items:center; gap:7px; min-width:0; overflow:hidden; white-space:nowrap; font-size:16px; line-height:20px; color:var(--hi); }
+  .boxes > * { flex:none; }
+  .boxes .ico { width:16px; height:16px; margin-right:-3px; color:var(--dim); }
+  .boxes .bmax { color:var(--amber); font-weight:700; } .boxes:has(.bmax) .ico { color:var(--amber); }
+  .boxes .more { color:var(--dim); }
+  .boxes.full { justify-content:center; flex:none; min-height:32px; font-size:24px; line-height:32px; gap:16px; } .boxes.full .ico { width:24px; height:24px; }
+  .trow:has(> .boxes) { gap:2px; padding-top:4px; padding-bottom:4px; }
   .recorded { flex:none; width:80px; text-align:center; font-size:30px; color:var(--green); }
   .keyed .mamt { min-width:60px; text-align:center; }
   .tbuy { display:flex; flex:none; gap:8px; align-items:flex-start; }
@@ -1515,6 +1523,7 @@ function autoFocus(st, qn, remembered) {
 }
 function matLine(x) {                                // commodity colour dot (as on the hold bar), commodity, amount ("?" when unknown)
   if (x.act) return cargoLine(x.act);
+  if (x.boxed && boxTag(x.boxes, x.maxBox, x.scu)) return cargoLine({ ...x, keyless: true });
   const r = el("div", "mline" + (hlC && x.mid && x.mid !== hlC ? " faded" : ""));
   const d = el("i", "dot"); d.style.setProperty("--lc", cargoColor(x.commodity));
   const name = el("span", "mname", x.commodity || "—");
@@ -1732,9 +1741,10 @@ function tradeBuy(b, rank, keyed) {
   time.setAttribute("aria-label", `Flight time ${time.textContent}`);
   const days = b.age_days < 1 ? "<1d" : `${Math.floor(b.age_days)}d`;
   const age = el("span", "num tfig" + (b.stale ? " stale" : ""), days); age.setAttribute("aria-label", `Price age ${days}${b.stale ? ", old" : ""}`);
+  const boxes = boxTag(b.boxes, b.max_box, keyed ? cargoPrefill({ kind: "bought", commodity: b.commodity, scu: b.quantity_scu }).value.scu : b.quantity_scu);
   line.append(...(keyed ? [] : [qty]), place, time, age);   // with keys, the quantity is one of them
   if (b.sell_room_scu == null && !open) line.append(unknownRoom());
-  r.append(top, line);
+  r.append(top, line, ...(boxes ? [boxes] : []));   // a line of their own: the sale place keeps its width
   if (open) {
     const grid = el("span", "tgrid"), room = tradeFigure("ROOM THERE", b.sell_room_scu == null ? "" : fmtInt(b.sell_room_scu));
     if (b.sell_room_scu == null) room.lastChild.append(unknownRoom());
@@ -1758,7 +1768,7 @@ function tradeBuy(b, rank, keyed) {
   r.onclick = () => { tradeRow = open ? null : b.commodity; render(); };
   if (!keyed) return r;
   const w = el("div", "tbuy");
-  w.append(r, ...cargoKeys({ kind: "bought", commodity: b.commodity, scu: b.quantity_scu, price: b.price_buy }));
+  w.append(r, ...cargoKeys({ kind: "bought", commodity: b.commodity, scu: b.quantity_scu, price: b.price_buy, boxes: b.boxes, maxBox: b.max_box }));
   return w;
 }
 function buyHereBody(P, t) {
@@ -1780,6 +1790,7 @@ function buyHereBody(P, t) {
     if (!last) break;
     const list = last.parentNode; last.remove(); if (!list.querySelector(".tline")) list.remove();
   }
+  fitBoxes(body);
 }
 /* ---------- BOUGHT / SOLD: the trade cargo ledger (snap.trade_cargo); nothing is recorded without a press ---------- */
 let cargoEdit = null, cargoErr = "", cargoErrT = null, cargoVer = 0, clearArmed = 0;
@@ -1813,6 +1824,30 @@ function srcIco(hint) {
   return i;
 }
 const aboardOf = name => arr((snap.trade_cargo || {}).aboard).find(a => a.commodity === name);
+// The boxes to take, "2×32 1×8", only while they add up to the quantity shown. The amber "≤16" (this shop sells larger boxes
+// than the sale place takes) holds whatever the quantity. Null when there is nothing to say.
+function boxTag(boxes, maxBox, qty) {
+  const list = arr(boxes), match = list.length && list.reduce((a, b) => a + b.size * b.count, 0) === qty;
+  if (!match && !num(maxBox)) return null;
+  const tag = el("span", "boxes num"), words = [];
+  tag.append(holdIco());
+  if (num(maxBox)) { tag.append(el("span", "bmax", `≤${maxBox}`)); words.push(`no box larger than ${maxBox}`); }
+  if (match) list.forEach(b => { tag.append(el("span", "bx", `${b.count}×${b.size}`)); words.push(`${b.count} of size ${b.size}`); });
+  tag.setAttribute("role", "img"); tag.setAttribute("aria-label", `Boxes: ${words.join(", ")}`);
+  return tag;
+}
+function fitBoxes(root) {                             // never a cut box: what does not fit is counted, and listed in the editor
+  root.querySelectorAll(".boxes").forEach(tag => {
+    let more = null, n = 0;
+    while (tag.clientWidth && tag.scrollWidth > tag.clientWidth) {
+      const items = tag.querySelectorAll(".bx:not(.more)");
+      if (!items.length) break;
+      items[items.length - 1].remove(); n++;
+      if (!more) tag.append(more = el("span", "bx more"));
+      more.textContent = `+${n}`;
+    }
+  });
+}
 // What a press on this line would record: the advice, or the hint about it.
 function cargoPrefill(a) {
   const h = (snap.trade_cargo || {}).hint, hint = h && h.kind === (a.kind === "bought" ? "buy" : "sell") && (h.commodity == null || h.commodity === a.commodity) ? h : null;
@@ -1826,7 +1861,7 @@ function cargoPrefill(a) {
 function cargoEditor(a) {
   const { hint, value, id } = cargoPrefill(a);
   cargoEdit = { kind: a.kind, commodity: a.commodity, id, scu: value.scu, price: a.price, amount: value.amount_auec ?? null,
-    hint_id: hint ? hint.id : null, pad: false, place: JSON.stringify(vals().location_hierarchy) };
+    hint_id: hint ? hint.id : null, boxes: a.boxes, maxBox: a.maxBox, pad: false, place: JSON.stringify(vals().location_hierarchy) };
   cargoErr = ""; cargoChanged();
 }
 // The BOUGHT / SOLD key: one press records the prefilled quantity, then it shows a check.
@@ -1852,9 +1887,12 @@ function cargoLine(a) {                              // a card line with its key
   const what = el("span", "mwhat"), sub = el("span", "msub");
   if (a.price != null) sub.append(el("span", "num mprice", "@ " + fmtInt(a.price)));
   if (a.to != null) { const b = el("span", "rord", String(a.to)); b.setAttribute("aria-label", `Sell at stop ${a.to}`); sub.append(b); }
-  what.append(el("span", "mname", a.commodity), sub);
+  const boxes = a.recorded ? null : boxTag(a.boxes, a.maxBox, a.keyless ? a.scu : cargoPrefill(a).value.scu);
+  if (boxes) { sub.prepend(el("span", "mname", a.commodity)); sub.classList.add("top"); what.append(sub, boxes); }   // price beside the name
+  else what.append(el("span", "mname", a.commodity), sub);
   r.append(d, what);
-  if (a.recorded) {                                  // the real quantity; corrected in ABOARD
+  if (a.keyless) r.append(el("span", "num mamt", fmtScu(a.scu)));
+  else if (a.recorded) {                             // the real quantity; corrected in ABOARD
     const ok = el("span", "recorded", "✓"); ok.setAttribute("role", "img"); ok.setAttribute("aria-label", "Recorded");
     r.append(el("span", "num mamt", fmtScu(a.scu)), ok);
   } else r.append(...cargoKeys(a));
@@ -1920,7 +1958,9 @@ function editorBody(P) {                             // quantity and amount, ins
   }, null, !busy);
   ok.classList.add("ok");
   foot.append(tradeKey("CANCEL", () => { cargoEdit = null; cargoErr = ""; cargoChanged(); }), ok);
-  body.replaceChildren(head, ...cargoError(), qty, ...(e.pad ? [pad] : [steps, ends]), money, foot);
+  const boxes = e.kind === "bought" ? boxTag(e.boxes, e.maxBox, e.scu) : null;
+  if (boxes) boxes.classList.add("full");
+  body.replaceChildren(head, ...cargoError(), qty, ...(boxes ? [boxes] : []), ...(e.pad ? [pad] : [steps, ends]), money, foot);
 }
 function aboardBody(P, t) {                          // the ledger: what is really aboard, and what was paid for it
   const body = P.body, c = snap.trade_cargo, rows = arr(c.aboard), lots = arr(c.lots), here = isLanded(), cap = holdCapacity();
@@ -2028,10 +2068,19 @@ function loopStation(x, i, { noSells, here }) {
   const sum = list => list.reduce((a, c) => a + c.scu, 0), known = v => typeof v === "boolean" ? v : null, v = x.services || {};
   const merged = list => {                          // one line per commodity, so one key records it all
     const out = new Map();
-    list.forEach(l => { const k = `${l.commodity}|${l.recorded}`, have = out.get(k); if (have) { have.scu += l.scu; if (have.to !== l.to) have.to = null; } else out.set(k, { ...l }); });
+    list.forEach(l => {
+      const k = `${l.commodity}|${l.recorded}`, have = out.get(k);
+      if (!have) return out.set(k, { ...l });
+      have.scu += l.scu; if (have.to !== l.to) have.to = null;
+      const sizes = new Map();                        // two buys of one good: their boxes add up, unless one is unknown
+      if (arr(have.boxes).length && arr(l.boxes).length) [...have.boxes, ...l.boxes].forEach(b => sizes.set(b.size, (sizes.get(b.size) || 0) + b.count));
+      have.boxes = [...sizes].sort((a, b) => b[0] - a[0]).map(([size, count]) => ({ size, count }));
+      have.maxBox = [have.maxBox, l.maxBox].filter(num).sort((a, b) => a - b)[0] ?? null;
+    });
     return [...out.values()];
   };
-  const pickups = merged(arr(x.buys).map(b => ({ commodity: b.commodity, scu: b.quantity_scu, price: b.price, recorded: !!b.recorded, to: num(b.sell_at) ? b.sell_at + 1 : null })));
+  const pickups = merged(arr(x.buys).map(b => ({ commodity: b.commodity, scu: b.quantity_scu, price: b.price, recorded: !!b.recorded, to: num(b.sell_at) ? b.sell_at + 1 : null,
+    boxes: b.boxes, maxBox: b.max_box })));
   // noSells (lap 1 start): the return is still to come; cargo from before the pin (no bought_at) can be sold now
   const deliveries = merged(arr(x.sells).filter(c => !noSells || c.recorded || c.bought_at == null)
     .map(c => ({ commodity: c.commodity, scu: c.quantity_scu, price: c.price, recorded: !!c.recorded })));
@@ -2064,9 +2113,10 @@ function loopDetail(P, t, TL, loop, pinned, qn) {
   const paused = TL.status === "paused";
   const f = stations[focus], keyed = !!snap.trade_cargo && pinned && focus === current && isLanded(), usable = [];
   if (keyed) [["bought", f.pickups], ["sold", f.deliveries]].forEach(([kind, list]) => list.forEach(x => {
-    x.act = { kind, commodity: x.commodity, scu: x.scu, price: x.price, recorded: x.recorded, to: x.to };
+    x.act = { kind, commodity: x.commodity, scu: x.scu, price: x.price, recorded: x.recorded, to: x.to, boxes: x.boxes, maxBox: x.maxBox };
     if (!x.recorded) usable.push(x.act);
   }));
+  f.pickups.forEach(x => { x.boxed = !x.recorded; });   // boxes show on the stop card only, keys or not
   const hint = cargoHint(usable, keyed);
   P.sum.textContent = `${signed(loop.profit_auec)} · ${lapTime(loop)}`; P.sum.hidden = false;
   P.sum.className = "num rsum lap" + (loop.losing || loop.profit_auec < 0 ? " red" : "");
@@ -2095,6 +2145,7 @@ function loopDetail(P, t, TL, loop, pinned, qn) {
     card.firstChild.append(b);
   }
   left.replaceChildren(card);
+  fitBoxes(left);
   };
   drawCard();
   // material lines per row, as in HAUL: the row with the most gives up one until the column fits; then two columns
@@ -2114,6 +2165,7 @@ function loopDetail(P, t, TL, loop, pinned, qn) {
   if (overflows(right)) right.classList.add("cols");
   if (overflows(right)) right.classList.add("slim");   // the keys keep their room: the other stops give up time and services
   while (lines > 3 && overflows(right)) { lines--; drawCard(); }   // more goods to sell than fit: "+N more", sold in ABOARD
+  fitBoxes(left);
 }
 function tradeBody(P, qn) {
   const t = snap.trade || { status: "none", rank: "hour", budget_share: 0.5 }, TL = snap.trade_loops || { status: "none", loops: [] };

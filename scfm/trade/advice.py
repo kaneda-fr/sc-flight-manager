@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from scfm.haul_route import (_NAME_FIELDS, _PLACE_FIELDS, SAME_ORBIT_GM, SAME_ORBIT_SECONDS,
                              _flight_time, _name, _same_orbit)
 
+from . import boxes
+
 # Placeholder, to tune with real runs: time spent at each of the two stops (land, load, take off).
 HANDLING_SECONDS = 600
 MAX_BUYS = 10                   # commodities
@@ -21,7 +23,8 @@ MAX_AGE_DAYS = 7
 _EMPTY_STATUS = 1               # status_buy: the terminal has none
 _NO_DEMAND_STATUS = 7           # status_sell: the terminal wants none
 _DAY = 86_400
-_OTHER_FIELDS = ("sell_place", "price_sell", "profit_auec", "profit_per_hour", "distance_gm")
+_OTHER_FIELDS = ("sell_place", "price_sell", "quantity_scu", "profit_auec", "profit_per_hour",
+                 "distance_gm")
 
 
 @dataclass(frozen=True)
@@ -96,24 +99,27 @@ def buys_here(*, prices: Iterable[dict], commodities: list[dict], terminals: lis
         price = _number(row.get("price_buy"))
         stock = _number(row.get("scu_buy"))
         if price and stock and terminal["id"] in here_ids and row.get("status_buy") != _EMPTY_STATUS:
-            buys.append((commodity, terminal["id"], price, stock, age))
+            buys.append((commodity, terminal["id"], price, stock, age,
+                         boxes.parse(row.get("container_sizes"))))
         price = _number(row.get("price_sell"))
         site = site_key(terminal)
         if (price and row.get("status_sell") != _NO_DEMAND_STATUS and site != here_site
                 and system and terminal.get("star_system_name") == system
                 and (allowed is None or site in allowed)):
-            sells.setdefault(commodity, []).append((terminal, site, price, _sale_room(row), age))
+            sells.setdefault(commodity, []).append(
+                (terminal, site, price, _sale_room(row), age, boxes.parse(row.get("container_sizes"))))
 
     best: dict[tuple, Offer] = {}
-    for commodity, origin, price_buy, stock, buy_age in buys:
-        for terminal, site, price_sell, sale_room, sell_age in sells.get(commodity, ()):
-            if price_sell <= price_buy:
+    for commodity, origin, price_buy, stock, buy_age, sold_in in buys:
+        for terminal, site, price_sell, sale_room, sell_age, taken_in in sells.get(commodity, ()):
+            sizes = boxes.usable(sold_in, taken_in)
+            if price_sell <= price_buy or sizes == ():
                 continue
             limits = [("room", room_scu), ("budget", None if budget is None else budget / price_buy),
                       ("stock", stock), ("sell_room", sale_room)]
             limited_by, limit = min((entry for entry in limits if entry[1] is not None),
                                     key=lambda entry: math.floor(entry[1]))     # ties: first wins
-            quantity = math.floor(limit)
+            quantity = boxes.fit(sizes, limit)      # after every limit, whole boxes, never up
             if quantity <= 0:
                 continue
             age = max(buy_age, sell_age)
@@ -124,7 +130,8 @@ def buys_here(*, prices: Iterable[dict], commodities: list[dict], terminals: lis
                 "cost_auec": round(quantity * price_buy),
                 "profit_auec": round(quantity * (price_sell - price_buy)),
                 "stock_scu": stock, "sell_room_scu": sale_room, "age_days": round(age, 1),
-                "stale": age > STALE_DAYS, "limited_by": limited_by})
+                "stale": age > STALE_DAYS, "limited_by": limited_by,
+                "boxes": boxes.boxes(sizes, quantity), "max_box": boxes.max_box(sold_in, sizes)})
             kept = best.get((commodity, site))
             if kept is None or _by_profit(offer) < _by_profit(kept):
                 best[commodity, site] = offer
