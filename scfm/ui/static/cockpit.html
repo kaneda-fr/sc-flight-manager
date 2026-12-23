@@ -153,7 +153,7 @@
   .crumbs .svcs { flex:none; margin:0 8px; padding:6px 0; }          /* room for the "?" badge */
   .crumbs .arm { color:var(--green); font-weight:600; letter-spacing:.1em; }
   #rail .pill.state { margin-left:0; font-size:16px; color:var(--cyan); }
-  #rail .lamp-link { color:var(--amber); } #rail .lamp-link.ok { color:var(--green); }
+  #rail .lamp-link { color:var(--amber); } #rail .lamp-link.ok { color:var(--green); } #rail .lamp-link.lost { color:var(--red); }
 
   /* ---------- module 1: shields, hull, fuel ---------- */
   /* the holo view and its figures are one screen, set in the metal plate */
@@ -177,14 +177,14 @@
   .shieldcol .num.tot-l { font-size:30px; color:var(--cyan); }
   .rings3 { display:flex; justify-content:space-between; align-items:flex-start; }
   .rings3 > div { display:flex; flex-direction:column; align-items:center; gap:2px; width:150px; }
-  .rings3 .route { font-size:15px; color:var(--violet); white-space:nowrap; }
   .oper .btn { font-size:13px; letter-spacing:0; padding:0; }
 
   /* ---------- column 2: power core, role ---------- */
-  .core { flex:none; display:flex; align-items:center; justify-content:center; gap:16px; }
-  .core .bst { width:80px; display:flex; flex-direction:column; gap:8px; } .core .lbl { line-height:18px; white-space:normal; }
-  .core .state { font-size:16px; color:#7FD9A4; }
-  .grid.power { grid-template-columns:repeat(4, minmax(0,1fr)); gap:7px 6px; }
+  /* pulled up into the header: the gauge's title is on the panel title's line, each half is centred over two switches */
+  .core { flex:none; display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:0 6px; align-items:center; justify-items:center; margin:-30px 0 10px; }
+  .core > .btn.sw { margin-top:21px; }
+  .core .bst { width:150px; display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .grid.power { grid-template-columns:repeat(4, minmax(0,1fr)); gap:12px 6px; }
   /* panel switch, for everything that can be switched on: a cap in a screwed plate with a strip of tape and a lamp bar,
      lit while active. Plain grey tape; hazard tape only on the systems that can be cut. */
   .btn.sw, .qguard { --tape:#59626A; --edge:#50585E; --lit:var(--cyan); position:relative; isolation:isolate; background:linear-gradient(165deg, #30363B, #1A1E21 38%, #121517); }
@@ -214,6 +214,8 @@
   .btn.gk.armed, .btn.gk.armed[aria-pressed="true"], .btn.gk.armed:active:not(:disabled) { --tape:#FFB23F; --lit:#FFB23F; box-shadow:inset 0 0 0 1px #FFC15A, 0 0 0 1px #FFB23F, 0 0 18px #FFB23F88; }
   /* the lamp alone says the state, the name never changes: lit = on, dark = off, red = not available, amber = guard open */
   .sw:disabled:not([aria-pressed="true"]):not(.ro.offl) .bar { background:linear-gradient(180deg, #FF8A6E, #D8361F); box-shadow:0 0 7px #FF4D2D99; }
+  /* shields only: on, but down. Blue = NAV holds them down, red = offline */
+  .btn.gk.held:not(.armed) { --lit:#4C8DFF; } .btn.gk.lost:not(.armed) { --lit:#FF4D2D; }
   .gk.armed .bar { background:#FFB23F; box-shadow:inset 0 1px 1px #FFFFFF99, 0 0 8px #FFB23F, 0 0 16px #FFB23F; }
   .leds { display:flex; justify-content:space-between; }
   .leds > div { display:flex; flex-direction:column; align-items:center; gap:3px; font-size:13px; font-weight:700; color:var(--dim); }
@@ -617,7 +619,39 @@
   #details .hrow > .btn { font-size:22px; }
   #details .cinput { height:56px; font-size:22px; }
   #details .hfree { font-size:60px; line-height:72px; } #details .hused { font-size:28px; }
-  @media (prefers-reduced-motion:reduce) { .boot > * > *, .flash, .ann .lamp.flash::before, .ann .lamp.flash b, .leds i, .valert.crit { animation:none !important; } }
+  /* a small display set in the metal under its gauge: dark glass at rest, lit only when it has something to say */
+  .minilcd { box-sizing:border-box; width:140px; height:32px; margin-top:4px; padding:0 9px; display:flex; align-items:center; overflow:hidden; border-radius:5px; font-size:14px; font-weight:600; letter-spacing:.04em; white-space:nowrap;
+             color:#0000; background:linear-gradient(112deg, #FFFFFF1A 0, #FFFFFF08 34%, #0000 34.5%), #050708; box-shadow:inset 0 2px 5px #000, 0 0 0 2px #0A0C0E, 0 0 0 3px #59636A, 0 1px 0 3px #FFFFFF1F; }
+  .minilcd .run { flex:none; display:flex; gap:36px; } .minilcd .line { flex:none; display:flex; align-items:center; gap:7px; }
+  .minilcd .num { font-size:22px; line-height:26px; }
+  .minilcd.long { padding:0 9px; } .minilcd.long .run { animation:lcdrun 6s linear infinite; }
+  @keyframes lcdrun { 0%, 30% { transform:none; } 100% { transform:translateX(var(--run)); } }
+  .minilcd.on { color:#FF6A5E; text-shadow:0 0 8px #FF4D4DAA; background:linear-gradient(112deg, #FFFFFF1A 0, #FFFFFF08 34%, #0000 34.5%), radial-gradient(ellipse at 50% 50%, #3A0D0C, #140506); }
+  #stage.lamps .minilcd { color:#FF6A5E; background:linear-gradient(112deg, #FFFFFF1A 0, #FFFFFF08 34%, #0000 34.5%), radial-gradient(ellipse at 50% 50%, #3A0D0C, #140506); }
+  /* no telemetry yet: the screens wait for the game, their panels are hidden; the metal around them stays dimmed */
+  .bootmsg { position:absolute; inset:0; z-index:4; display:none; align-items:center; justify-content:center; font-size:26px; font-weight:600; letter-spacing:.16em; white-space:nowrap;
+             color:var(--cyan); text-shadow:0 0 12px #5FF3FF88; pointer-events:none; }
+  .mod.v .bootmsg { color:#C8A6FF; text-shadow:0 0 12px #C8A6FF88; }
+  .bootmsg i { font-style:normal; margin-left:.35em; animation:bootdots 1.5s steps(1) infinite; }
+  @keyframes bootdots { 0% { clip-path:inset(0 100% 0 0); } 16% { clip-path:inset(0 80% 0 0); } 32% { clip-path:inset(0 60% 0 0); } 48% { clip-path:inset(0 40% 0 0); } 64% { clip-path:inset(0 20% 0 0); } 80% { clip-path:inset(0); } }
+  #stage.booting .view .bootmsg { display:flex; }
+  #stage.booting :is(#view-ship, #view-foot) :is(.mod.screen > .scr, .holoscr > .shields) > :not(.bootmsg) { visibility:hidden; opacity:0; animation:none; }
+  #stage.booting .view .mod.screen, #stage.booting .view .mod:has(.holoscr) { filter:none; }
+  #stage.booting.dim:not(.test) .mod:has(.holoscr) > .scr > :not(.holoscr) { filter:grayscale(1) brightness(.5); }
+  /* power-on self-test: every lamp and key lights up, as on a dashboard. The state under it stays the real one. */
+  #stage.test .view .mod, #stage.test #rail .scr > :not(.lamp-link) { filter:none; } #stage.test #banner { visibility:hidden; }
+  #stage.test button { pointer-events:none; }                              /* what the keys show is not their state */
+  #stage.test .view :is(.mod.screen > .scr, .holoscr > .shields) { background:#030506; transition:none; }      /* the screens come on after it */
+  #stage.test .view :is(.mod.screen > .scr, .holoscr > .shields) > * { visibility:hidden; opacity:0; animation:none; transition:none; }
+  #stage.wake .view :is(.mod.screen > .scr, .holoscr > .shields) > :not(.bootmsg) { animation:boot .7s linear; }
+  #stage.lamps .sw .bar { background:var(--lit); box-shadow:inset 0 1px 1px #FFFFFF99, 0 0 8px var(--lit), 0 0 16px var(--lit); }
+  #stage.lamps .sw .cap { filter:none; } #stage.lamps .sw .cap b { color:#FFF; }
+  #stage.lamps .ann .lamp::before { opacity:1; transition-duration:.08s; animation:none; }
+  #stage.lamps .ann .lamp b { color:#FFF8E8; text-shadow:0 0 4px var(--h), 0 0 10px var(--c), 0 1px 1px #0008; animation:none; }
+  #stage.lamps .leds i { background:var(--green); box-shadow:0 0 10px var(--green); animation:none; }
+  #stage.lamps .lamp.airlamp { background:#3BE07F24; color:#8CF2B6; box-shadow:inset 0 0 0 1px var(--green); }
+  #stage.lamps .btn.qtb:disabled { color:#F4EDFF; background:linear-gradient(180deg, #4A3676 0%, #2A1D48 60%, #1D1433 100%); box-shadow:inset 0 1px 0 #C9B6F5, inset 0 0 0 2px #C8A6FF, 0 0 22px #C8A6FF55; }
+  @media (prefers-reduced-motion:reduce) { .boot > * > *, .bootmsg i, .minilcd .run, .flash, .ann .lamp.flash::before, .ann .lamp.flash b, .leds i, .valert.crit { animation:none !important; } }
 </style>
 </head>
 <body>
@@ -633,7 +667,7 @@
     <div id="details" class="view" hidden></div>
   </div>
   <div id="devmark" title="the debug port is open" style="position:absolute;top:0;right:60px;z-index:9;font:600 14px/16px system-ui,sans-serif;color:var(--amber)" hidden>DEV</div>
-  <div id="banner" role="status">Waiting for game</div>
+  <div id="banner" role="status" hidden></div>
   <div id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
@@ -691,7 +725,7 @@ const $ = id => document.getElementById(id);
 const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const svgns = "http://www.w3.org/2000/svg";
 const sv = (t, attrs) => { const e = document.createElementNS(svgns, t); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
-let snap = {}, connected = false, pendingAction = null, toastTimer = 0;
+let snap = {}, connected = false, everConnected = false, pendingAction = null, toastTimer = 0;
 const TREND_N = 48;
 const vals = () => (snap.cockpit || {}).values || {}, av = () => (snap.cockpit || {}).availability || {};
 const isNA = key => av()[key] === "unsupported";
@@ -736,12 +770,32 @@ async function cargoOp(button, op, scu) {
 }
 
 /* ---------- building blocks ---------- */
+// A one-line display. A text that fits stands still; a longer one waits on its start, then runs through.
+function miniLcd(parent) {
+  const box = el("div", "minilcd"), run = el("div", "run"); box.append(run); box.setAttribute("role", "img"); parent.append(box);
+  let shown = null;
+  return { box, show(words, rest) {                                     // words: the figures ("67%") are larger; null = dark
+    const key = JSON.stringify(words); if (key === shown || !box.offsetWidth) return;      // hidden: it cannot be measured yet
+    shown = key; box.classList.toggle("on", !!words); box.classList.remove("long");
+    const line = () => { const n = el("span", "line"); n.append(...(words || [rest]).map(t => el("span", /\d/.test(t) ? "num" : null, t))); return n; };
+    run.replaceChildren(line());
+    const w = run.firstChild.offsetWidth;
+    if (w <= box.clientWidth - 18) return;
+    run.append(line()); box.classList.add("long");
+    run.style.setProperty("--run", `${-(w + LCD_GAP)}px`); run.style.animationDuration = `${((w + LCD_GAP) / LCD_SPEED / .7).toFixed(2)}s`;
+  } };
+}
+const LCD_GAP = 36, LCD_SPEED = 45;          // px between two passes, px/s
+function bootMsg() {                          // shown on every screen until the game's telemetry is live
+  const n = el("div", "bootmsg", "BOOTING UP"); n.setAttribute("aria-hidden", "true"); n.append(el("i", null, "....."));
+  return n;                                  // the link lamp says "waiting for game" to a screen reader
+}
 function mfd(parent, width, title, cls = "") {             // module: metal rim > screen with a header
   const s = el("section", "mod" + (cls ? " " + cls : "")), body = el("div", "scr");
   if (width === "flex") s.style.flex = "1"; else if (width) s.style.width = width;
   const h = el("div", "mh"), t = el("h2", null, title), r = el("span", "sub");
   h.append(t, r); body.append(h); s.append(body); parent.append(s);
-  if (cls.startsWith("screen")) s.append(el("i", "screws"));
+  if (cls.startsWith("screen")) { s.append(el("i", "screws")); if (parent.id !== "details") body.append(bootMsg()); }
   return { sec: s, body, head: h, sub: r, title: t };
 }
 function btn(label, action, extra) {
@@ -760,9 +814,9 @@ function guarded(label, action) {
   let on = null, armedAt = 0, timer = 0, last = [];
   const close = () => { clearTimeout(timer); armedAt = 0; draw(); };
   const draw = () => {
-    const [l, , enabled, state] = last, armed = armedAt > 0;
+    const [l, , enabled, state, text] = last, armed = armedAt > 0;
     b.className = "btn sw gk " + (armed ? "armed" : state) + (b.classList.contains("pending") ? " pending" : "");
-    paint(b, { pressed: on, enabled, label: (l === "POWER" ? "Main power" : `${l} power`) + (armed ? ", guard open, touch again to cut" : on === false ? ", touch to restore" : ", guarded") });
+    paint(b, { pressed: on, enabled, label: (l === "POWER" ? "Main power" : `${l} power`) + (armed ? ", guard open, touch again to cut" : on === false ? ", touch to restore" : (/,/.test(text) ? ` ${text}` : "") + ", guarded") });
   };
   b.onclick = () => {
     if (on === false) return trigger(b, action);                // restoring is safe: one touch
@@ -804,6 +858,7 @@ function ticks(c, r, len, n, col) {
 const glow = (node, col) => { node.style.filter = `drop-shadow(0 0 5px ${col})`; };
 // Dial gauge: a screwed flange, a 270 degree scale, a lit band that fills with the level, "nn%" in the middle.
 const DIAL_FROM = -135, DIAL_SWEEP = 270;
+const GAUGES = [], selfTest = { on: false, lamps: false, boot: false };                // the self-test moves every gauge (see runSelfTest)
 function gauge(parent, size, valSize, label) {
   const c = size / 2, id = `dial-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, s = sv("svg", { width: size, height: size, viewBox: `0 0 ${size} ${size}`, role: "img", class: "dial" });
   const rim = Math.max(5, size * .05), f = c - rim - 2, w = size * .095, tick = size * .045, rt = f - tick - 3 - w / 2, deg = x => DIAL_FROM + x * DIAL_SWEEP;
@@ -825,12 +880,17 @@ function gauge(parent, size, valSize, label) {
     <path d="${minor}" stroke="#93A0A7" stroke-width="1"/><path d="${major}" stroke="#F0F4F5" stroke-width="${Math.max(1.6, size * .014)}"/><circle cx="${c}" cy="${c}" r="${ri}" fill="#04070999" stroke="#2A3338"/>
     ${size > 200 ? [25, 50, 75].map(n => { const [x, y] = pt(c, ri - 15, deg(n / 100)); return `<text x="${x}" y="${y + 6}" text-anchor="middle" font-size="17" fill="#C7D1D6">${n}</text>`; }).join("") : ""}
     <text class="val" x="${c}" y="${c + valSize * .36}" text-anchor="middle" font-size="${valSize}" font-weight="600"><tspan></tspan><tspan font-size="${Math.max(14, Math.round(valSize * .55))}" fill-opacity=".75">%</tspan></text>
+    <text class="dialnote" x="${c}" y="${c + f * .84}" text-anchor="middle" font-size="14" font-weight="600" letter-spacing=".03em"></text>
     <path d="M${c - f * .86} ${c - f * .1}A${f * .87} ${f * .87} 0 0 1 ${c + f * .7} ${c - f * .5}A${f * 1.25} ${f * 1.1} 0 0 0 ${c - f * .86} ${c - f * .1}Z" fill="url(#${id}-glass)"/>`;
   parent.append(s);
-  const lit = s.querySelector(".lit"), zone = s.querySelector(".need"), sep = s.querySelector(".sep"), text = s.querySelector(".val"), [value, unit] = text.children;
-  return {
+  const lit = s.querySelector(".lit"), zone = s.querySelector(".need"), sep = s.querySelector(".sep"), text = s.querySelector(".val"), [value, unit] = text.children, state = s.querySelector(".dialnote");
+  let now = [null, COL.mute];
+  const g = {
     // ratio 0..1 or null; `need` (a ratio) hatches that much off the top of the level, all of it in red when more
-    set(ratio, color, na, need) {
+    set(...reading) { now = reading; if (!selfTest.on) g.draw(...reading); },
+    note(word, color) { state.textContent = word; state.setAttribute("fill", color); },     // a state, in the gap at the bottom of the scale
+    sweep(ms) { const [x, color, na] = now; g.draw(testLevel(ms, na || x == null ? 0 : x), color); },
+    draw(ratio, color, na, need) {
       const x = ratio == null || na ? null : Math.max(0, Math.min(1, ratio)), col = x == null ? COL.mute : color, leg = x != null && need > 0;
       const split = leg ? Math.max(0, x - need) : x;
       lit.setAttribute("d", split ? arcD(c, rt, DIAL_FROM, deg(split)) : ""); lit.setAttribute("stroke", col); glow(lit, col + "99");
@@ -838,9 +898,11 @@ function gauge(parent, size, valSize, label) {
       sep.setAttribute("d", leg && split > 0 && split < x ? `M${pt(c, rt - w / 2, deg(split)).join(" ")}L${pt(c, rt + w / 2, deg(split)).join(" ")}` : "");
       value.textContent = na ? "n/a" : x == null ? "—" : String(Math.round(x * 100)); unit.style.display = x == null ? "none" : "";
       text.setAttribute("fill", col);
-      s.setAttribute("aria-label", `${label} ${na ? "not available" : x == null ? "unknown" : Math.round(x * 100) + "%"}${leg ? `, next leg ${Math.round(need * 100)}%` : ""}`);
+      s.setAttribute("aria-label", `${label} ${na ? "not available" : x == null ? "unknown" : Math.round(x * 100) + "%"}${leg ? `, next leg ${Math.round(need * 100)}%` : ""}${state.textContent ? ", " + state.textContent.toLowerCase() : ""}`);
     },
   };
+  GAUGES.push(g);
+  return g;
 }
 function spark(parent, w, h, color) {
   const s = sv("svg", { width: w, height: h, viewBox: `0 0 ${w} ${h}`, class: "spark", "aria-hidden": "true" });
@@ -1309,7 +1371,7 @@ const BUBBLE = (() => {                     // the near half of a geodesic spher
     return { pts: ring.map(p => v.map((x, k) => (x + (p[k] - x) * .9) * BUBBLE_R)), face, off: off[face] / 45, rim: Math.pow(1 - Math.max(0, v[2]), 1.5) };
   }).filter(Boolean);
 })();
-const bubble = { key: "", timer: 0, faces: [], at: [0, 0, 0, 0] };       // at: when each face was last hit
+const bubble = { key: "", timer: 0, faces: [], at: [0, 0, 0, 0], held: false };       // at: when each face was last hit; held: NAV has them down
 function drawBubble(heat) {
   const cv = S.bubble, css = 212, px = Math.round(css * Math.min(2, Math.max(1, devicePixelRatio))), k = px / css;
   if (cv.width !== px) cv.width = cv.height = px;
@@ -1317,8 +1379,8 @@ function drawBubble(heat) {
   g.setTransform(k, 0, 0, k, px / 2, px / 2); g.clearRect(-css, -css, 2 * css, 2 * css); g.lineJoin = "round"; g.lineWidth = 1;
   for (const c of BUBBLE) {
     const x = known ? bubble.faces[c.face] : null, h = heat[c.face], lit = num(x) && x > 0 && c.off <= Math.max(x, .12);
-    const rgb = h && x > 0 ? [0, 1, 2].map(i => Math.round(([255, 178, 63][i] * (x < .5) + [95, 243, 255][i] * (x >= .5)) * (1 - h) + 255 * h)).join() : x === 0 ? "255,77,77" : x < .5 && num(x) ? "255,178,63" : "95,243,255";
-    const a = (lit ? .10 + .62 * c.rim : x === 0 ? .10 + .30 * c.rim : .05 + .07 * c.rim) + h * (.12 + .4 * c.rim);
+    const rgb = h && x > 0 ? [0, 1, 2].map(i => Math.round(([255, 178, 63][i] * (x < .5) + [95, 243, 255][i] * (x >= .5)) * (1 - h) + 255 * h)).join() : bubble.held ? "95,243,255" : x === 0 ? "255,77,77" : x < .5 && num(x) ? "255,178,63" : "95,243,255";
+    const a = (lit ? .10 + .62 * c.rim : x === 0 && !bubble.held ? .10 + .30 * c.rim : .05 + .07 * c.rim) + h * (.12 + .4 * c.rim);
     g.beginPath(); c.pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
     g.fillStyle = `rgba(${rgb},${(a * (lit || h ? .42 : .15)).toFixed(3)})`; g.fill();
     g.strokeStyle = `rgba(${rgb},${Math.min(1, a).toFixed(3)})`; g.stroke();
@@ -1332,7 +1394,7 @@ function paintBubble(faces) {
   if (faces) bubble.faces = faces;
   clearTimeout(bubble.timer);
   const now = performance.now(), heat = bubble.at.map(t => t ? Math.max(0, Math.min(1, 1 - (now - t - HIT_HOLD) / HIT_FADE)) : 0);
-  const key = bubble.faces.map(x => num(x) ? Math.round(x * 100) : "").join() + "|" + heat.map(h => h.toFixed(2)).join() + devicePixelRatio;
+  const key = bubble.faces.map(x => num(x) ? Math.round(x * 100) : "").join() + "|" + heat.map(h => h.toFixed(2)).join() + devicePixelRatio + bubble.held;
   if (key !== bubble.key) { bubble.key = key; drawBubble(heat); }
   if (heat.some(h => h > 0)) bubble.timer = setTimeout(paintBubble, 50);
 }
@@ -1362,7 +1424,7 @@ function paintRail(v, ship, ok, linkTitle) {
     if (v.armistice_zone) nodes.push(sep("·"), el("span", "arm", "ARMISTICE"));
   }
   R.crumbs.replaceChildren(...nodes);
-  R.link.textContent = ok ? "LIVE" : linkTitle.toUpperCase(); R.link.classList.toggle("ok", ok);
+  R.link.textContent = ok ? "LIVE" : linkTitle.toUpperCase(); R.link.classList.toggle("ok", ok); R.link.classList.toggle("lost", !ok && linkTitle === BANNERS.down[0]);
 }
 
 /* ---------- SHIP view ---------- */
@@ -1392,22 +1454,22 @@ const S = {};
   const rings = el("div", "rings3");
   S.gauges = [["HULL", "health", COL.green, "Hull"], ["HYDROGEN", "hydrogen_fuel", COL.cyan, "Hydrogen fuel"], ["QUANTUM", "quantum_fuel", COL.violet, "Quantum fuel"]]
     .map(([l, k, col, name]) => { const w = el("div"); w.append(el("span", "lbl", l)); const g = gauge(w, 140, 32, name); rings.append(w); return { k, col, g, w }; });
-  S.route = el("span", "num route"); S.gauges[2].w.append(S.route);
+  S.route = miniLcd(S.gauges[2].w);
   const opw = el("div"); opw.style.marginTop = "auto";
   S.oper = el("div", "grid oper"); S.oper.style.cssText = "grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:4px";
   const opl = el("div", "kv"); S.opLabel = el("span", "num"); S.opLabel.style.fontSize = "16px"; opl.append(S.opLabel); S.oper.setAttribute("role", "group"); S.oper.setAttribute("aria-label", "Operator mode");
   S.operBtns = OPERATOR.map(([l, , a]) => { const b = sw(l, a); S.oper.append(b); return b; });
   opw.append(opl, S.oper);
   m1.head.remove(); m1.sec.setAttribute("aria-label", "Ship status");
-  const holoscr = S.holoscr = el("div", "holoscr"); holoscr.append(radar, el("i", "screws"));
+  const holoscr = S.holoscr = el("div", "holoscr"); holoscr.append(radar, el("i", "screws")); radar.append(bootMsg());
   m1.body.append(S.master, holoscr, rings, opw); m1.body.style.gap = "6px";
 
   // MFD-02 POWER CORE, then ROLE
   const col2 = el("div", "col"); root.append(col2);
   const m2 = mfd(col2, "", "POWER CORE"); m2.sec.style.flex = "1";
   const core = el("div", "core");
-  S.boost = gauge(core, 116, 26, "Boost reserve"); S.boostState = el("span", "state");
-  const boost = el("div", "bst"); boost.append(el("span", "lbl", "BOOST RESERVE"), S.boostState); core.append(boost);
+  const boost = el("div", "bst"); boost.append(el("span", "lbl", "BOOST RESERVE")); core.append(boost);
+  S.boost = gauge(boost, 140, 32, "Boost reserve");
   S.power = el("div", "grid power");
   S.powerBtns = POWER.map(([l, , a], i) => {            // the power plant is the main switch, beside the boost gauge
     const b = a ? guarded(l, a) : sw(l, null, "ro"); if (i) S.power.append(b); else core.prepend(b); return b;
@@ -2800,10 +2862,16 @@ function render() {
   if (qn && qn !== lastQt) focusManual = null;   // a new quantum target returns to automatic focus
   if (qn) lastQt = qn;
   $("stage").classList.toggle("dim", !ok);
-  $("banner").hidden = ok;
+  // no telemetry from the game: the screens say so. A lost app: the link lamp in the top bar. Only a wanted passphrase,
+  // which needs an action, has the banner.
+  const booting = !ok && (connected ? link !== "auth_required" : !everConnected);
+  const stage = $("stage").classList, message = booting || selfTest.boot;     // also shortly after the self-test, as the screens come on
+  if (stage.contains("booting") && !message) { stage.add("wake"); setTimeout(() => stage.remove("wake"), 800); }
+  stage.toggle("booting", message);
+  $("banner").hidden = ok || link !== "auth_required";
   $("devmark").hidden = !snap.dev;
-  const [bt, bs] = BANNERS[link] || BANNERS.down;
-  if (!ok) $("banner").replaceChildren(bt, ...(bs ? [el("small", null, bs)] : []));
+  const [bt, bs] = booting ? BANNERS.waiting : BANNERS[link] || BANNERS.down;
+  if (!$("banner").hidden) $("banner").replaceChildren(bt, ...(bs ? [el("small", null, bs)] : []));
   $("view-ship").hidden = view !== "ship"; $("view-foot").hidden = view !== "on_foot";
   paintRail(v, view === "ship", ok, bt);
   if (view === "ship") renderShip(v, a, q, ok); else renderFoot(v);
@@ -2816,11 +2884,11 @@ function render() {
   if (!$("details").hidden) renderDetails();
 }
 /* A face that loses shield lights its whole arc white (red once it is empty), then fades: where the fire comes from.
-   Hits in a row keep it lit instead of strobing. Not a hit: generators off, or shield moved from one face to another. */
+   Hits in a row keep it lit instead of strobing. Not a hit: generators off, NAV mode (it takes the shields down), or shield moved from one face to another. */
 const HIT_LOSS = .01, HIT_HOLD = 320;       // smallest loss that counts; ms lit after the last hit
 const hits = { ship: null, ref: null, timers: [] };
 function paintHits(v, faces, ok) {
-  const usable = ok && faces.length === 4 && faces.every(num) && v.power_shield_generators !== false;
+  const usable = ok && faces.length === 4 && faces.every(num) && v.power_shield_generators !== false && v.master_mode !== "NAVIGATION";
   if (!usable || hits.ship !== v.vehicle_name || !hits.ref) { hits.ship = v.vehicle_name; hits.ref = usable ? [...faces] : null; return; }
   const total = a => a.reduce((s, x) => s + x, 0), lost = total(hits.ref) - total(faces) >= HIT_LOSS;
   faces.forEach((x, i) => {
@@ -2842,14 +2910,15 @@ function renderShip(v, a, q, ok) {
   const known = OPERATOR.some(([, value]) => value === v.operator_mode);
   show(S.opLabel, "operator_mode", known ? "" : v.operator_mode == null ? null : String(v.operator_mode).replaceAll("_", " "));
   paintSilhouette();
-  const faces = v.shield_faces || [];
+  // NAV takes the shields down on purpose: a low or empty face is then no alarm, so no amber and no red
+  const faces = v.shield_faces || [], held = bubble.held = v.master_mode === "NAVIGATION", low = x => !held && x < .5;
   S.faces.forEach(({ p, mid, i }) => {   // arc length = face level, amber under 50%
-    const x = faces.length === 4 ? Math.max(0, Math.min(1, faces[i])) : 0, col = x < .5 ? COL.amber : COL.cyan;
+    const x = faces.length === 4 ? Math.max(0, Math.min(1, faces[i])) : 0, col = low(x) ? COL.amber : COL.cyan;
     p.setAttribute("d", arcD(106, S.faceR, mid - 42 * x, mid + 42 * x)); p.setAttribute("stroke", col); glow(p, col + "99");
   });
   paintHits(v, faces, ok); paintBubble(faces);
   screenPower(S.holoscr, ok && (isOff("power_powerplants") || isOff("power_shield_generators")));
-  S.shieldVals.forEach((n, i) => { show(n, "shield_faces", faces.length === 4 ? pct(faces[i]) : null, "%"); n.style.color = faces.length !== 4 ? "" : faces[i] < .5 ? "var(--amber)" : "var(--cyan)"; });
+  S.shieldVals.forEach((n, i) => { show(n, "shield_faces", faces.length === 4 ? pct(faces[i]) : null, "%"); n.style.color = faces.length !== 4 ? "" : low(faces[i]) ? "var(--amber)" : held && !faces[i] ? COL.pale : "var(--cyan)"; });
   show(S.shieldTotal, "shield_level", pct(v.shield_level), "%");
   const need = nextLegNeed();
   S.gauges.forEach(g => {
@@ -2860,19 +2929,23 @@ function renderShip(v, a, q, ok) {
   // under the ring: the next leg, only when it cannot be flown (the whole route's need belongs to the maintenance screen)
   // only when the fuel aboard does not cover it, in red
   const short = num(need) && num(v.quantum_fuel) && need > v.quantum_fuel;
-  S.route.hidden = !short;
-  if (short) { S.route.textContent = `next leg ${Math.round(need * 100)}% · refuel`; S.route.style.color = "var(--red)"; }
+  S.route.show(short ? ["NEXT LEG", Math.round(need * 100) + "%", "· REFUEL"] : null, "NEXT LEG");
+  S.route.box.setAttribute("aria-label", short ? `Next leg needs ${Math.round(need * 100)}%, refuel` : "Next leg display off");
 
   POWER.forEach(([l, key, action], i) => {
     const b = S.powerBtns[i], on = v[key], na = isNA(key), state = na || on == null ? "" : on ? "on" : "offl", text = na ? "n/a" : on == null ? "—" : on ? "ON" : "OFF";
-    if (action) b.show(l, on, canPress(action), state, text);
+    // switched on, yet no shield: held down by NAV (blue), or knocked out (red). Dark stays "switched off by the pilot"
+    const why = key !== "power_shield_generators" || !on || na ? "" : v.master_mode === "NAVIGATION" ? "held"
+      : v.shield_level === 0 && ((v.annunciators || {}).shld || "").startsWith("MAJOR") ? "lost" : "";
+    if (action) b.show(l, on, canPress(action), why ? `${state} ${why}` : state, why === "held" ? "ON, down in NAV" : why === "lost" ? "ON, offline" : text);
 else {
       b.className = "btn sw ro " + state;
       paint(b, { pressed: na ? null : on, enabled: false, label: `${l} ${text} (read only)` }); b.title = "Read only: the game has no command for it";
     }
   });
+  const engaged = isNA("boost_engaged") ? null : v.boost_engaged;
+  S.boost.note(isNA("boost_engaged") ? "n/a" : engaged == null ? "—" : engaged ? "ENGAGED" : "READY", engaged == null ? COL.mute : engaged ? COL.amber : COL.green);
   S.boost.set(v.boost_reserves ?? null, COL.amber, isNA("boost_reserves"));
-  show(S.boostState, "boost_engaged", v.boost_engaged == null ? null : v.boost_engaged ? "Engaged" : "Ready");
   PAGES.forEach(([id], i) => { S.pageBtns[i].setAttribute("aria-pressed", String(snap.page === id)); S.pageBtns[i].disabled = !connected; });
   paintLeds(S.leds);
 
@@ -2987,8 +3060,34 @@ function fit() {   // scale the fixed design into the window, centred
 addEventListener("resize", fit); fit();
 setInterval(() => { if (!document.hidden) { paintCountdown(S.mission); paintCountdown(F.mission); paintGround(); } }, 1000);
 
+/* ---------- power-on self-test, once when the page opens: every lamp lights, the gauges run to their maximum, back to
+   zero, then settle on the real level. The screens are dark meanwhile; they come on after it, with a short BOOTING UP.
+   A touch ends it. Readings and alarms are never held back longer than that. ---------- */
+const TEST = { up: 200, top: 1100, fall: 1350, zero: 2150, end: 2950, lampsOff: 2350, boot: 1700 };   // ms
+const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+function testLevel(ms, level) {                       // what a gauge shows at `ms`, given its real level
+  const { up, top, fall, zero, end } = TEST;
+  return ms < fall ? ease((ms - up) / (top - up)) : ms < zero ? 1 - ease((ms - fall) / (zero - fall)) : level * ease((ms - zero) / (end - zero));
+}
+function showSelfTest(ms) {
+  const lamps = ms < TEST.lampsOff;
+  selfTest.on = ms < TEST.end; selfTest.lamps = lamps;
+  $("stage").classList.toggle("test", selfTest.on); $("stage").classList.toggle("lamps", lamps);
+  if (selfTest.on) return GAUGES.forEach(g => g.sweep(ms));
+  selfTest.boot = true; render();
+  setTimeout(() => { selfTest.boot = false; render(); }, TEST.boot);
+}
+function runSelfTest() {
+  if (STILL.matches) return;
+  let t0 = null;
+  showSelfTest(0);
+  const step = t => { if (!selfTest.on) return; t0 ??= t; showSelfTest(t - t0); if (selfTest.on) requestAnimationFrame(step); };
+  document.addEventListener("pointerdown", () => { if (selfTest.on) showSelfTest(TEST.end); }, { capture: true, once: true });
+  requestAnimationFrame(step);
+  setTimeout(() => { if (selfTest.on) showSelfTest(TEST.end); }, TEST.end + 1000);   // slow or no frames: the keys come back all the same
+}
 const es = new EventSource("/api/events");   // same stream as the status page
-es.onopen = () => { connected = true; render(); };
+es.onopen = () => { connected = everConnected = true; render(); };
 es.onerror = () => { connected = false; render(); };
 es.onmessage = ev => {
   snap = JSON.parse(ev.data);
@@ -2997,6 +3096,7 @@ es.onmessage = ev => {
   sample(); render();
 };
 render();
+runSelfTest();
 </script>
 </body>
 </html>

@@ -934,8 +934,8 @@ small projector built into the panel would show it.
 - **View:** from behind and above, nose up, swaying 20 degrees each way. It never turns round: the shield arcs show
   front, rear, left and right, so the ship must stay lined up with them. Still when the system asks for reduced motion.
 - **Hits:** a face that loses 1 % or more lights its whole arc white, red once it is empty, then fades in 0.6 s, so
-  the pilot sees where the fire comes from. Repeated hits keep it lit, they do not strobe. Generators off, another
-  ship, or shield moved between faces is not a hit. Hull damage is not shown this way: it has no direction.
+  the pilot sees where the fire comes from. Repeated hits keep it lit, they do not strobe. Generators off, NAV
+  mode (it takes the shields down; user, 2026-12-23), another ship, or shield moved between faces is not a hit. Hull damage is not shown this way: it has no direction.
 - **Fallback:** no model, or an unreadable one: the outline, then the hull type, as before.
 - **Cost:** drawn on a 2D canvas 12 times a second, not at all while hidden. No library.
 - The 98 ships the app knows have a model (at most 1,160 triangles), from the branch `codex/c2-hercules-glb`. That branch
@@ -980,7 +980,8 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
   the same inputs. A screwed flange, a 270 degree scale behind glass, a lit band that fills with the level and takes its
   colour, and the exact figure in the middle. No needle (user, 2026-12-23). No data: an empty band and "—" or "n/a".
 - **Next quantum leg:** hatched at the end of the level, as on the rings before; all of it red when the leg needs more
-  than what is aboard, with "next leg nn% · refuel" under the gauge.
+  than what is aboard. The need then lights a small display set in the metal under the gauge (user, 2026-12-23), "NEXT LEG nn%
+  · REFUEL" in red: dark glass at rest. A text too long for it waits on its start, then runs through.
 - **No SHIP STATUS or OPERATOR MODE title** (user, 2026-12-23): the panel and its keys speak for themselves.
 - **Screens** (`screen`): FLIGHT DATA, QUANTUM DRIVE, HAUL, MISSION, ENVIRONMENT, JURISDICTION, DETAILS, and the holo view with its
   shield figures. A thick screwed frame, the panel sunk behind glass with a reflection and fine scan lines.
@@ -989,11 +990,19 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 - **Caution lamps** (user, 2026-12-23: they must look like lights coming on): smoked glass, black at rest, lit from behind,
   amber for minor and red for major: a deep tint in the glass and a bright legend. A fully lit lens was too bright (user). Flashing turns the
   bulb off and on. No CLEAR pill or count, and no MINOR / MAJOR / OFF word on a lamp; "n/a" and "—" stay.
+- **Boost** (user, 2026-12-23: no live text on the metal): BOOST RESERVE is above its gauge like the other titles, and READY /
+  ENGAGED is inside the dial, in the gap at the bottom of the scale. The title sits on the POWER CORE line, so POWER and the
+  gauge are high in the panel, each centred over two of the switches below.
 - **DOORS lamp** (user, 2026-12-23), in the CAUTION header: dark = closed, amber = open, red = open while not landed. The
   telemetry has one state for the whole ship; whether a ramp counts, or "open" means any door, is not verified in game.
 - **Power** (user, 2026-12-23): the power plant switch, named POWER, stands beside the boost gauge as the main switch, with
   the same guard and lamp; the eight other systems are in a 4 x 2 grid. A gauge with the ship's maximum, the available and
   the used power is set aside: the telemetry only has on/off per group and the PWR annunciator, no power quantity.
+- **SHIELDS lamp** (user, 2026-12-23), so that shields that are down say why: green = on, dark = switched off by the pilot,
+  blue = switched on but held down by NAV, red = switched on but offline. Blue, not yellow: amber already means "guard open".
+  The telemetry has no "destroyed" state: red is shield level 0 with SHLD at MAJOR, outside NAV. Not verified in game, where
+  shields shot down to 0 may look the same as a destroyed generator. In NAV the holo view and its figures lose their amber
+  and red too: an empty shell is faint blue, because nothing is wrong.
 
 ## WP36 — screens that go dark with their system (prototype)
 
@@ -1002,3 +1011,16 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 - The holo view is dark when the shield generators are off, QUANTUM DRIVE when the drive reports OFF, and both when the
   power plant is off. The frame and the keys stay lit. Coming back, the screen flickers on in 0.7 s.
 - Unknown, unsupported or disconnected is not off: the screen stays on.
+
+## WP37 — power-on self-test (prototype)
+
+- When the cockpit page opens (user, 2026-12-23: like a car's dashboard), every key, caution lamp and SEM lamp lights, and
+  the gauges run to 100 %, back to 0, then settle on the real level. About 3 s, once. The screens are dark meanwhile; after
+  it they come on, show BOOTING UP for 1.7 s, then flicker into their content (user, 2026-12-23).
+- It also runs with no game connected. The keys send nothing meanwhile, because what they show is not their state; a touch
+  ends the test. Skipped when the system asks for reduced motion.
+- On the page only: the LEDs of the VKB devices do not take part.
+- **BOOTING UP** (user, 2026-12-23): while the app has no live telemetry, every screen shows only "BOOTING UP ....." with
+  running dots, the keys and gauges stay dimmed, and the link lamp says WAITING FOR GAME. This includes a game that quits.
+- **DISCONNECTED** (the page lost the app) is only the link lamp in the top bar, in red (user, 2026-12-23). The panels keep
+  their last content, dimmed. "Passphrase required" keeps the banner in the middle, because it asks for an action.
