@@ -1002,7 +1002,8 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
   blue = switched on but held down by NAV, red = switched on but offline. Blue, not yellow: amber already means "guard open".
   The telemetry has no "destroyed" state: red is shield level 0 with SHLD at MAJOR, outside NAV. Not verified in game, where
   shields shot down to 0 may look the same as a destroyed generator. In NAV the holo view and its figures lose their amber
-  and red too: an empty shell is faint blue, because nothing is wrong.
+  and red too, and the shell goes out once empty, because nothing is wrong. Once every face and the total
+  are at 0 % in NAV, the labels and figures fade to barely visible (user, 2026-12-23). Outside NAV a figure at 0 % is red.
 
 ## WP36 — screens that go dark with their system (prototype)
 
@@ -1010,6 +1011,9 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
   All the others, the gauges and the lamps stay as they are.
 - The holo view is dark when the shield generators are off, QUANTUM DRIVE when the drive reports OFF, and both when the
   power plant is off. The frame and the keys stay lit. Coming back, the screen flickers on in 0.7 s.
+- QUANTUM DRIVE is also dark in SCM and lit in NAV (user, 2026-12-23), since jumps are made in NAV. A drive that is still
+  ALIGNING or TRAVELING keeps it lit in SCM; a cooldown does not. It switches off like an old tube, in 0.6 s: the picture
+  falls into a bright line that shrinks to a dot. It comes back with the same flicker as the holo view, which keeps its fade.
 - Unknown, unsupported or disconnected is not off: the screen stays on.
 
 ## WP37 — power-on self-test (prototype)
