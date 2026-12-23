@@ -880,6 +880,8 @@ Both values are placeholders to tune with real flights.
 
 ## WP29 — FLIGHT DATA when landed
 
+The panel title reads SESSION while landed (it shows no flight data then) and FLIGHT DATA in flight.
+
 Speed and altitude mean nothing on a pad. While the live telemetry says `is_landed`, the FLIGHT DATA
 module replaces its tiles and heading tape with the times of the game session, with "LANDED" in its
 header. `is_landed` false or unknown, or no live link: the flight tiles. The trend lines keep sampling
@@ -912,14 +914,38 @@ once along the route (`peak_scu`), red when it exceeds the hold; when no route f
 best order would need (`needed_scu`). The free figure on the left stays the room now. Without a
 route, and in CONTRACTS and DETAILS, it stays what is on board now.
 
+## WP31 — maintenance screen when landed
+
+While the live telemetry says `is_landed` (the WP29 test; unknown: normal view), the QUANTUM DRIVE
+screen lists what the ship needs, under the header "MAINTENANCE"; the drive's figures return at
+take-off. The screen stays lit while landed, whatever the drive, the master mode or the main power
+(WP36 would turn it off in SCM). The QT key is hardware and stays below it, greyed NOT READY.
+
+One line per item: icon, name, status in words and colour. Lines sort NEEDED, RECOMMENDED, OK, then
+those without a status. Levels are on the gauges and the station's services in the top bar, so neither
+is repeated; a red struck-out wrench shows only when something is needed and `location_services` (for
+the place the player is at) says there is no flight service. An unknown value is "—", an unsupported one
+"n/a". Thresholds are placeholders to tune with real flights.
+
+| Line | NEEDED | RECOMMENDED | Also shown |
+|---|---|---|---|
+| Hull (`health`) | below 60 % | below 95 % | |
+| Quantum | does not cover the next leg, or the legs up to the refuel stop | below 30 % | "needs 62%" |
+| Hydrogen | never | below 30 % | |
+| Decoys, noise | 0, if some were seen | below the highest count seen | the count |
+
+- **Refuel stop:** the first pending stop of the shown route whose `services.flight` is true; with
+  none, the whole pending route. A leg without a distance ends the sum, which is then a lower bound:
+  it can still say NEEDED. The line gives the figure only when it is more than the next leg, which the
+  small display under the QUANTUM gauge already gives. Without a learned rate (`quantum.fuel_per_gm`)
+  only the 30 % rule applies and the line says "learning".
+- **Countermeasures:** the highest count is kept by the page, per ship name, and is lost on reload. UEX
+  has no field for rearming, so no wrench.
+- Ammunition and component health are not in the 5.0 telemetry and are not shown.
+- The cockpit now publishes `decoys` and `noise` (already read for the SEM LEDs).
+
 ## Roadmap (agreed, not built)
 
-- **QUANTUM DRIVE as a maintenance screen when landed.** Repair from hull health; refuel for quantum
-  fuel: *needed* when the fuel aboard does not cover the next leg, or the legs up to the first route
-  station with a refuel service; *recommended* below 30 %. Hydrogen: recommended below 30 % only (no
-  consumption model). Countermeasures against the highest count seen this session (the game gives no
-  maximum). Each need shows whether the station here offers the service (UEX). Ammunition and
-  component health are not in the 5.0 telemetry and are not shown.
 - **Partial loading** of a pickup to fit the hold (WP22 keeps pickups whole).
 - **Music playlist control** (Spotify, for example) from the cockpit.
 

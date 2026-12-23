@@ -243,3 +243,12 @@ def test_the_doors_are_published():
     assert status({"doors": {"open_state": "DOOR_OPEN_STATE_CLOSED"}}) == (False, "known")
     assert status({}) == (None, "unknown")                       # a vehicle without doors
     assert status({}, {(PKG + ".VehicleDoorState", "open_state")})[1] == "unsupported"
+
+
+def test_countermeasure_stock_is_published_for_the_maintenance_screen():
+    ship = ShipState(decoys=Known(24), noise=Known(0))
+    values = cockpit_status(ship, None, "live")["values"]
+    assert values["decoys"] == 24 and values["noise"] == 0
+    assert cockpit_status(ShipState(), None, "live")["values"]["decoys"] is None
+    unsupported = cockpit_status(ShipState(decoys=UNSUPPORTED), None, "live")
+    assert unsupported["availability"]["decoys"] == "unsupported"

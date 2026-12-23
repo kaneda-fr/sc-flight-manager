@@ -269,6 +269,17 @@
   @keyframes bulb { 0%, 50% { opacity:1; } 68%, 92% { opacity:0; } 100% { opacity:1; } }
   @keyframes legend { 68%, 92% { color:#66727A; text-shadow:none; } }
 
+  /* the QUANTUM screen while landed: one line per thing the ship may need (WP31) */
+  .maint { display:none; flex:1; min-height:0; flex-direction:column; justify-content:space-between; }
+  .qt.landed .maint { display:flex; }
+  .qt.landed .scr > :not(.mh, .maint, .bootmsg, .crtline), .qt.landed .mh .pill { display:none; }
+  .mrow { flex:none; height:32px; display:flex; align-items:center; gap:8px; padding:0 4px; color:#CDB6FF; }
+  .mrow + .mrow { border-top:1px solid #2C2350; }
+  .mrow > svg { flex:none; } .mrow .lbl { font-size:16px; color:inherit; }
+  .mrow .num { font-size:22px; line-height:26px; color:#E6DAFF; } .mrow small { font-size:14px; color:var(--dim); white-space:nowrap; }
+  .mrow .mst { margin-left:auto; font-size:15px; font-weight:700; letter-spacing:.06em; color:var(--c, var(--dim)); text-shadow:0 0 8px color-mix(in srgb, var(--c, #0000) 55%, transparent); }
+  .mrow.rec { background:linear-gradient(90deg, #0000 35%, #FFB23F1F); } .mrow.needed { background:linear-gradient(90deg, #0000 35%, #FF4D4D30); }
+
   /* ---------- mission ---------- */
   .mbox { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:16px; }
   .mbox.two { grid-template-columns:repeat(2, minmax(0,1fr)); }
@@ -1546,6 +1557,7 @@ function fmtDur(s) {                            // mm:ss under an hour, then h:m
 }
 function paintGround() {
   const on = isLanded();
+  S.m4.title.textContent = on ? "SESSION" : "FLIGHT DATA";
   S.fdAir.hidden = on; S.fdGround.hidden = !on; S.m4.sub.textContent = on ? "LANDED" : "";
   if (!on) return;
   const f = snap.flight_log, since = num(f.landed_for_s) ? f.landed_for_s + (Date.now() - flAt) / 1000 : null;
@@ -1556,6 +1568,89 @@ function paintGround() {
   S.fd.delivered.v.textContent = f.run_started_at ? fmtScu(f.delivered_scu) : "—";
   S.fd.done.v.textContent = f.run_started_at ? String(f.contracts_done) : "—";
   S.fd.earned.v.textContent = num(f.earned_auec) ? f.earned_auec.toLocaleString("en-US") : "—";
+}
+/* ---------- maintenance (MFD-04 while landed, plan WP31). Thresholds are placeholders to tune. ---------- */
+const HULL_NEEDED = .6, HULL_RECOMMENDED = .95, FUEL_RECOMMENDED = .3;
+const MAINT = [   // [key, name, our own 24x24 line drawing, service it depends on (null: no source for it)]
+  ["health", "HULL", "M12 2.5L20 6v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6ZM13 3.5L10 10l4 3-2.5 6", "flight"],
+  ["quantum_fuel", "QUANTUM", "M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14ZM12 11v2M12 1v4M12 19v4M1 12h4M19 12h4", "flight"],
+  ["hydrogen_fuel", "HYDROGEN", "M12 3s6.5 7.2 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10.2 12 3 12 3Z", "flight"],
+  ["decoys", "DECOYS", "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6ZM12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3", null],
+  ["noise", "NOISE", "M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4", null],
+];
+const CHIPS = { needed: ["NEEDED", "var(--red)"], rec: ["RECOMMENDED", "var(--amber)"], ok: ["OK", "var(--green)"] };
+const RANK = { needed: 0, rec: 1, ok: 2 };
+// The most of each countermeasure seen aboard this ship since the page loaded: the game gives no maximum.
+const cmPeak = {};
+const cmKey = (v, k) => `${v.vehicle_name || ""}|${k}`;
+function trackStock(v) {
+  ["decoys", "noise"].forEach(k => { if (num(v[k])) cmPeak[cmKey(v, k)] = Math.max(cmPeak[cmKey(v, k)] || 0, v[k]); });
+}
+// QT fuel from here up to the first stop of the route that can refuel (the whole route if none can).
+// `full` is false when a leg has no distance: the figure is then only a lower bound.
+function refuelNeed() {
+  const rate = (snap.quantum || {}).fuel_per_gm;
+  if (!num(rate)) return null;
+  let gm = 0, full = true, station = false;
+  for (const x of pendingStops()) {
+    if (!gm && (x.legGm === 0 || isHere(x.place))) continue;   // where the player already is
+    if (x.legGm == null) { full = false; break; }
+    gm += x.legGm;
+    if (x.services.flight === true) { station = true; break; }
+  }
+  return gm ? { need: rate * gm, full, station } : null;
+}
+// [count, "needed" | "rec" | "ok" | null, note, note in full]. The gauges show the levels: they are not repeated here.
+function maintState(key, v) {
+  const x = v[key];
+  if (isNA(key)) return ["", null, "n/a"];
+  if (!num(x)) return ["", null, "—"];
+  if (key === "decoys" || key === "noise") {
+    const peak = cmPeak[cmKey(v, key)] || 0;
+    return [String(x), !peak ? null : x === 0 ? "needed" : x < peak ? "rec" : "ok"];
+  }
+  if (key === "health") return ["", x < HULL_NEEDED ? "needed" : x < HULL_RECOMMENDED ? "rec" : "ok"];
+  const low = x < FUEL_RECOMMENDED ? "rec" : "ok";
+  if (key === "hydrogen_fuel") return ["", low];
+  if (!num((snap.quantum || {}).fuel_per_gm)) return ["", low, "learning", "consumption not learned yet"];
+  const next = nextLegNeed(), chain = refuelNeed();
+  const short = (num(next) && next > x) || (chain && chain.need > x);
+  // the next leg's own figure is under the QUANTUM gauge: only a longer stretch is worth a note
+  if (!short || !chain || !chain.full || chain.need <= (next || 0) + .005) return ["", short ? "needed" : low];
+  const need = Math.round(chain.need * 100) + "%";
+  return ["", "needed", "needs " + need, `${need} to ${chain.station ? "reach the next refuel stop" : "finish the route"}`];
+}
+function paintMaint(v) {
+  const Q = S.q, on = isLanded();
+  Q.sec.classList.toggle("landed", on); Q.title.textContent = on ? "MAINTENANCE" : "QUANTUM DRIVE";
+  if (!on) return;
+  const here = snap.location_services;
+  const services = here && (v.location_hierarchy || []).includes(here.place) ? here : {};
+  const rows = MAINT.map(([key, name, d, service]) => {
+    const [count, status, note = "", full = note] = maintState(key, v);
+    // the top bar shows what the station offers: said again only when a need cannot be met here
+    const missing = (status === "needed" || status === "rec") && !!service && services[service] === false;
+    return { name, d, count, status, note, full, missing };
+  }).sort((a, b) => (RANK[a.status] ?? 3) - (RANK[b.status] ?? 3));
+  const sig = JSON.stringify(rows);
+  if (sig === Q.maintSig) return;
+  Q.maintSig = sig;
+  const draw = (d, color = "currentColor") => {
+    const s = sv("svg", { width: 22, height: 22, viewBox: "0 0 24 24", "aria-hidden": "true" });
+    s.innerHTML = `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+    return s;
+  };
+  Q.maint.replaceChildren(...rows.map(r => {
+    const row = el("div", "mrow " + (r.status || "")), [word, color] = CHIPS[r.status] || [r.note, ""], st = el("span", "mst", word);
+    if (color) st.style.setProperty("--c", color);
+    row.append(draw(r.d), el("span", "lbl", r.name));
+    if (r.count) row.append(el("span", "num", r.count));
+    if (r.status && r.note) row.append(el("small", null, r.note));
+    if (r.missing) row.append(draw(SERVICES[0][2] + "M3 3L21 21", "var(--red)"));
+    row.append(st); row.setAttribute("role", "img");
+    row.setAttribute("aria-label", [`${r.name} ${r.count}`.trim(), word, r.status && r.full, r.missing && "not available at this station"].filter(Boolean).join(", "));
+    return row;
+  }));
 }
 function paintHold(h) {
   const d = snap.cargo, ok = connected && !!d && !!d.class_name;
@@ -1580,8 +1675,9 @@ function mkQuantum(parent) {                        // QT fuel is not here: it i
   const unl = el("div", "qunl"); unl.hidden = true;
   const engage = btn("ENGAGE", null, "qtb engage"); engage.onclick = () => trigger(engage, "v_toggle_qdrive_engagement");
   const guard = el("div", "qguard"); guard.append(el("i", "tape"), el("i", "screws"), engage);
-  m.body.append(dest, st, bars, unl, el("i", "crtline")); m.sec.append(guard);              // the key is hardware: under the screen, not on it
-  return { sec: m.sec, pill, dv, eta, dist, pc, tb, spool, cal, unl, engage, guard };
+  const maint = el("div", "maint");
+  m.body.append(dest, st, bars, unl, maint, el("i", "crtline")); m.sec.append(guard);              // the key is hardware: under the screen, not on it
+  return { sec: m.sec, title: m.title, maint, pill, dv, eta, dist, pc, tb, spool, cal, unl, engage, guard };
 }
 
 /* ---------- ON FOOT view ---------- */
@@ -2974,6 +3070,8 @@ else {
     S.tape.setAttribute("aria-label", h == null ? "Heading unknown" : `Heading ${h}°`);
   }
   renderQuantum(q, ok);
+  trackStock(v);
+  paintMaint(v);
 
   ANN.forEach(([k, name], i) => {
     const [d, t] = S.annNodes[i], s = (v.annunciators || {})[k], unsup = (a.annunciators || {})[k] === "unsupported";
@@ -3034,9 +3132,10 @@ function renderQuantum(q, ok) {
   const Q = S.q, states = { OFF: "DRIVE OFF", IDLE: "NO TARGET", ALIGNING: "ALIGNING", TRAVELING: "TRAVELING", COOLDOWN: "COOLDOWN" };
   const qa = q.availability || {}, na = k => qa[k] === "unsupported";
   const st = ok && q.status === "live" ? q.state : null;
+  // landed, the screen shows the maintenance list instead: it stays lit whatever the drive does.
   // jumps are made in NAV: in SCM the screen has nothing to say, unless the drive is still at work
   const scm = !isNA("master_mode") && vals().master_mode === "SCM" && st !== "ALIGNING" && st !== "TRAVELING";
-  screenPower(Q.sec, ok && (st === "OFF" || scm || isOff("power_powerplants")), true);
+  screenPower(Q.sec, ok && !isLanded() && (st === "OFF" || scm || isOff("power_powerplants")), true);
   Q.pill.textContent = q.status === "unsupported" ? "n/a" : states[st] || "—";
   Q.pill.style.color = { ALIGNING: COL.amber, TRAVELING: COL.violet }[st] || "var(--dim)";
   Q.pill.classList.toggle("flash", st === "ALIGNING");

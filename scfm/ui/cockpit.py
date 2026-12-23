@@ -15,7 +15,7 @@ from scfm.state.tri import UNKNOWN, UNSUPPORTED, Known
 
 ANNUNCIATORS = ("pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl")
 _FROM_SHIP = ("is_landed", "door_open", "gear", "transformation", "radar_altitude", "hydrogen_fuel",
-              "quantum_fuel")
+              "quantum_fuel", "decoys", "noise")
 # CockpitState fields shown as-is; annunciators are assembled separately
 _FROM_COCKPIT = tuple(f.name for f in dc_fields(CockpitState) if not f.name.startswith("ann_"))
 VALUE_KEYS = _FROM_SHIP + _FROM_COCKPIT
