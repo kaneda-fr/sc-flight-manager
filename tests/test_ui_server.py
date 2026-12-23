@@ -552,7 +552,7 @@ def get_raw(path, headers=None):
         c = await client_for(StatusHub())
         try:
             r = await c.get(URL(path, encoded=True), headers=headers)
-            return r.status, r.content_type, await r.text()
+            return r.status, r.content_type, (await r.read()).decode("utf-8", "replace")
         finally:
             await c.close()
     return run(go())
@@ -577,3 +577,19 @@ def test_only_mapped_ship_drawings_are_served(path):
 
 def test_ship_drawings_keep_the_host_check():
     assert get_raw("/static/ships/crus-c2-hercules.svg", {"Host": "evil.example:80"})[0] == 403
+
+
+# ---- GET /static/ships3d/<slug>.glb ----
+
+def test_ship_model_is_served_when_it_exists():
+    status, ctype, body = get_raw("/static/ships3d/crus-c2-hercules.glb")
+    assert status == 200 and ctype == "model/gltf-binary" and body.startswith("glTF")
+
+
+@pytest.mark.parametrize("path", [
+    "/static/ships3d/aegs-idris-p.glb",              # a known ship without a model yet
+    "/static/ships3d/nope.glb",
+    "/static/ships3d/..%2Fcockpit.glb",
+])
+def test_no_other_model_is_served(path):
+    assert get_raw(path)[0] == 404

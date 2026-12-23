@@ -167,6 +167,13 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
         return web.FileResponse(STATIC / "ships" / f"{slug}.svg",
                                 headers={"Content-Type": "image/svg+xml"})
 
+    async def ship_model(request):
+        slug = request.match_info["slug"]
+        path = STATIC / "ships3d" / f"{slug}.glb"
+        if slug not in SLUGS or not path.is_file():   # most ships have no model: the page draws the outline
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Content-Type": "model/gltf-binary"})
+
     async def status(_request):
         return web.json_response(hub.snapshot())
 
@@ -288,6 +295,7 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
     app = web.Application(middlewares=[_loopback_only])
     app.add_routes([web.get("/", page), web.get("/cockpit", cockpit),
                     web.get("/static/ships/{slug}.svg", ship_art),
+                    web.get("/static/ships3d/{slug}.glb", ship_model),
                     web.get("/api/status", status),
                     web.get("/api/events", events), web.post("/api/page", set_page),
                     web.post("/api/identify", identify), web.post("/api/ledmap", set_ledmap),

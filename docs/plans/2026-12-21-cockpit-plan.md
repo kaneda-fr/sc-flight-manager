@@ -923,3 +923,19 @@ route, and in CONTRACTS and DETAILS, it stays what is on board now.
 - **Partial loading** of a pickup to fit the hold (WP22 keeps pickups whole).
 - **Music playlist control** (Spotify, for example) from the cockpit.
 
+## WP32 — Holo view of the ship (prototype)
+
+Inside the shield ring of SHIP STATUS, same place and size as the outline (WP15): a wireframe of the ship, as a
+small projector built into the panel would show it.
+
+- **Models:** `scfm/ui/static/ships3d/<slug>.glb`, same slugs as `static/ships`. Original low-poly models, nothing
+  from the game files. Nose +Z, up +Y, centred, longest side 1, at most 2,000 triangles and 100 kB, geometry only.
+  `uv run python tools/check_ship_models.py` checks them, and so does the test suite.
+- **View:** from behind and above, nose up, swaying 20 degrees each way. It never turns round: the shield arcs show
+  front, rear, left and right, so the ship must stay lined up with them. Still when the system asks for reduced motion.
+- **Hits:** a face that loses 1 % or more lights its whole arc white, red once it is empty, then fades in 0.6 s, so
+  the pilot sees where the fire comes from. Repeated hits keep it lit, they do not strobe. Generators off, another
+  ship, or shield moved between faces is not a hit. Hull damage is not shown this way: it has no direction.
+- **Fallback:** no model, or an unreadable one: the outline, then the hull type, as before.
+- **Cost:** drawn on a 2D canvas 12 times a second, not at all while hidden. No library.
+- First model: the C2 Hercules (1,060 triangles), from the branch `codex/c2-hercules-glb`. 97 ships still use the outline.

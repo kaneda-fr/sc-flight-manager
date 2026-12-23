@@ -135,6 +135,9 @@
   .shieldcol { flex:1; display:grid; grid-template-columns:auto 1fr; gap:4px 14px; align-items:baseline; }
   .shieldcol .lbl { font-size:16px; } .shieldcol .num { font-size:26px; text-align:right; }
   .shieldcol .tot-l { padding-top:6px; border-top:1px solid var(--line); }
+  .radar { position:relative; flex:none; width:212px; height:212px; }
+  .radar .hit { opacity:0; transition:opacity .6s ease-out; } .radar .hit.on { opacity:1; transition:none; }
+  .radar canvas { position:absolute; left:40px; top:40px; width:132px; height:132px; pointer-events:none; }
   .shieldcol .num.tot-l { font-size:30px; color:var(--cyan); }
   .rings3 { display:flex; justify-content:space-between; align-items:flex-start; }
   .rings3 > div { display:flex; flex-direction:column; align-items:center; gap:2px; width:150px; }
@@ -912,16 +915,19 @@ function drawArt(ds) {
 }
 function paintSilhouette() {
   const slug = snap.cargo?.art || null;
-  if (slug) loadArt(slug);
+  if (slug) { loadHolo(slug); loadArt(slug); }
+  const model = slug && HOLO.get(slug) || null;
+  if (holo.model !== model) { holo.model = model; S.holo.hidden = !model; holoTick(); }
+  S.art.style.display = model ? "none" : "";
   let ds = slug ? ART.get(slug) : null;
   if ((S.art.dataset.slug || "") !== (ds ? slug : "")) {
     if (ds && !drawArt(ds)) { ART.set(slug, null); ds = null; }
     if (ds) S.art.dataset.slug = slug; else { delete S.art.dataset.slug; S.art.replaceChildren(); }
   }
-  S.hull.style.display = ds ? "none" : "";
+  S.hull.style.display = ds || model ? "none" : "";
   const hull = HULLS[snap.cargo?.hull] ? snap.cargo.hull : "generic";
   if (S.hull.dataset.hull !== hull) { S.hull.dataset.hull = hull; S.hull.setAttribute("d", HULLS[hull]); }
-  const words = ds ? snap.cockpit?.values?.vehicle_name || snap.cargo.ship_name
+  const words = ds || model ? snap.cockpit?.values?.vehicle_name || snap.cargo.ship_name
     : hull === "generic" ? "" : hull.replace(/^hauler_(\w+)$/, "$1 hauler").replace("_", " ");
   S.art.ownerSVGElement.setAttribute("aria-label", "Shields by face" + (words ? `, ${words}` : ""));
 }
@@ -966,17 +972,109 @@ const S = {};
   const svg = sv("svg", { width: 212, height: 212, viewBox: "0 0 212 212", role: "img", "aria-label": "Shields by face" });
   const c = 106, r = 83, mid = [360, 540, 630, 450];    // face centres in degrees: Front, Back, Left, Right
   svg.innerHTML = '<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#2A1F48"/><rect width="3" height="6" fill="#C8A6FF"/></pattern></defs>' +
-    ticks(c, r + 18, 5, 72, "#1D4352") + mid.map((m, i) => `<path d="${arcD(c, r, m - 38, m + 38)}" fill="none" stroke="#10283A" stroke-width="13"/><path data-face="${i}" fill="none" stroke-width="13"/>`).join("") +
+    ticks(c, r + 18, 5, 72, "#1D4352") + mid.map((m, i) => `<path d="${arcD(c, r, m - 38, m + 38)}" fill="none" stroke="#10283A" stroke-width="13"/><path data-face="${i}" fill="none" stroke-width="13"/><path class="hit" d="${arcD(c, r, m - 38, m + 38)}" fill="none" stroke-width="15"/>`).join("") +
     `<circle cx="${c}" cy="${c}" r="${r - 16}" fill="none" stroke="#173544"/><circle cx="${c}" cy="${c}" r="${r - 34}" fill="none" stroke="#132C38" stroke-dasharray="2 4"/>` +
     '<path data-hull="generic" d="' + HULLS.generic + '" transform="translate(1 1) scale(1.05)" fill="#0E2A38" stroke="#5FF3FF" stroke-width="1.6" vector-effect="non-scaling-stroke"/><g data-art></g>';
   S.faces = [...svg.querySelectorAll("[data-face]")].map((p, i) => ({ p, i: +p.dataset.face, mid: mid[+p.dataset.face] }));
-  S.faceR = r;
+/* ---------- holo view: a wireframe of static/ships3d/<cargo.art>.glb inside the shield ring; without a model,
+   the outline above. The nose stays up, so each shield arc is next to its own side of the ship: it only sways. ---------- */
+const HOLO = new Map();  // slug -> {v, n, tris, edges, fit}; undefined while loading, null if there is none
+const holo = { model: null, timer: 0 };
+const HOLO_TILT = 50 * Math.PI / 180, HOLO_SWAY = 20 * Math.PI / 180, HOLO_PERIOD = 16, HOLO_MS = 80;   // 12 images/s
+const STILL = matchMedia("(prefers-reduced-motion: reduce)");
+function loadHolo(slug) {
+  if (HOLO.has(slug)) return;
+  HOLO.set(slug, undefined);
+  fetch(`/static/ships3d/${encodeURIComponent(slug)}.glb`)
+    .then(res => { if (!res.ok) throw new Error(res.status); return res.arrayBuffer(); })
+    .then(buf => HOLO.set(slug, holoMesh(buf)))
+    .catch(() => HOLO.set(slug, null))
+    .finally(paintSilhouette);
+}
+// Binary glTF -> welded vertices, faces and the edges worth drawing (outlines and folds sharper than 24 degrees).
+// tools/check_ship_models.py refuses the glTF features this does not read.
+function holoMesh(buf) {
+  const dv = new DataView(buf), size = dv.getUint32(12, true);
+  const doc = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, size))), bin = 28 + size;
+  const column = (i, width) => {
+    const a = doc.accessors[i], w = doc.bufferViews[a.bufferView], t = a.componentType, bytes = t === 5121 ? 1 : t === 5123 ? 2 : 4;
+    const at = bin + (w.byteOffset || 0) + (a.byteOffset || 0), step = w.byteStride || bytes * width;
+    const get = t === 5126 ? "getFloat32" : t === 5125 ? "getUint32" : t === 5123 ? "getUint16" : "getUint8";
+    return Array.from({ length: a.count }, (_, k) => Array.from({ length: width }, (_, j) => dv[get](at + k * step + j * bytes, true)));
+  };
+  const v = [], seen = new Map(), tris = [], n = [], byEdge = new Map();
+  const weld = p => { const k = p.map(c => Math.round(c * 2000)).join(); if (!seen.has(k)) { seen.set(k, v.length); v.push(p); } return seen.get(k); };
+  for (const prim of doc.meshes.flatMap(m => m.primitives)) {
+    const ids = column(prim.attributes.POSITION, 3).map(weld);
+    const order = prim.indices == null ? ids : column(prim.indices, 1).map(([i]) => ids[i]);
+    for (let i = 0; i + 2 < order.length; i += 3) {
+      const [a, b, c] = [order[i], order[i + 1], order[i + 2]], [A, B, C] = [v[a], v[b], v[c]];
+      const u = B.map((x, k) => x - A[k]), w = C.map((x, k) => x - A[k]);
+      const m = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], len = Math.hypot(...m);
+      if (!(len > 1e-9)) continue;
+      const f = tris.push([a, b, c]) - 1; n.push(m.map(x => x / len));
+      for (const [p, q] of [[a, b], [b, c], [c, a]]) { const k = p < q ? p + "," + q : q + "," + p; byEdge.has(k) ? byEdge.get(k).push(f) : byEdge.set(k, [f]); }
+    }
+  }
+  if (!tris.length) throw new Error("empty model");
+  const edges = [];
+  for (const [k, fs] of byEdge) {
+    const [f, g] = fs, sharp = fs.length !== 2 || n[f][0] * n[g][0] + n[f][1] * n[g][1] + n[f][2] * n[g][2] < Math.cos(24 * Math.PI / 180);
+    edges.push({ a: +k.split(",")[0], b: +k.split(",")[1], fs, sharp });
+  }
+  const mesh = { v, n, tris, edges, fit: 1 };
+  const far = Math.max(...[-HOLO_SWAY, 0, HOLO_SWAY].flatMap(s => holoProject(mesh, s).p.map(q => Math.hypot(q[0], q[1]))));
+  mesh.fit = 1 / far;
+  return mesh;
+}
+// Seen from behind and above: the nose (+z) points up the screen, the ship's left (+x) is on the left.
+function holoProject(m, yaw) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), ce = Math.cos(HOLO_TILT), se = Math.sin(HOLO_TILT);
+  const turn = ([x, y, z]) => { const X = c * x + s * z, Z = c * z - s * x; return [-X, y * ce + Z * se, y * se - Z * ce]; };
+  const p = m.v.map(q => { const [x, y, d] = turn(q), k = m.fit / (1 - .35 * d); return [x * k, -y * k, d]; });
+  const front = m.tris.map(([a, b, c2]) => { const [A, B, C] = [p[a], p[b], p[c2]];       // winding on screen, y down
+    return (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) < 0; });
+  return { p, front, light: f => Math.max(0, turn(m.n[f])[2]) };
+}
+function drawHolo(yaw) {
+  const m = holo.model, cv = S.holo, css = 132, px = Math.round(css * Math.min(2, Math.max(1, devicePixelRatio)));
+  if (cv.width !== px) cv.width = cv.height = px;
+  const g = cv.getContext("2d"), k = px / css, R = css / 2 - 5, { p, front, light } = holoProject(m, yaw);
+  const at = i => [p[i][0] * R, p[i][1] * R];
+  g.setTransform(k, 0, 0, k, px / 2, px / 2); g.clearRect(-css, -css, 2 * css, 2 * css);
+  g.lineJoin = g.lineCap = "round";
+  const lines = (list, style, width) => { g.beginPath(); for (const e of list) { g.moveTo(...at(e.a)); g.lineTo(...at(e.b)); } g.strokeStyle = style; g.lineWidth = width; g.stroke(); };
+  const near = [], back = [];
+  for (const e of m.edges) {
+    const seen = e.fs.filter(f => front[f]).length;
+    if (e.sharp ? seen : seen === 1 && e.fs.length === 2) near.push(e); else if (e.sharp) back.push(e);
+  }
+  lines(back, "rgba(95,243,255,.16)", .7);
+  m.tris.map((t, f) => f).filter(f => front[f])
+    .sort((a, b) => m.tris[a].reduce((s, i) => s + p[i][2], 0) - m.tris[b].reduce((s, i) => s + p[i][2], 0))
+    .forEach(f => { const l = light(f); g.beginPath(); m.tris[f].forEach((i, j) => j ? g.lineTo(...at(i)) : g.moveTo(...at(i))); g.closePath();
+      g.fillStyle = `rgba(${8 + 20 * l | 0},${40 + 75 * l | 0},${56 + 85 * l | 0},.62)`; g.fill(); });
+  lines(near, "rgba(95,243,255,.20)", 3.2); lines(near, "rgba(150,248,255,.92)", 1);
+  g.globalCompositeOperation = "destination-out"; g.fillStyle = "rgba(0,0,0,.20)";      // the projector's scan lines
+  for (let y = -css / 2; y < css / 2; y += 3) g.fillRect(-css / 2, y, css, 1);
+  g.globalCompositeOperation = "source-over";
+}
+function holoTick() {
+  clearTimeout(holo.timer);
+  if (!holo.model) return;
+  if (!document.hidden && S.holo.offsetParent) drawHolo(STILL.matches ? .3 : HOLO_SWAY * Math.sin(performance.now() / 1000 * 2 * Math.PI / HOLO_PERIOD));
+  if (!STILL.matches) holo.timer = setTimeout(holoTick, document.hidden || !S.holo.offsetParent ? 1000 : HOLO_MS);
+}
+STILL.addEventListener("change", holoTick);
+
+  S.faceR = r; S.hits = [...svg.querySelectorAll(".hit")];
   S.hull = svg.querySelector("[data-hull]");
   S.art = svg.querySelector("[data-art]");
   const sh = el("div", "shieldcol");
   S.shieldVals = ["FRONT", "REAR", "LEFT", "RIGHT"].map(l => { const v = el("span", "num"); sh.append(el("span", "lbl", l), v); return v; });
   S.shieldTotal = el("span", "num tot-l"); sh.append(el("span", "lbl tot-l", "TOTAL"), S.shieldTotal);
-  radar.append(svg, sh);
+  const dish = el("div", "radar"); S.holo = el("canvas"); S.holo.hidden = true; S.holo.setAttribute("aria-hidden", "true");
+  dish.append(svg, S.holo); radar.append(dish, sh);
   const rings = el("div", "rings3");
   S.gauges = [["HULL", "health", COL.green, "Hull"], ["HYDROGEN", "hydrogen_fuel", COL.cyan, "Hydrogen fuel"], ["QUANTUM", "quantum_fuel", COL.violet, "Quantum fuel"]]
     .map(([l, k, col, name]) => { const w = el("div"); w.append(el("span", "lbl", l)); const g = ring(w, 112, 11, 30, name); rings.append(w); return { k, col, g, w }; });
@@ -1891,6 +1989,24 @@ function renderShip(v, a, q, ok) {
   const put = (key, [text, unit], minSpan) => { const t = S.flight[key]; valueUnit(t.v, text, isNA(key), unit || ""); t.trend(TREND[key] || [], minSpan); };
   put("speed", spd == null ? [null] : spd >= 1000 ? [(spd / 1000).toFixed(1), "km/s"] : [spd.toFixed(0), "m/s"], 20);
   put("altitude", dist(v.altitude), 50);
+/* A face that loses shield lights its whole arc white (red once it is empty), then fades: where the fire comes from.
+   Hits in a row keep it lit instead of strobing. Not a hit: generators off, or shield moved from one face to another. */
+const HIT_LOSS = .01, HIT_HOLD = 320;       // smallest loss that counts; ms lit after the last hit
+const hits = { ship: null, ref: null, timers: [] };
+function paintHits(v, faces, ok) {
+  const usable = ok && faces.length === 4 && faces.every(num) && v.power_shield_generators !== false;
+  if (!usable || hits.ship !== v.vehicle_name || !hits.ref) { hits.ship = v.vehicle_name; hits.ref = usable ? [...faces] : null; return; }
+  const total = a => a.reduce((s, x) => s + x, 0), lost = total(hits.ref) - total(faces) >= HIT_LOSS;
+  faces.forEach((x, i) => {
+    const hit = lost && hits.ref[i] - x >= HIT_LOSS;
+    if (hit) {
+      const p = S.hits[i], col = x > 0 ? "#FFFFFF" : COL.red;
+      p.setAttribute("stroke", col); glow(p, col); p.classList.add("on");
+      clearTimeout(hits.timers[i]); hits.timers[i] = setTimeout(() => p.classList.remove("on"), HIT_HOLD);
+    }
+    if (hit || x > hits.ref[i] || !lost && x < hits.ref[i] - HIT_LOSS) hits.ref[i] = x;      // small losses add up
+  });
+}
   put("radar_altitude", dist(v.radar_altitude), 50);
   put("vertical_speed", v.vertical_speed == null ? [null] : [(v.vertical_speed > 0 ? "+" : "") + v.vertical_speed.toFixed(0), "m/s"], 10);
   put("g_meter", v.g_meter ? [v.g_meter.current.toFixed(1), "g"] : [null], 1);
@@ -1905,6 +2021,7 @@ function renderShip(v, a, q, ok) {
   let warn = 0;
   ANN.forEach(([k, name], i) => {
     const [d, t] = S.annNodes[i], s = (v.annunciators || {})[k], unsup = (a.annunciators || {})[k] === "unsupported";
+  paintHits(v, faces, ok);
     const major = s && s.startsWith("MAJOR"), minor = s && s.startsWith("MINOR"), off = s === "OFF";
     if (major || minor) warn++;
     d.className = "lamp" + (unsup || s == null || off ? "" : major ? " rd" : minor ? " am" : "");   // nominal stays dark, like a real caution panel
