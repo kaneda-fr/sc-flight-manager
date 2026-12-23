@@ -289,6 +289,8 @@ def _frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
         annunciators.update(pwr="ANNUNCIATOR_STATE_OFF", thr="ANNUNCIATOR_STATE_OFF")
     if 40 <= t < 46:
         annunciators["shld"] = "ANNUNCIATOR_STATE_MINOR_ON"
+    if 42.5 <= t < 50:                               # the last shot costs a thruster: amber, then red
+        annunciators["thr"] = "ANNUNCIATOR_STATE_MINOR_ON"
     if hit:
         annunciators["hit"] = "ANNUNCIATOR_STATE_MINOR_FLASHING"
     ratio = lambda current, maximum=100: {"current": current, "max": maximum}

@@ -260,3 +260,16 @@ def test_the_light_hit_is_separate_shots_then_hull_damage(events):
     assert drops == [3, 0, 0, 1]
     hull = [t for (_, _, a), (t, _, b) in zip(seen, seen[1:]) if a - b > 0.002]
     assert len(hull) == 2 and all(next(f for t, f, _ in seen if t == at)[0] == 0 for at in hull)
+
+
+def test_the_hull_damage_costs_a_thruster_whose_lamp_turns_red(events):
+    hub, now, lamps = StatusHub(), [0.0], []
+    core = Core(hub, clock=lambda: now[0], cargo_table={}, replay_file=Path("mock-session.jsonl"), mock=True)
+    core.on_link("live")
+    for now[0], kind, payload in events:
+        if kind == "frame" and now[0] < 52:
+            core.on_frame(payload)
+            lamps.append((now[0], hub.snapshot()["cockpit"]))
+    lit = [t for t, c in lamps if c["values"]["annunciators"]["thr"] == "MINOR_ON"]
+    red = [t for t, c in lamps if "thr" in c["critical"]]
+    assert lit[0] > 42 and 2.9 < red[0] - lit[0] < 3.3 and red[-1] == lit[-1] < 51

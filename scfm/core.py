@@ -41,7 +41,7 @@ from scfm.telemetry.actions import (ALLOWLIST, LOCAL_MIN_INTERVAL, ActionClient,
 from scfm.telemetry.client import TelemetryClient
 from scfm.telemetry.profile import channel_name, channel_root, find_profile, profile_stamp, valid_passphrase
 from scfm.telemetry.recording import replay_events
-from scfm.ui.cockpit import cockpit_status
+from scfm.ui.cockpit import SlowAlarms, cockpit_status
 from scfm.ui.quantum import quantum_status
 from scfm.vkb.device import LedWriter, ScannedDevice, open_device
 from scfm.vkb.inventory import KNOWN_PIDS, SEM_LEDS
@@ -241,6 +241,7 @@ class Core:
         self.landing = LandingGuide()       # WP38: approach speed and PULL UP
         self._landing_path = landing_path
         self._landing_published: object = _NEVER
+        self._slow_alarms = SlowAlarms()    # caution lamps that turn red after a while
         self._learned_lock = asyncio.Lock()
         self._learned_saves: set[asyncio.Task] = set()
         self._tracker = Tracker()           # WP7: missions from Game.log
@@ -870,7 +871,7 @@ class Core:
         self._publish_missions()
         self._publish_flight()
         cockpit = cockpit_status(state, view, self._link, self._frame_received_at,
-                                 self._mission_override())
+                                 self._mission_override(), slow=self._slow_alarms, now=now)
         if cockpit != self._cockpit_published:
             self._cockpit_published = cockpit
             self.hub.publish(cockpit=cockpit)

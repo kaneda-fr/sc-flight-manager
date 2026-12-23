@@ -1,11 +1,12 @@
 """cockpit_status presenter and its publication from Core.refresh."""
 import json
 
+import pytest
 from phase_a_schema import PKG, frame, make_pool
 from scfm.core import Core
 from scfm.state import CockpitState, ShipState, StateStore, translate, translate_cockpit
 from scfm.state.tri import UNKNOWN, UNSUPPORTED, Known
-from scfm.ui.cockpit import cockpit_status
+from scfm.ui.cockpit import SlowAlarms, cockpit_status
 from scfm.ui.server import StatusHub
 
 POOL = make_pool()
@@ -284,3 +285,81 @@ def test_a_hit_with_no_shield_reading_keeps_the_games_own_level():
 
 def test_nothing_is_critical_without_a_live_link():
     assert _critical({"misl": "MAJOR_ON", "hit": "MAJOR_ON"}, link="waiting") == []
+
+
+FLYING = {"state": {"is_landed": False}}
+SCM, NAV = ({"mode": "VEHICLE_MASTER_MODE_" + mode} for mode in ("SCM", "NAVIGATION"))
+
+
+def _slow(*steps):
+    """The red lamps after each step (time, lamps, vehicle state), with one memory for all of them."""
+    slow, out = SlowAlarms(), []
+    for now, ann, state in steps:
+        ship, cockpit = snapshot({"vehicle": {"state": {
+            "annunciators": {k: "ANNUNCIATOR_STATE_" + v for k, v in ann.items()}, **state}}})
+        out.append(cockpit_status(ship, cockpit, "live", 1.0, slow=slow, now=now)["critical"])
+    return out
+
+
+@pytest.mark.parametrize("lamp", ["pwr", "thr"])
+def test_a_power_or_thruster_fault_in_flight_is_critical_after_three_seconds(lamp):
+    fault, state = {lamp: "MINOR_ON"}, {"flight": FLYING}
+    assert _slow((10, fault, state), (12.9, fault, state), (13, fault, state)) == [[], [], [lamp]]
+    # over, then back: the time starts again
+    assert _slow((0, fault, state), (2, {lamp: "NOMINAL"}, state), (4, fault, state), (6, fault, state))[-1] == []
+
+
+def test_a_power_or_thruster_fault_is_not_critical_on_the_ground_or_when_switched_off():
+    fault, landed = {"pwr": "MINOR_ON", "thr": "MINOR_ON"}, {"flight": {"state": {"is_landed": True}}}
+    assert _slow((0, fault, landed), (9, fault, landed))[-1] == []
+    assert _slow((0, fault, {}), (9, fault, {}))[-1] == []                      # not known to be flying
+    off, state = {"pwr": "OFF", "thr": "OFF"}, {"flight": FLYING}
+    assert _slow((0, off, state), (9, off, state))[-1] == []
+    # the time on the ground does not count
+    flying = {"flight": FLYING}
+    assert _slow((0, fault, landed), (9, fault, flying), (12, fault, flying))[1:] == [[], ["pwr", "thr"]]
+
+
+def test_empty_shields_are_critical_after_three_seconds_outside_nav():
+    lit = {"shld": "MINOR_ON"}
+    def after(shields, mode):
+        state = {"shields": shields, "master_mode": mode}
+        return _slow((0, lit, state), (2.9, lit, state), (3, lit, state))
+    assert after({"level": 0}, SCM) == [[], [], ["shld"]]
+    assert after({"faces": [0, 0, 0, 0]}, SCM)[-1] == ["shld"]
+    assert after({"level": 0.2, "faces": [0, 0.3, 0.3, 0.2]}, SCM)[-1] == []       # one face down is not all of them
+    assert after({"level": 0}, NAV)[-1] == []                                   # NAV takes the shields down
+    # the time spent empty in NAV does not count
+    empty = [{"shields": {"level": 0}, "master_mode": mode} for mode in (NAV, SCM)]
+    assert _slow((0, lit, empty[0]), (9, lit, empty[1]), (11, lit, empty[1]))[-1] == []
+
+
+def test_a_proximity_warning_is_critical_at_once_above_50_m_s():
+    def prox(speed, level="MINOR_ON"):
+        return _critical({"prox": level}, flight={"instruments": {"speed": speed}})
+    assert prox(51) == ["prox"] and prox(50) == [] and prox(200, "NOMINAL") == []
+    assert _critical({"prox": "MINOR_ON"}) == []                                # speed unknown
+
+
+def test_the_other_systems_keep_the_games_own_level():
+    lit = {k: "MINOR_ON" for k in ("cool", "wpn", "radr", "qdrv")}
+    assert _slow((0, lit, {"flight": FLYING}), (9, lit, {"flight": FLYING}))[-1] == []
+
+
+def test_a_fault_turns_red_without_a_new_frame_and_starts_over_when_the_link_drops():
+    hub, now = StatusHub(), [0.0]
+    core = Core(hub, clock=lambda: now[0])
+    fault = frame(POOL, {"vehicle": {"state": {
+        "flight": FLYING, "annunciators": {"thr": "ANNUNCIATOR_STATE_MINOR_ON"}}}})
+    red = lambda: hub.snapshot()["cockpit"]["critical"]
+    core.on_link("live")
+    core.on_frame(fault)
+    assert red() == []
+    now[0] = 3.0
+    core.refresh()
+    assert red() == ["thr"]
+    core.on_link("waiting")
+    assert red() == []
+    core.on_link("live")
+    core.on_frame(fault)
+    assert red() == []
