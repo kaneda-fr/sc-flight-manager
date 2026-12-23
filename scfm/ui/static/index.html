@@ -101,6 +101,7 @@
   <span id="link" class="pill">connecting…</span>
   <span id="tlm" class="pill" title="game telemetry link">telemetry —</span>
   <span id="overall" class="pill">—</span>
+  <span id="dev" class="pill warn" style="font-size:14px" title="the debug port is open to the local network" hidden>DEV</span>
   <span id="check-area" style="margin-left:auto; display:flex; gap:10px; align-items:center">
     <small id="checked-at" class="hint" style="margin:0"></small>
     <button id="check-now" type="button" title="Re-check the game, devices, Xeneon Edge and telemetry now">Check now</button>
@@ -369,6 +370,7 @@ function render(s) {
   const mock = !!(s.recording && s.recording.mock);
   tl.textContent = (s.link ? `telemetry ${s.link}` : "telemetry —") + (mock ? " · MOCK" : "");
   renderQuantum(s.quantum);
+  document.getElementById("dev").hidden = !s.dev;
   document.getElementById("auth-source").textContent = `Passphrase source: ${s.passphrase_source || "none"}`;
   const rec = s.recording || {};
   document.getElementById("rec-state").textContent = "Recording: " + (

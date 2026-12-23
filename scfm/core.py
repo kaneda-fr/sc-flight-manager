@@ -64,6 +64,7 @@ def _blink(led_id: int, channels: set[int]) -> LedConfig:
 NOT_DRIVEN = ("off", "solid", "not driven by the app")
 POSITION_OF_SLOT = {slot: pos for pos, slot in POSITIONS.items()}   # GEAR_L -> G1
 
+LOG_BATCH = 1000            # Game.log lines per recording queue item
 PROFILE_RECHECK = 5.0       # s between profile-file stamp checks while the link wants credentials
 WAITING_CLEAR_AFTER = 5.0   # s without frames before stale state stops showing as live
 # Bare EVO sticks never carry the SEM. The EVO+SEM composite PID is unknown (§2.7).
@@ -200,7 +201,8 @@ class Core:
                  actions_factory=ActionClient.for_pool,
                  cargo_path=None, mission_path=None, cargo_table: dict | None = None,
                  qt_fuel_path=None,
-                 recording=None, replay_file: Path | None = None, mock: bool = False) -> None:
+                 recording=None, replay_file: Path | None = None, mock: bool = False,
+                 dev=None) -> None:
         self.hub, self._clock, self._factory, self._tick = hub, clock, client_factory, tick
         self._writer_factory, self._open, self._sem_pid, self._tap = (
             writer_factory, open_device, sem_pid, tap)
@@ -242,6 +244,7 @@ class Core:
         self._log_seen = False              # a Game.log was read before: another one is a restart
         self._recording, self._replay_file = recording, replay_file   # WP8
         self._mock = mock                    # the replay file is synthetic (mock mode)
+        self._dev = dev                      # DevTap with --dev, else None
         self._recording_published = None
         self._mission_lock = asyncio.Lock()
         self._dest_name: str | None = None      # last quantum destination, kept after arrival
@@ -326,6 +329,11 @@ class Core:
                     self._recording.frame(msg)
                 except Exception:  # noqa: BLE001
                     log.exception("recording failed")
+            if self._dev is not None:
+                try:
+                    self._dev.frame(msg)
+                except Exception:  # noqa: BLE001
+                    log.exception("dev tap failed")
             state = translate(msg, self._unsupported)
             view = translate_cockpit(msg, self._unsupported)
             self._frame_received_at = time.time()
@@ -417,6 +425,8 @@ class Core:
         status, names = await client.list_actions()
         if client is not self._actions:
             return
+        if self._dev is not None:
+            self._dev.actions_listed(status, names)     # everything the game lists
         self._publish_actions(status, names & ALLOWLIST if status == "ok" else set())
 
     async def trigger_action(self, name: str) -> str:
@@ -482,6 +492,8 @@ class Core:
 
     def replay_gamelog(self, line: str) -> None:
         """Replay mode: a recorded Game.log line goes to the tracker, as a tail would."""
+        if self._dev is not None:
+            self._dev.gamelog((line,))
         event = parse_line(line)
         if event is not None:
             self._tracker.apply(event, where=self._live_place())
@@ -614,12 +626,18 @@ class Core:
         self._log_status = "ok"
         where = self._live_place() if self._log_caught_up else None
         self._log_caught_up = self._log_caught_up or not self._log_tail.behind
+        pairs = []
         for line in lines:
             event = parse_line(line)
             if event is not None:
                 self._tracker.apply(event, where=where)
-                if self._recording is not None:
-                    self._recording.gamelog(line)
+            pairs.append((line, event is not None))
+        if self._recording is not None:
+            # batches: a very long first poll must not overflow the writer's queue
+            for i in range(0, len(pairs), LOG_BATCH):
+                self._recording.gamelog_batch(pairs[i:i + LOG_BATCH])
+        if self._dev is not None:
+            self._dev.gamelog(lines)
         self._publish_missions()
         self._publish_flight()
 

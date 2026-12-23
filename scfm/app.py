@@ -7,9 +7,13 @@
   scfm --minimized       tray only until you open the window
   scfm --headless        status page only, no GUI (development, any OS)
   scfm --exe <path>      use this StarCitizen.exe instead of the running one
-  every live session is recorded to <cache>/recordings/ (last 10 kept, 200 MB each)
+  every live session is recorded to <cache>/recordings/ (every frame and Game.log line,
+                         redacted, in 100 MB segments)
+  scfm --record-limit-gb N  all recordings together stay under N GB (default 5), oldest
+                         deleted first
   scfm --no-record       do not record
-  scfm --record PATH     record to PATH instead (plain JSONL unless it ends in .gz)
+  scfm --record PATH     record to PATH instead (plain JSONL unless it ends in .gz): one
+                         file, limited to the same total, nothing pruned
   scfm --mock            synthetic telemetry, no game: a looping hauling run generated into
                          <cache>/mock/ (MOCK on the status page). The default on macOS
                          unless --replay or --exe is given
@@ -18,6 +22,8 @@
                          recordings carry their schema, so no game and no --exe are needed
   scfm --replay-speed X  replay X times faster than real time (default 1)
   scfm --sem-pid 0x2204  drive the LEDs of this PID instead of guessing the SEM
+  scfm --dev             open the read-only debug port on the home network (token printed
+                         here; `python -m scfm.dev` is the client). --dev-port, default 9242
 """
 from __future__ import annotations
 
@@ -31,12 +37,16 @@ import threading
 from pathlib import Path
 
 from scfm.core import Core, ReplayClient
+from scfm.dev.server import PORT as DEV_PORT, serve_dev
+from scfm.dev.tap import DevTap, capture_app_log
+from scfm.dev.token import load_or_create_token
 from scfm.mock import scenario
 from scfm.mock.actions import MockActions
 from scfm.schema.locate import running_exe
 from scfm.schema.requirements import ACTIONS, ACTOR, COCKPIT, PHASE_A
 from scfm.supervisor import Supervisor
 from scfm.telemetry.client import TelemetryClient
+from scfm.telemetry.redact import Redactor
 from scfm.preflight import report_from_pool
 from scfm.telemetry.session import RecordingError, RecordingManager, decode_schema, read_header
 from scfm.ui import console
@@ -72,10 +82,15 @@ def main(argv=None) -> None:
     p.add_argument("--replay-speed", type=float, default=1.0, metavar="X")
     p.add_argument("--sem-pid", type=lambda v: int(v, 0), metavar="0xPID")
     p.add_argument("--port", type=int, default=0, help="0 = any free port")
+    p.add_argument("--dev", action="store_true")
+    p.add_argument("--dev-port", type=int, default=DEV_PORT)
+    p.add_argument("--record-limit-gb", type=float, default=5.0, metavar="N")
     p.add_argument("--cache", type=Path, default=default_cache_dir())
     args = p.parse_args(argv)
     if not args.replay_speed > 0:
         p.error("--replay-speed must be greater than 0")
+    if not 0 < args.record_limit_gb < float("inf"):
+        p.error("--record-limit-gb must be greater than 0")
     if args.record and args.no_record:
         p.error("--record and --no-record contradict each other")
     if args.mock and (args.replay or args.exe):
@@ -109,14 +124,20 @@ def main(argv=None) -> None:
 
     shell = None   # built once the port is known; the closure below reads it at call time
     hub = StatusHub()
+    redactor = Redactor()           # shared: what one learns, the other removes too
     recording = (None if args.replay or args.no_record
-                 else RecordingManager(args.cache / "recordings", forced_path=args.record))
+                 else RecordingManager(args.cache / "recordings", forced_path=args.record,
+                                       total_limit=int(args.record_limit_gb * 1024 ** 3),
+                                       redactor=redactor))
+    tap = DevTap(redactor) if args.dev else None
+    if tap is not None:
+        capture_app_log(tap)
     factory = ((lambda pool, on_frame, on_link: ReplayClient(
                    args.replay, pool, on_frame, on_link, on_gamelog=core.replay_gamelog,
                    on_loop=core.replay_loop, speed=args.replay_speed))
                if args.replay else TelemetryClient)
     core = Core(hub, client_factory=factory, sem_pid=args.sem_pid, recording=recording,
-                replay_file=args.replay, mock=mock,
+                replay_file=args.replay, mock=mock, dev=tap,
                 **({"actions_factory": lambda _pool: MockActions()} if mock else {}),
                 ledmap=LedMap(args.cache / "led_map.json"),
                 passphrase=os.environ.get("SCFM_TELEMETRY_PASSPHRASE", ""),
@@ -145,7 +166,24 @@ def main(argv=None) -> None:
         loop.create_task(core.run_tick())
         loop.create_task(core.run_missions())
         loop.create_task(sup.run_forever())
+        if tap is not None:
+            await start_dev()
         return port
+
+    async def start_dev() -> None:
+        token_file = args.cache / "dev-token"
+        try:
+            token = await asyncio.to_thread(load_or_create_token, token_file)
+            _dev_runner, dev_port = await serve_dev(
+                tap, hub, token_file, args.cache / "recordings", port=args.dev_port,
+                mode="mock" if mock else "replay" if args.replay else "live",
+                recording_dropped=lambda: recording.dropped if recording else 0)
+        except OSError as e:        # the app is useful without it
+            print(f"SC Flight Manager: dev port not opened: {e}", flush=True)
+            return
+        # the console only: the token is never written to the app log
+        print(f"SC Flight Manager DEV port {dev_port} is open to the local network "
+              f"(read only, plain HTTP).\nDev token: {token}", flush=True)
 
     port = asyncio.run_coroutine_threadsafe(start(), loop).result(timeout=15)
     url = f"http://127.0.0.1:{port}/"
