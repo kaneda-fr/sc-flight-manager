@@ -200,7 +200,8 @@ class Core:
                  actions_factory=ActionClient.for_pool,
                  cargo_path=None, mission_path=None, cargo_table: dict | None = None,
                  qt_fuel_path=None,
-                 recording=None, replay_file: Path | None = None, mock: bool = False) -> None:
+                 recording=None, replay_file: Path | None = None, mock: bool = False,
+                 log_listener=None) -> None:
         self.hub, self._clock, self._factory, self._tick = hub, clock, client_factory, tick
         self._writer_factory, self._open, self._sem_pid, self._tap = (
             writer_factory, open_device, sem_pid, tap)
@@ -242,6 +243,7 @@ class Core:
         self._log_seen = False              # a Game.log was read before: another one is a restart
         self._recording, self._replay_file = recording, replay_file   # WP8
         self._mock = mock                    # the replay file is synthetic (mock mode)
+        self._log_listener = log_listener    # .line(str) for new lines, .reset()
         self._recording_published = None
         self._mission_lock = asyncio.Lock()
         self._dest_name: str | None = None      # last quantum destination, kept after arrival
@@ -612,9 +614,12 @@ class Core:
             self._recorded_reset()
             self._log_caught_up = False
         self._log_status = "ok"
-        where = self._live_place() if self._log_caught_up else None
+        live = self._log_caught_up          # else these lines were written in the past
+        where = self._live_place() if live else None
         self._log_caught_up = self._log_caught_up or not self._log_tail.behind
         for line in lines:
+            if live:
+                self._notify_log("line", line)
             event = parse_line(line)
             if event is not None:
                 self._tracker.apply(event, where=where)
@@ -626,6 +631,15 @@ class Core:
     def _recorded_reset(self) -> None:
         if self._recording is not None:
             self._recording.gamelog_reset()
+        self._notify_log("reset")
+
+    def _notify_log(self, method: str, *args) -> None:
+        if self._log_listener is None:
+            return
+        try:
+            getattr(self._log_listener, method)(*args)
+        except Exception as error:  # noqa: BLE001 - type only: a line holds player ids
+            log.warning("log listener failed (%s)", type(error).__name__)
 
     def _set_log(self, path: Path | None, status: str) -> None:
         if path is None and self._log_path is not None:

@@ -25,6 +25,9 @@ from scfm.haul_route import RouteUnavailable, UexDistances
 from scfm.mission import MissionUnavailable
 from scfm.ship_art import SLUGS
 from scfm.telemetry.actions import ActionUnavailable
+from scfm.trade.cargo import TradeCargo
+from scfm.trade.loop_service import AutoLoops, trade_ops
+from scfm.trade.service import AutoTrade
 
 STATIC = Path(__file__).parent / "static"
 _LOOPBACK = {"127.0.0.1", "localhost", "[::1]"}
@@ -151,7 +154,8 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
              on_cargo: Callable[[str, object], Awaitable[dict]] | None = None,
              on_mission: Callable[[str | None], Awaitable[dict]] | None = None,
              on_missions_reset: Callable[[], Awaitable[dict]] | None = None,
-             distances: UexDistances | None = None) -> web.Application:
+             distances: UexDistances | None = None,
+             on_trade: Callable[[object, object], Awaitable[dict]] | None = None) -> web.Application:
     haul_distances = distances or UexDistances()
 
     async def page(_request):
@@ -279,6 +283,14 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
         await _json_body(request, on_missions_reset is not None)
         return web.json_response(await on_missions_reset())
 
+    async def trade(request):
+        body = await _json_body(request, on_trade is not None)
+        try:
+            result = await on_trade(body.get("op"), body.get("value"))
+        except ValueError as e:
+            raise web.HTTPBadRequest(text=str(e)) from None
+        return web.json_response(result)
+
     async def haul_route(request):
         if await _json_body(request, True):
             raise web.HTTPBadRequest(text="expected an empty JSON object")
@@ -304,6 +316,7 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
                     web.post("/api/cargo", cargo), web.post("/api/mission", mission),
                     web.post("/api/missions/reset", missions_reset),
                     web.post("/api/haul/route", haul_route),
+                    web.post("/api/trade", trade),
                     web.post("/api/check", check)])
     return app
 
@@ -317,17 +330,31 @@ async def serve(hub: StatusHub, port: int = 0,
                 on_check: Callable[[], int | None] | None = None,
                 on_cargo: Callable[[str, object], Awaitable[dict]] | None = None,
                 on_mission: Callable[[str | None], Awaitable[dict]] | None = None,
-                on_missions_reset: Callable[[], Awaitable[dict]] | None = None
+                on_missions_reset: Callable[[], Awaitable[dict]] | None = None,
+                trade_path: Path | None = None,
+                trade_log=None
                 ) -> tuple[web.AppRunner, int]:
     """Start on 127.0.0.1; port 0 picks a free one. Returns (runner, port)."""
     distances = UexDistances()
+    trade = AutoTrade(hub, distances, trade_path)
+    def beside(name: str) -> Path | None:
+        return None if trade_path is None else trade_path.with_name(name)
+
+    trade_cargo = TradeCargo(hub, distances, beside("trade_cargo.json"))
+    trade_loops = AutoLoops(hub, distances, beside("trade_loop.json"), cargo=trade_cargo)
+    if trade_log is not None:
+        trade_log.attach(trade_cargo)
     app = make_app(hub, on_page, on_identify, on_ledmap, on_passphrase, on_action,
-                   on_check, on_cargo, on_mission, on_missions_reset, distances)
+                   on_check, on_cargo, on_mission, on_missions_reset, distances,
+                   trade_ops(trade, trade_loops, trade_cargo))
 
     async def uex_watchers(_app):
         # here, not in make_app: only the running app may contact UEX on its own
         tasks = [asyncio.create_task(_watch_location_services(hub, distances)),
-                 asyncio.create_task(AutoRoute(hub, distances.plan).run())]
+                 asyncio.create_task(AutoRoute(hub, distances.plan).run()),
+                 asyncio.create_task(trade.run()),
+                 asyncio.create_task(trade_loops.run()),
+                 asyncio.create_task(trade_cargo.run())]
         yield
         for task in tasks:
             task.cancel()

@@ -457,6 +457,143 @@
   .chead .cti { white-space:normal; line-height:23px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .legs { border-left:4px solid var(--lc); background:#08141C; }
   .hbody > .legs { flex:0 1 auto; min-height:0; overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
+  /* TRADE view (commodity trading plan): settings keys, the 3 best buys as large rows, the price credit */
+  .hbody.trade { gap:8px; }
+  .tkeys { display:flex; align-items:center; gap:10px; min-height:52px; }
+  .tkeys .btn { padding:0 16px; font-size:16px; }
+  .tkeys .btn .num { font-size:22px; }
+  .tmark { display:flex; margin-left:auto; font-size:16px; color:var(--dim); white-space:nowrap; }
+  .tmark + .tmark { margin-left:0; }
+  .tmsg { font-size:22px; color:var(--ink); padding:18px 2px; }
+  .trow { flex:none; width:100%; min-height:88px; display:flex; flex-direction:column; justify-content:center; gap:6px; padding:8px 14px; border:none; border-left:4px solid var(--lc);
+          border-radius:6px; font:inherit; color:var(--ink); text-align:left; background:#0E202C99; box-shadow:inset 0 0 0 1px #234656; cursor:pointer; }
+  .trow:focus-visible { outline:2px solid var(--cyan); outline-offset:-2px; }
+  .trow > span, .tline { display:flex; align-items:center; gap:14px; min-width:0; }
+  .trow .dot { width:14px; height:14px; border-radius:7px; }
+  .tname { font-size:24px; font-weight:600; color:var(--hi); }
+  .tprofit { flex:none; font-size:34px; line-height:36px; color:var(--green); }
+  .trow .tot .num, .tfig { font-size:22px; color:var(--hi); }
+  .tfig { flex:none; white-space:nowrap; }
+  .tplace { flex:1; min-width:0; font-size:22px; }
+  .tplace .grow { color:var(--hi); }
+  .tfig.stale { color:var(--amber); }
+  .tunk { flex:none; width:22px; height:22px; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; color:var(--amber); box-shadow:inset 0 0 0 1px #8A5E1C; }
+  .trow > .tgrid { display:grid; grid-template-columns:repeat(7, minmax(0,auto)); justify-content:space-between; gap:6px 10px; border-top:1px solid #1D2F45; padding-top:8px; }
+  .tgrid > span { display:flex; flex-direction:column; min-width:0; }
+  .tgrid .num { font-size:22px; color:var(--hi); white-space:nowrap; }
+  .trow > .tothers { display:flex; flex-direction:column; gap:0; align-items:stretch; }
+  .hbody.trade.tight .trow[aria-expanded="false"] { min-height:52px; }
+  .hbody.trade.tight .trow[aria-expanded="false"] > .tsale { display:none; }   /* room for the opened row: the boxes stay */
+  .tothers .tline { height:36px; border-top:1px solid #16303D; }
+  .tothers .tplace { display:flex; align-items:center; gap:8px; font-size:18px; }
+  .tcredit { font-size:14px; color:var(--dim); margin-left:auto; white-space:nowrap; }
+  .tfoot { display:flex; align-items:center; gap:14px; margin-top:auto; min-height:18px; min-width:0; }
+  .tfoot .tmark { margin-left:0; font-size:14px; } .tfoot .tmark.old { color:var(--amber); }
+  .tnotes { display:flex; flex-wrap:wrap; column-gap:20px; }
+  .tnote { font-size:20px; line-height:24px; color:var(--amber); } .tnote.red { color:var(--red); font-weight:600; }
+  .tsec { flex:none; font-size:22px; color:var(--dim); white-space:nowrap; }
+  .tper { font-size:22px; color:var(--dim); margin-left:2px; }
+  .tkeys .end { margin-left:auto; display:flex; gap:10px; }
+  /* BOUGHT / SOLD: keys on the lines that can be recorded, the editor and ABOARD inside the panel */
+  .hbody.trade .btn.rec, .hbody.trade .btn.qty { flex:none; min-height:48px; height:48px; padding:0 8px; }
+  .btn.rec { width:80px; font-size:15px; display:flex; align-items:center; justify-content:center; gap:4px; }
+  .btn.rec.bought { color:#FFC870; } .btn.rec.sold { color:#9CF0C3; }
+  .btn.rec.done, .btn.rec.done:disabled { color:var(--green); font-size:26px; opacity:1; }
+  .btn.rec .ico { width:18px; height:18px; }
+  .hbody.trade .btn.qty { min-width:60px; font-size:26px; color:var(--hi); }
+  .hbody.trade .btn.hint { box-shadow:inset 0 0 0 2px var(--amber), 0 0 10px #FFB43A66; }
+  .mline.keyed, .hbody .side .mline.keyed { height:52px; gap:6px; }
+  .mwhat { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; }
+  .mwhat > .mname { flex:none; font-size:16px; line-height:18px; }
+  .msub { display:flex; align-items:center; gap:6px; min-height:20px; }
+  .msub .mprice { font-size:16px; } .msub .ico { width:16px; height:16px; color:var(--amber); }
+  .msub.top { gap:6px; } .msub.top > .mname { flex:0 1 auto; font-size:16px; line-height:18px; } .msub.top .mprice { font-size:14px; }
+  .boxes { display:flex; align-items:center; gap:7px; min-width:0; overflow:hidden; white-space:nowrap; font-size:16px; line-height:20px; color:var(--hi); }
+  .boxes > * { flex:none; }
+  .boxes .ico { width:16px; height:16px; margin-right:-3px; color:var(--dim); }
+  .boxes .bmax { color:var(--amber); font-weight:700; } .boxes:has(.bmax) .ico { color:var(--amber); }
+  .boxes .more { color:var(--dim); }
+  .boxes.full { justify-content:center; flex:none; min-height:32px; font-size:24px; line-height:32px; gap:16px; } .boxes.full .ico { width:24px; height:24px; }
+  .trow:has(> .boxes) { gap:2px; padding-top:4px; padding-bottom:4px; }
+  .recorded { flex:none; width:80px; text-align:center; font-size:30px; color:var(--green); }
+  .keyed .mamt { min-width:60px; text-align:center; }
+  .tbuy { display:flex; flex:none; gap:8px; align-items:flex-start; }
+  .tbuy > .trow { flex:1; width:auto; min-width:0; }
+  .hbody.trade .tbuy > .btn { height:88px; }
+  .hbody.trade .tbuy > .btn.qty { min-width:76px; }
+  .hbody.trade .tbuy > .btn.rec { width:92px; }
+  .hbody.trade.tight .tbuy:has(> .trow[aria-expanded="false"]) > .btn { height:52px; }
+  .hbody.trade.tight .tbuy > .trow[aria-expanded="false"] { min-height:52px; }
+  .hbody.trade.tight .tbuy > .trow[aria-expanded="false"] > .tsale { display:none; }
+  .thint { display:flex; align-items:center; gap:10px; min-width:0; padding:2px 10px; border-radius:6px; box-shadow:inset 0 0 0 1px var(--amber); min-height:56px; }
+  .thint .tname { font-size:20px; }
+  .thint > .ico.src, .btn.dismiss .ico { color:var(--amber); }
+  .tkeys .btn.dismiss { display:flex; align-items:center; gap:6px; padding:0 12px; font-size:20px; }
+  .tkeys:has(.dismiss) { gap:6px; } .tkeys:has(.dismiss) .btn { padding:0 10px; }
+  .hbody.two.vert.lstops > div.dests.slim .srow { min-height:48px; height:48px; flex-direction:row; align-items:center; }
+  .hbody.two.vert.lstops > div.dests.slim .rtime, .hbody.two.vert.lstops > div.dests.slim .svcs { display:none; }
+  .hbody.two.vert.lstops > div.dests.slim .rline { flex-wrap:nowrap; height:auto; }
+  .hbody.two.vert.lstops > div.dests.slim .sname { flex:1 1 0; font-size:16px; line-height:18px; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .ehead { display:flex; align-items:center; gap:12px; min-height:44px; }
+  .ehead .dot { width:14px; height:14px; border-radius:7px; }
+  .eqty { font-size:72px; line-height:80px; text-align:center; color:var(--hi); }
+  .esteps { display:grid; grid-template-columns:repeat(8, minmax(0,1fr)); gap:8px; }
+  .esteps.ends { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .esteps .btn, .epad .btn, .emoney .btn, .efoot .btn { min-height:56px; font-size:22px; }
+  .epad { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:8px; }
+  .emoney { display:flex; gap:10px; justify-content:center; }
+  .emoney .btn.amt { min-width:260px; font-size:30px; }
+  .efoot { display:flex; gap:12px; flex:none; }
+  .hbody.edit > .efoot { margin-top:auto; } .hbody.edit > .efoot .btn { flex:1; }
+  .efoot .btn.undo { display:flex; align-items:center; gap:12px; padding:0 16px; }
+  .efoot .btn.clear { margin-left:auto; padding:0 20px; }
+  .efoot .btn.clear.armed { color:var(--red); box-shadow:inset 0 0 0 2px var(--red); }
+  .hbody.trade > .alist { flex:1 1 0; min-height:0; display:flex; flex-direction:column; gap:6px; }
+  .hbody.trade > .alist.tight { gap:3px; }
+  .efoot .btn.page { padding:0 16px; font-size:22px; }
+  .tkeys .btn.unsure .ico { color:var(--amber); width:18px; height:18px; margin-left:6px; vertical-align:-3px; }
+  .efoot .btn.undo.unsure .ico, .efoot .btn.undo.unsure .tot { color:var(--amber); }
+  .arow { flex:none; display:flex; align-items:center; gap:8px; min-height:58px; padding:0 8px 0 12px; border-left:4px solid var(--lc); border-radius:6px; background:#0E202C99; box-shadow:inset 0 0 0 1px #234656; }
+  .alist.tight .arow { height:48px; min-height:48px; } .alist.tight .arow .mwhat > .mname { font-size:17px; line-height:20px; }
+  .arow .dot { display:none; }
+  .arow .mwhat > .mname { font-size:19px; line-height:22px; color:var(--hi); }
+  .arow.unc { box-shadow:inset 0 0 0 2px var(--amber); } .arow.unc .mname, .arow.unc .mamt, .arow.unc .msub .mprice, .hbody.trade .arow.unc .btn.qty { color:var(--amber); }
+  .arow > .mprice { font-size:18px; white-space:nowrap; }
+  .arow > .mamt { min-width:60px; text-align:center; margin-right:86px; }
+  .arow > .mwhat { flex:0 1 270px; } .arow > .grow { flex:1; } .hbody.trade .arow .btn.fix { display:flex; align-items:center; justify-content:center; }
+  .hbody.trade .arow .btn { flex:none; min-height:48px; min-width:52px; padding:0 10px; }
+  .hp .rsum.asum { display:flex; gap:18px; font-size:24px; flex:none; margin-left:auto; }
+  .rsum.asum .tot { display:flex; align-items:center; gap:6px; }
+  /* LOOPS: a proposal row = its figures, then its stations in order; the pinned layout = HAUL's card and rows */
+  .hbody.trade.list5 { gap:5px; }
+  .trow.lrow { min-height:80px; gap:2px; padding:4px 12px; border-left-color:var(--cyan); --lc:var(--cyan); }
+  .lrow .tprofit { font-size:30px; line-height:32px; }
+  .lrow > .lchain { gap:12px; align-items:center; }
+  .lstop { display:flex; align-items:center; gap:6px; min-width:0; flex:1 1 auto; }
+  .lstop > .lname { font-size:16px; line-height:18px; color:var(--hi); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .hp .rsum.lap { font-size:24px; flex:none; margin-left:auto; }
+  .rsum.lap.red { color:var(--red); }
+  .hbar.grp.lbar { background:none; gap:5px; }
+  .lslot { flex:1 1 0; min-width:0; position:relative; display:flex; background:var(--off); border-radius:3px; }
+  .hbar .bnum.both { border-right:3px solid var(--amber); }
+  .hbar .bnum.on { background:var(--hi); color:#05030A; }
+  .hbody.trade > .lstops { flex:1 1 0; min-height:0; gap:6px; }
+  .hbody.two.vert.lstops > div.dests { grid-template-columns:minmax(0,1fr); gap:4px; }
+  .hbody.two.vert.lstops > div.dests.cols { grid-template-columns:repeat(2, minmax(0,1fr)); gap:4px 8px; }
+  .lstops .srow { height:48px; }
+  /* two columns: the name has its own line, never cut; time, services and totals under it */
+  .lstops .cols .srow { height:auto; min-height:62px; padding:2px 10px; }
+  .lstops .cols .srow .rline { flex-wrap:wrap; height:auto; row-gap:0; column-gap:8px; align-content:center; }
+  .lstops .cols .srow .sname { flex:1 0 calc(100% - 40px); font-size:18px; line-height:24px; }
+  .lstops .cols .srow .tots { margin-left:auto; }
+  .lstops .cols .srow .rtime { padding-left:0; min-width:0; }
+  .lstops .srow.det { height:auto; } .lstops .srow.det .rline { height:44px; }
+  .lstops .mline { height:36px; }
+  .lstops.paused { opacity:.55; }
+  .mprice { flex:none; font-size:22px; color:var(--dim); white-space:nowrap; }
+  .mline .rord { min-width:22px; height:22px; border-radius:11px; font-size:14px; }
+  .hcnt[hidden] ~ .btn.det { margin-left:auto; }   /* TRADE hides the count and route figures: DETAILS stays at the right */
+  .hcnt[hidden] ~ .rsum.lap + .btn.det { margin-left:0; }
 
   #banner { position:absolute; left:0; right:0; top:50%; transform:translateY(-50%); z-index:6; text-align:center;
             font-size:56px; font-weight:600; letter-spacing:.2em; color:var(--amber); text-shadow:0 0 24px #000; pointer-events:none; }
@@ -787,6 +924,7 @@ function glyph(cls, path, fill) {                  // plain stroke icons: warnin
   return s;
 }
 const warnIco = () => glyph("warn", "M12 3L22 21H2ZM12 10V14.5M12 17.8V18");
+const pencilIco = () => glyph("src", "M4 20L5 15L16 4L20 8L9 19Z");
 const holdIco = () => glyph("crate", "M3 7L12 3L21 7V17L12 21L3 17ZM3 7L12 11L21 7M12 11V21");
 const roomIco = () => glyph("room", "M3 9V21H21V9M3 9L6 4M21 9L18 4M3 9H8M16 9H21");   // an empty, open box
 // The one-line hold hero: free amount (a warning triangle and the excess when over), then hold used / capacity.
@@ -1540,6 +1678,11 @@ function haulData() {
   return { mi, ok, status: mi ? mi.status : null, active, legs, stations, unplaced, capN, used, free, over: free != null && free < 0, tot, cp };
 }
 const haulActive = () => haulData().active.some(c => c.kind === "cargo");
+// TRADE is offered only landed at a trading station (snap.trade, scfm/trade/service.py).
+const buyHereAvailable = () => isLanded() && !!(snap.trade || {}).status && snap.trade.status !== "none";
+const pinnedLoop = () => (snap.trade_loops || {}).pinned || null;   // stays up in flight and on foot
+const hasCargo = () => { const c = snap.trade_cargo; return !!c && (arr(c.lots).length > 0 || !!c.undo); };
+const tradeAvailable = () => buyHereAvailable() || !!pinnedLoop() || hasCargo();
 const loadTxt = s => !s.pickups.length ? null : s.loadN == null ? "?" : fmtScu(s.loadN) + (s.loadQ ? "+?" : "");
 function qtName() {                                  // the tracker can retain an earlier destination after arrival
   const q = snap.quantum || {};
@@ -1553,6 +1696,8 @@ function hereDepth(place) {                          // how deep in the player's
 const isHere = place => hereDepth(place) >= 0;
 
 /* ---------- HAUL panel: the last panel of both views while a cargo contract is active ---------- */
+let tradeOpen = false, tradeRow = null;             // TRADE picked beside contracts; the commodity whose details are open
+let tradeTab = null, loopPreview = null, loopFocus = null, loopAt = "";   // "here" | "loops" (null = automatic); previewed loop id; stop tapped
 let haulMode = (() => { try { return localStorage.getItem("scfm.haul.mode") === "contracts" ? "contracts" : "haul"; } catch (e) { return "haul"; } })();
 let focusManual = null, lastQt = null, lastHaulPlace = null, hlC = null;   // screen-only state; hlC = the contract opened in CONTRACTS
 let idleTimer = null;
@@ -1562,12 +1707,13 @@ function armIdle() {                                 // an opened contract close
 }
 document.addEventListener("pointerdown", armIdle, true);
 function openContract(id) { hlC = id; armIdle(); render(); }
-function setHaulMode(m) { haulMode = m; try { localStorage.setItem("scfm.haul.mode", m); } catch (e) { /* storage off */ } render(); }
+function setHaulMode(m) { tradeOpen = false; tradeRow = null; loopPreview = null; loopFocus = null; cargoEdit = null; haulMode = m; try { localStorage.setItem("scfm.haul.mode", m); } catch (e) { /* storage off */ } render(); }
 function mkHaulPanel(root) {
   const p = mfd(root, "flex", "HAUL", "screen hp"); p.sec.hidden = true;
   p.title.remove(); p.sub.remove();
-  const tg = el("div", "tgl"), bH = el("button", "btn", "HAUL"), bC = el("button", "btn", "CONTRACTS");
-  [bH, bC].forEach(b => { b.type = "button"; tg.append(b); });
+  const tg = el("div", "tgl"), bH = el("button", "btn", "HAUL"), bC = el("button", "btn", "CONTRACTS"), bT = el("button", "btn", "TRADE");
+  bT.onclick = () => { tradeOpen = true; render(); };
+  [bH, bC, bT].forEach(b => { b.type = "button"; tg.append(b); });
   bH.onclick = () => setHaulMode("haul"); bC.onclick = () => { if (haulMode === "contracts") hlC = null; setHaulMode("contracts"); };
   const cnt = el("div", "hcnt"), cn = el("span", "num"); cnt.append(cn, el("span", "lbl", "ACTIVE"));
   const det = el("button", "btn det", "DETAILS"); det.type = "button"; det.onclick = openDetails;
@@ -1585,7 +1731,7 @@ function mkHaulPanel(root) {
   track.append(rKeep, rNeed); route.append(qtIco(24), el("span", "lbl", "QT FUEL"), track, rText); route.hidden = true;
   hold.append(bar, marks);
   p.body.append(hero.row, hold, route, learn, msg, rmsg, body);
-  return { ...p, bH, bC, cn, sum, learn, rmsg, hero, bar, marks, msg, body, route, rKeep, rNeed, rText, sig: "" };
+  return { ...p, bH, bC, bT, cnt, hold, cn, sum, learn, rmsg, hero, bar, marks, msg, body, route, rKeep, rNeed, rText, sig: "" };
 }
 function chips(s, qn) {
   const out = [];
@@ -1649,11 +1795,16 @@ function autoFocus(st, qn, remembered) {
   return st.find(s => normName(s.place) === normName(lastHaulPlace)) || st.find(s => sameName(s.place, remembered)) || st[0] || null;
 }
 function matLine(x) {                                // commodity colour dot (as on the hold bar), commodity, amount ("?" when unknown)
-  const r = el("div", "mline" + (hlC && x.mid !== hlC ? " faded" : ""));
+  if (x.act) return cargoLine(x.act);
+  if (x.boxed && boxTag(x.boxes, x.maxBox, x.scu)) return cargoLine({ ...x, keyless: true });
+  const r = el("div", "mline" + (hlC && x.mid && x.mid !== hlC ? " faded" : ""));
   const d = el("i", "dot"); d.style.setProperty("--lc", cargoColor(x.commodity));
   const name = el("span", "mname", x.commodity || "—");
   if (!x.commodity) name.classList.add("unk");
-  r.append(d, name, el("span", "num mamt", x.scu == null ? "?" : fmtScu(x.scu)));
+  r.append(d, name);
+  if (x.price != null) r.append(el("span", "num mprice", "@ " + fmtInt(x.price)));
+  if (x.to != null) { const b = el("span", "rord", String(x.to)); b.setAttribute("aria-label", `Sell at stop ${x.to}`); r.append(b); }
+  r.append(el("span", "num mamt", x.scu == null ? "?" : fmtScu(x.scu)));
   return r;
 }
 function sideCol(kind, items, total, shown) {        // LOAD (left) or UNLOAD (right) sub-column of the next-stop card
@@ -1784,7 +1935,543 @@ function contractsBody(P, D, order, autoS) {
   body.append(...recent);                             // only the space the active rows leave: the oldest are dropped first
   while (recent.length && overflows(body)) recent.pop().remove();
 }
+/* ---------- TRADE view: the best buys here; the backend calculates, /api/trade keeps the two settings ---------- */
+const SHARES = [0.25, 0.5, 1];
+const fmtInt = x => num(x) ? Math.round(x).toLocaleString("en-US") : "—";
+async function tradeSet(button, op, value) {
+  button.classList.add("pending");
+  try { await postJson("/api/trade", { op, value }); }
+  catch (e) { toast(`Trade: ${e.message}`, true); }
+  finally { button.classList.remove("pending"); }
+}
+function tradeKey(text, act, pressed, enabled = true) {
+  const b = el("button", "btn", text); b.type = "button"; b.disabled = !enabled; b.onclick = () => act(b);
+  if (pressed != null) b.setAttribute("aria-pressed", String(pressed));
+  return b;
+}
+function tradeKeys(t, tab, { rank = true, budgetKey = true, end = [] } = {}) {
+  const row = el("div", "tkeys"), tabs = el("div", "tgl"), budget = el("button", "btn");
+  const go = to => () => { tradeTab = to; tradeRow = null; loopPreview = null; loopFocus = null; cargoEdit = null; render(); };
+  tabs.append(tradeKey("BUY HERE", go("here"), tab === "here", buyHereAvailable()), tradeKey("LOOPS", go("loops"), tab === "loops"));
+  const c = snap.trade_cargo;
+  if (c) {
+    const k = tradeKey("ABOARD", go("aboard"), tab === "aboard", hasCargo());
+    if (arr(c.lots).some(l => !l.confirmed) || (c.undo || {}).kind === "assumed") {   // the app's guess is in the ledger
+      k.append(warnIco()); k.classList.add("unsure"); k.setAttribute("aria-label", "Aboard: not confirmed");
+    }
+    tabs.append(k);
+  }
+  budget.type = "button";
+  budget.append(`BUDGET ${Math.round(t.budget_share * 100)}%`);
+  if (num(t.budget_auec)) budget.append(el("span", "num", `${fmtInt(t.budget_auec)} aUEC`));
+  else if (t.status === "ok") budget.append(el("span", "num", "Wallet unknown"));
+  budget.onclick = () => tradeSet(budget, "budget", SHARES[(SHARES.indexOf(t.budget_share) + 1) % SHARES.length]);
+  row.append(tabs, ...(budgetKey ? [budget] : []));
+  if (rank) {
+    const b = tradeKey(t.rank === "run" ? "PER RUN" : "PER HOUR", k => tradeSet(k, "rank", t.rank === "run" ? "hour" : "run"));
+    b.setAttribute("aria-label", t.rank === "run" ? "Ranked by profit per run. Rank per hour" : "Ranked by profit per hour. Rank per run");
+    row.append(b);
+  }
+  if (end.length) { const w = el("span", "end"); w.append(...end); row.append(w); }
+  return row;
+}
+function tradeFoot(marks) {                           // state marks left, the price credit right
+  const f = el("div", "tfoot");
+  marks.forEach(([text, cls]) => { const m = el("span", "tmark " + (cls || ""), text); m.setAttribute("role", "status"); f.append(m); });
+  f.append(el("span", "tcredit", "Prices: UEX"));
+  return f;
+}
+const signed = x => !num(x) ? "—" : (x > 0 ? "+" : "") + fmtInt(x);
+// The ranked figure is the main one, so that the order of the rows matches it.
+function tradeFigures(total, perHour, rank) {
+  const hour = rank !== "run", main = el("span", "num tprofit", signed(hour ? perHour : total));
+  if (hour) main.append(el("span", "tper", "/h"));
+  main.setAttribute("aria-label", `Profit ${signed(hour ? perHour : total)} aUEC${hour ? " per hour" : ""}`);
+  if (!hour) return [main];
+  const second = el("span", "num tsec", signed(total)); second.setAttribute("aria-label", `Profit ${signed(total)} aUEC`);
+  return [second, main];
+}
+function tradeFigure(label, text) {
+  const s = el("span"); s.append(el("span", "lbl", label), el("span", "num", text));
+  return s;
+}
+const gmTxt = (gm, estimate) => num(gm) ? `${estimate ? "~" : ""}${new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(gm)} Gm` : "—";
+function unknownRoom() {
+  const q = el("span", "tunk", "?"); q.setAttribute("role", "img"); q.setAttribute("aria-label", "Room at the sale station unknown");
+  return q;
+}
+function tradeBuy(b, rank, keyed) {
+  const open = tradeRow === b.commodity, r = el("button", "trow"); r.type = "button";
+  r.style.setProperty("--lc", cargoColor(b.commodity)); r.setAttribute("aria-expanded", String(open));
+  const top = el("span"), dot = el("i", "dot");
+  dot.style.setProperty("--lc", cargoColor(b.commodity));
+  top.append(dot, el("span", "grow tname", b.commodity), ...tradeFigures(b.profit_auec, b.profit_per_hour, rank));
+  const line = el("span", "tsale"), qty = el("span", "tot"), place = el("span", "tot tplace");
+  const load = ico("load"), unload = ico("unload"); load.setAttribute("aria-label", "Buy"); unload.setAttribute("aria-label", "Sell at");
+  qty.append(load, el("span", "num", fmtScu(b.quantity_scu)));
+  place.append(unload, el("span", "grow", b.sell_place));
+  const time = el("span", "num tfig", flightTxt({ flightS: b.flight_time_seconds, source: b.flight_time_source }));
+  time.setAttribute("aria-label", `Flight time ${time.textContent}`);
+  const days = b.age_days < 1 ? "<1d" : `${Math.floor(b.age_days)}d`;
+  const age = el("span", "num tfig" + (b.stale ? " stale" : ""), days); age.setAttribute("aria-label", `Price age ${days}${b.stale ? ", old" : ""}`);
+  const boxes = boxTag(b.boxes, b.max_box, keyed ? cargoPrefill({ kind: "bought", commodity: b.commodity, scu: b.quantity_scu }).value.scu : b.quantity_scu);
+  line.append(...(keyed ? [] : [qty]), place, time, age);   // with keys, the quantity is one of them
+  if (b.sell_room_scu == null && !open) line.append(unknownRoom());
+  r.append(top, line, ...(boxes ? [boxes] : []));   // a line of their own: the sale place keeps its width
+  if (open) {
+    const grid = el("span", "tgrid"), room = tradeFigure("ROOM THERE", b.sell_room_scu == null ? "" : fmtInt(b.sell_room_scu));
+    if (b.sell_room_scu == null) room.lastChild.append(unknownRoom());
+    grid.append(tradeFigure("BUY", fmtInt(b.price_buy)), tradeFigure("SELL", fmtInt(b.price_sell)), tradeFigure("COST", fmtInt(b.cost_auec)),
+      ...(rank === "run" ? [tradeFigure("PER HOUR", fmtInt(b.profit_per_hour))] : []), tradeFigure("STOCK", fmtInt(b.stock_scu)), room,
+      tradeFigure("DISTANCE", gmTxt(b.distance_gm, b.flight_time_source === "estimate")));
+    r.append(grid);
+    if (arr(b.others).length) {                       // the same goods sold elsewhere: price there, distance, the ranked figure, profit
+      const list = el("span", "tothers");
+      list.append(el("span", "lbl", rank === "run" ? "OTHER BUYERS · SELL · DISTANCE · PROFIT" : "OTHER BUYERS · SELL · DISTANCE · PER HOUR · PROFIT"));
+      b.others.forEach(o => {
+        const l = el("span", "tline"), p = el("span", "tplace");
+        p.append(ico("unload"), el("span", "grow", o.sell_place));
+        l.append(p, el("span", "num tfig", fmtInt(o.price_sell)), el("span", "num tfig", gmTxt(o.distance_gm)),
+          ...(rank === "run" ? [] : [el("span", "num tfig", fmtInt(o.profit_per_hour))]), el("span", "num tfig", "+" + fmtInt(o.profit_auec)));
+        list.append(l);
+      });
+      r.append(list);
+    }
+  }
+  r.onclick = () => { tradeRow = open ? null : b.commodity; render(); };
+  if (!keyed) return r;
+  const w = el("div", "tbuy");
+  w.append(r, ...cargoKeys({ kind: "bought", commodity: b.commodity, scu: b.quantity_scu, price: b.price_buy, boxes: b.boxes, maxBox: b.max_box }));
+  return w;
+}
+function buyHereBody(P, t) {
+  const body = P.body, buys = arr(t.buys).slice(0, 3);
+  body.className = "hbody trade";
+  const marks = [];
+  if (t.status === "loading" && buys.length) marks.push(["Updating…"]);
+  if (t.on_route && buys.length) marks.push(["On contract route"]);
+  const message = t.status === "unavailable" ? t.message || "Trade advice unavailable" : buys.length ? null
+    : t.status === "loading" ? "Reading prices…" : "Nothing profitable here" + (t.on_route ? " on the contract route" : "");
+  const keyed = !!snap.trade_cargo;
+  const hint = cargoHint(keyed && !message ? buys.map(b => ({ kind: "bought", commodity: b.commodity })) : [], keyed);
+  body.replaceChildren(tradeKeys(t, "here", { end: hint.end }), ...cargoError(), ...hint.bar,
+    ...(message ? [el("div", "tmsg", message)] : buys.map(b => tradeBuy(b, t.rank, keyed))), tradeFoot(marks));
+  // an opened row may not fit: the closed rows shrink to their first line, then its last other buyers give way; no scroll
+  if (overflows(body)) body.classList.add("tight");
+  while (overflows(body)) {
+    const last = body.querySelector(".tothers .tline:last-child");
+    if (!last) break;
+    const list = last.parentNode; last.remove(); if (!list.querySelector(".tline")) list.remove();
+  }
+  fitBoxes(body);
+}
+/* ---------- BOUGHT / SOLD: the trade cargo ledger (snap.trade_cargo); nothing is recorded without a press ---------- */
+let cargoEdit = null, cargoErr = "", cargoErrT = null, cargoVer = 0, clearArmed = 0;
+const cargoLocks = new Map();                        // id -> "busy" | "done": a second press never records twice
+const cargoChanged = () => { cargoVer++; render(); };
+async function cargoSend(id, op, value) {           // value: one object, or several sent in turn
+  if (cargoLocks.has(id)) return false;
+  cargoLocks.set(id, "busy"); cargoErr = ""; cargoChanged();
+  try {
+    for (const v of Array.isArray(value) ? value : [value]) await postJson("/api/trade", { op, value: v });
+    cargoLocks.set(id, "done");
+    setTimeout(() => { cargoLocks.delete(id); cargoChanged(); }, op === "undo" ? 1200 : 3000);
+    cargoChanged(); return true;
+  } catch (e) {
+    cargoLocks.delete(id); cargoErr = `Not recorded: ${e.message}`;
+    clearTimeout(cargoErrT); cargoErrT = setTimeout(() => { cargoErr = ""; cargoChanged(); }, 8000);
+    cargoChanged(); return false;
+  }
+}
+function cargoError() {
+  if (!cargoErr) return [];
+  const m = el("div", "tnote red", cargoErr); m.setAttribute("role", "alert");
+  return [m];
+}
+const logIco = () => glyph("src", "M6 3H15L19 7V21H6ZM9 11H16M9 15H16");
+const walletIco = () => glyph("src", "M3 7H20V20H3ZM3 7L16 3V7M15 13.5H17");
+function srcIco(hint) {
+  const i = hint.source === "log" ? logIco() : walletIco();
+  i.removeAttribute("aria-hidden"); i.setAttribute("role", "img");
+  i.setAttribute("aria-label", hint.source === "log" ? "Seen in Game.log" : "Your wallet moved");
+  return i;
+}
+const aboardOf = name => arr((snap.trade_cargo || {}).aboard).find(a => a.commodity === name);
+// The boxes to take, "2×32 1×8", only while they add up to the quantity shown. The amber "≤16" (this shop sells larger boxes
+// than the sale place takes) holds whatever the quantity. Null when there is nothing to say.
+function boxTag(boxes, maxBox, qty) {
+  const list = arr(boxes), match = list.length && list.reduce((a, b) => a + b.size * b.count, 0) === qty;
+  if (!match && !num(maxBox)) return null;
+  const tag = el("span", "boxes num"), words = [];
+  tag.append(holdIco());
+  if (num(maxBox)) { tag.append(el("span", "bmax", `≤${maxBox}`)); words.push(`no box larger than ${maxBox}`); }
+  if (match) list.forEach(b => { tag.append(el("span", "bx", `${b.count}×${b.size}`)); words.push(`${b.count} of size ${b.size}`); });
+  tag.setAttribute("role", "img"); tag.setAttribute("aria-label", `Boxes: ${words.join(", ")}`);
+  return tag;
+}
+function fitBoxes(root) {                             // never a cut box: what does not fit is counted, and listed in the editor
+  root.querySelectorAll(".boxes").forEach(tag => {
+    let more = null, n = 0;
+    while (tag.clientWidth && tag.scrollWidth > tag.clientWidth) {
+      const items = tag.querySelectorAll(".bx:not(.more)");
+      if (!items.length) break;
+      items[items.length - 1].remove(); n++;
+      if (!more) tag.append(more = el("span", "bx more"));
+      more.textContent = `+${n}`;
+    }
+  });
+}
+// What a press on this line would record: the advice, or the hint about it.
+function cargoPrefill(a) {
+  const h = (snap.trade_cargo || {}).hint, hint = h && h.kind === (a.kind === "bought" ? "buy" : "sell") && (h.commodity == null || h.commodity === a.commodity) ? h : null;
+  const have = a.kind === "sold" && aboardOf(a.commodity);
+  let scu = hint && num(hint.scu) ? hint.scu : a.scu;
+  if (have && have.scu > 0) scu = Math.min(scu, have.scu);
+  const value = { commodity: a.commodity, scu };
+  if (hint) { value.hint_id = hint.id; if (num(hint.amount_auec)) value.amount_auec = hint.amount_auec; }
+  return { hint, value, id: `${a.kind}|${a.commodity}` };
+}
+function cargoEditor(a) {
+  const { hint, value, id } = cargoPrefill(a);
+  cargoEdit = { kind: a.kind, commodity: a.commodity, id, scu: value.scu, price: a.price, amount: value.amount_auec ?? null,
+    hint_id: hint ? hint.id : null, boxes: a.boxes, maxBox: a.maxBox, pad: false, place: JSON.stringify(vals().location_hierarchy) };
+  cargoErr = ""; cargoChanged();
+}
+// The BOUGHT / SOLD key: one press records the prefilled quantity, then it shows a check.
+function recordKey(a) {
+  const { hint, value, id } = cargoPrefill(a), state = cargoLocks.get(id), verb = a.kind === "bought" ? "BOUGHT" : "SOLD";
+  const b = el("button", "btn rec " + a.kind + (hint ? " hint" : "") + (state ? " " + state : ""), state === "done" ? "✓" : state ? "…" : verb);
+  b.type = "button"; b.disabled = !!state;
+  b.setAttribute("aria-label", `Record ${verb.toLowerCase()} ${fmtScu(value.scu)} ${a.commodity}`);
+  if (hint && !state) b.prepend(srcIco(hint));
+  b.onclick = () => cargoSend(id, a.kind, value);
+  return b;
+}
+function qtyKey(a) {
+  const { hint, value, id } = cargoPrefill(a), b = el("button", "btn qty num" + (hint ? " hint" : ""), fmtScu(value.scu));
+  b.type = "button"; b.disabled = cargoLocks.has(id);
+  b.setAttribute("aria-label", `${fmtScu(value.scu)} ${a.commodity}: change quantity or amount`);
+  b.onclick = () => cargoEditor(a);
+  return b;
+}
+const cargoKeys = a => [qtyKey(a), recordKey(a)];
+function cargoLine(a) {                              // a card line with its keys; the price and sale stop go under the name
+  const r = el("div", "mline keyed"), d = el("i", "dot"); d.style.setProperty("--lc", cargoColor(a.commodity));
+  const what = el("span", "mwhat"), sub = el("span", "msub");
+  if (a.price != null) sub.append(el("span", "num mprice", "@ " + fmtInt(a.price)));
+  if (a.to != null) { const b = el("span", "rord", String(a.to)); b.setAttribute("aria-label", `Sell at stop ${a.to}`); sub.append(b); }
+  const boxes = a.recorded ? null : boxTag(a.boxes, a.maxBox, a.keyless ? a.scu : cargoPrefill(a).value.scu);
+  if (boxes) { sub.prepend(el("span", "mname", a.commodity)); sub.classList.add("top"); what.append(sub, boxes); }   // price beside the name
+  else what.append(el("span", "mname", a.commodity), sub);
+  r.append(d, what);
+  if (a.keyless) r.append(el("span", "num mamt", fmtScu(a.scu)));
+  else if (a.recorded) {                             // the real quantity; corrected in ABOARD
+    const ok = el("span", "recorded", "✓"); ok.setAttribute("role", "img"); ok.setAttribute("aria-label", "Recorded");
+    r.append(el("span", "num mamt", fmtScu(a.scu)), ok);
+  } else r.append(...cargoKeys(a));
+  return r;
+}
+// The hint: a key that is on screen lights up (dismiss among the top keys); else a line of its own, with the key.
+function cargoHint(keys, usable) {
+  const h = (snap.trade_cargo || {}).hint;
+  if (!h || !usable || !isLanded()) return { bar: [], end: [] };
+  const kind = h.kind === "buy" ? "bought" : "sold";
+  const no = tradeKey("✕", () => cargoSend("dismiss", "dismiss", h.id), null, !cargoLocks.has("dismiss"));
+  no.classList.add("dismiss"); no.setAttribute("aria-label", "Dismiss this hint");
+  if (keys.some(k => k.kind === kind && (h.commodity == null || h.commodity === k.commodity))) {   // the amount it brings shows here
+    if (num(h.amount_auec)) no.prepend(el("span", "num", fmtInt(h.amount_auec)));
+    no.prepend(srcIco(h)); return { bar: [], end: [no] };
+  }
+  const bar = el("div", "thint"), what = ico(kind === "bought" ? "load" : "unload");
+  what.setAttribute("aria-label", kind === "bought" ? "Bought" : "Sold");
+  const name = el("span", "grow tname", h.commodity || "?"); if (!h.commodity) name.setAttribute("aria-label", "Unknown goods");
+  bar.append(srcIco(h), what, name);
+  if (num(h.amount_auec)) bar.append(el("span", "num tfig", `${fmtInt(h.amount_auec)} aUEC`));
+  if (h.commodity && num(h.scu)) bar.append(...cargoKeys({ kind, commodity: h.commodity, scu: h.scu, price: null }));
+  else if (num(h.scu)) bar.append(el("span", "num tfig", fmtScu(h.scu)));
+  bar.append(no);
+  return { bar: [bar], end: [] };
+}
+const holdCapacity = () => { const v = ((pinnedLoop() || {}).capacity_scu) ?? ((snap.missions || {}).capacity || {}).capacity_scu; return num(v) ? v : null; };
+function editorBody(P) {                             // quantity and amount, inside the panel
+  const e = cargoEdit, body = P.body, loaded = (snap.trade_cargo || {}).loaded_scu, cap = holdCapacity();
+  const max = e.kind === "sold" ? (aboardOf(e.commodity) || {}).scu ?? null
+    : cap == null ? null : Math.max(0, cap - (num(loaded) ? loaded : 0) + (e.kind === "set" ? (arr((snap.trade_cargo || {}).lots).find(l => l.id === e.lot) || {}).scu || 0 : 0));
+  const min = e.kind === "set" ? 0 : 1, busy = cargoLocks.has(e.id);
+  const unit = num(e.price) ? e.price : null, auto = unit == null ? null : Math.round(e.scu * unit);
+  const setQty = v => { e.scu = Math.max(min, max == null ? v : Math.min(Math.max(max, min), v)); cargoChanged(); };
+  P.sum.hidden = true; body.className = "hbody trade edit";
+  const head = el("div", "ehead"), d = el("i", "dot"); d.style.setProperty("--lc", cargoColor(e.commodity));
+  const what = e.kind === "set" ? pencilIco() : ico(e.kind === "bought" ? "load" : "unload", 30);
+  what.removeAttribute("aria-hidden"); what.setAttribute("aria-label", e.kind === "set" ? "Correct" : e.kind === "bought" ? "Bought" : "Sold");
+  head.append(what, d, el("span", "grow tname", e.commodity), ...(e.from ? [el("span", "tfig", e.from)] : []));
+  const qty = el("div", "eqty num", fmtScu(e.scu)); qty.setAttribute("role", "status");
+  const step = (text, v, label) => { const k = tradeKey(text, () => setQty(v), null, !busy); k.setAttribute("aria-label", label || text); return k; };
+  const steps = el("div", "esteps");
+  [-128, -32, -8, -1, 1, 8, 32, 128].forEach(n => steps.append(step((n > 0 ? "+" : "−") + Math.abs(n), e.scu + n)));
+  const ends = el("div", "esteps ends");
+  ends.append(step(`MIN ${min}`, min), ...(max == null ? [] : [step(`MAX ${fmtScu(max)}`, max)]));
+  const money = el("div", "emoney"), value = e.amount ?? auto;
+  const amt = tradeKey(value == null ? "— aUEC" : `${fmtInt(value)} aUEC`, () => { e.pad = !e.pad; cargoChanged(); }, e.pad, !busy);
+  amt.classList.add("amt", "num"); amt.setAttribute("aria-label", "Amount: type it");
+  money.append(amt);
+  if (e.amount != null) money.append(tradeKey("AUTO", () => { e.amount = null; e.pad = false; cargoChanged(); }, null, !busy));
+  const pad = el("div", "epad");
+  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "⌫", "C"].forEach(c => pad.append(tradeKey(c, () => {
+    const now = e.typed ? String(e.amount ?? "") : "";           // the first digit replaces the shown amount
+    const next = c === "⌫" ? String(value ?? "").slice(0, -1) : c === "C" ? "" : (now + c).slice(0, 10);
+    e.typed = true; e.amount = next === "" ? 0 : Number(next); cargoChanged();
+  }, null, !busy)));
+  const foot = el("div", "efoot");
+  const ok = tradeKey(busy ? "…" : "OK", async () => {
+    const v = e.kind === "set" ? { id: e.lot, scu: e.scu } : { commodity: e.commodity, scu: e.scu };
+    if (e.amount != null) v.amount_auec = e.amount;
+    if (e.hint_id) v.hint_id = e.hint_id;
+    if (await cargoSend(e.id, e.kind, v) && cargoEdit === e) { cargoEdit = null; cargoChanged(); }
+  }, null, !busy);
+  ok.classList.add("ok");
+  foot.append(tradeKey("CANCEL", () => { cargoEdit = null; cargoErr = ""; cargoChanged(); }), ok);
+  const boxes = e.kind === "bought" ? boxTag(e.boxes, e.maxBox, e.scu) : null;
+  if (boxes) boxes.classList.add("full");
+  body.replaceChildren(head, ...cargoError(), qty, ...(boxes ? [boxes] : []), ...(e.pad ? [pad] : [steps, ends]), money, foot);
+}
+function aboardBody(P, t) {                          // the ledger: what is really aboard, and what was paid for it
+  const body = P.body, c = snap.trade_cargo, rows = arr(c.aboard), lots = arr(c.lots), here = isLanded(), cap = holdCapacity();
+  body.className = "hbody trade aboard";
+  const profit = el("span", "tot", signed(c.profit_auec)), hold = el("span", "tot");
+  profit.setAttribute("aria-label", `Profit ${signed(c.profit_auec)} aUEC since the last clear`);
+  hold.append(holdIco(), el("span", "", cap == null ? fmtScu(c.loaded_scu) : `${fmtScu(c.loaded_scu)} / ${fmtScu(cap)}`));
+  P.sum.replaceChildren(profit, hold); P.sum.hidden = false; P.sum.className = "num rsum asum" + (c.profit_auec < 0 ? " red" : "");
+  P.sum.title = "Profit since the last clear; trade cargo aboard";
+  const usable = [];
+  const list = el("div", "alist"), hinted = c.hint || {};
+  if (hinted.id !== pagedHint) { pagedHint = hinted.id; cargoPage = 0; }   // a new hint: its line leads page one
+  [...rows].sort((a, b) => (b.commodity === hinted.commodity) - (a.commodity === hinted.commodity)).forEach(a => {
+    const open = lots.filter(l => l.commodity === a.commodity && !l.confirmed);
+    const sale = here && a.price_here != null ? { kind: "sold", commodity: a.commodity, scu: a.scu, price: a.price_here } : null;
+    const r = el("div", "arow" + (a.confirmed ? "" : " unc")); r.style.setProperty("--lc", cargoColor(a.commodity));
+    const d = el("i", "dot"), what = el("span", "mwhat"), sub = el("span", "msub");
+    sub.append(el("span", "num mprice", `${fmtInt(a.cost_auec)} aUEC`));
+    if (!a.confirmed) { const w = warnIco(); w.removeAttribute("aria-hidden"); w.setAttribute("aria-label", "Not confirmed"); sub.prepend(w); }
+    what.append(el("span", "mname", a.commodity), sub);
+    r.append(d, what);
+    const gap = el("span", "grow");
+    if (!a.confirmed && open.length) {
+      const id = `set|${a.commodity}`, state = cargoLocks.get(id);
+      const yes = tradeKey(state === "busy" ? "…" : "✓", () => cargoSend(id, "set", open.map(l => ({ id: l.id, scu: l.scu, amount_auec: l.cost_auec }))), null, !state);
+      yes.classList.add("yes"); yes.setAttribute("aria-label", `Confirm ${a.commodity} as listed`);
+      const fix = tradeKey("", () => {
+        const l = open[0];
+        cargoEdit = { kind: "set", commodity: a.commodity, id, lot: l.id, scu: l.scu, price: l.scu ? l.cost_auec / l.scu : null, amount: null, from: l.place,
+          place: JSON.stringify(vals().location_hierarchy) };
+        cargoErr = ""; cargoChanged();
+      }, null, !state);
+      fix.setAttribute("aria-label", `Correct what was bought: ${a.commodity}`);
+      fix.append(pencilIco()); fix.classList.add("fix");
+      r.append(yes, fix);
+    }
+    r.append(gap);
+    if (sale) r.append(el("span", "num mprice", "@ " + fmtInt(a.price_here)));
+    if (sale) { usable.push(sale); r.append(...cargoKeys(sale)); }
+    else r.append(el("span", "num mamt", fmtScu(a.scu)));
+    list.append(r);
+  });
+  if (!rows.length) list.append(el("div", "tmsg", "No trade cargo aboard"));
+  const keys = el("div", "efoot"), u = c.undo;
+  if (u) {
+    const b = tradeKey("UNDO", () => cargoSend("undo", "undo"), null, !cargoLocks.has("undo")), last = el("span", "tot");
+    const what = u.kind === "assumed" ? "LAST STOP" : u.kind === "buy" ? "Bought" : u.kind === "sell" ? "Sold" : u.kind === "set" ? "Corrected" : "Cleared";
+    if (u.kind === "buy" || u.kind === "sell") { const i = ico(u.kind === "buy" ? "load" : "unload"); i.setAttribute("aria-label", what); last.append(i); }
+    else if (u.kind === "assumed") { const w = warnIco(); w.removeAttribute("aria-hidden"); w.setAttribute("aria-label", "Not confirmed:"); last.append(w, what); b.classList.add("unsure"); }
+    else last.append(u.commodity ? `${what} ` : what);
+    if (u.commodity) last.append(`${u.commodity}${num(u.scu) ? " " + fmtScu(u.scu) : ""}`);
+    b.append(last); b.classList.add("undo"); b.setAttribute("aria-label", `Undo: ${what} ${u.commodity || ""} ${num(u.scu) ? fmtScu(u.scu) : ""}`);
+    keys.append(b);
+  }
+  if (lots.length) {
+    const armed = Date.now() < clearArmed;
+    const b = tradeKey(armed ? "PRESS AGAIN TO CLEAR" : "CLEAR", () => {
+      if (Date.now() < clearArmed) { clearArmed = 0; cargoSend("clear", "clear"); return; }
+      clearArmed = Date.now() + 4000; setTimeout(cargoChanged, 4050); cargoChanged();
+    }, null, !cargoLocks.has("clear"));
+    b.classList.add("clear"); if (armed) b.classList.add("armed");
+    b.setAttribute("aria-label", armed ? "Press again to empty the hold" : "Empty the hold");
+    keys.append(b);
+  }
+  const hint = cargoHint(usable, true);
+  body.replaceChildren(tradeKeys(t, "aboard", { rank: false, budgetKey: false, end: hint.end }), ...cargoError(), ...hint.bar, list, keys, tradeFoot([]));
+  if (overflows(list)) list.classList.add("tight");
+  if (overflows(list)) pageRows(list, keys);           // more goods than fit: pages, never a scroll
+}
+let cargoPage = 0, pagedHint = null;
+function pageRows(list, keys) {
+  const all = [...list.children], step = all[0].offsetHeight + parseFloat(getComputedStyle(list).rowGap || 0);
+  const per = Math.max(1, Math.floor((list.clientHeight + step - all[0].offsetHeight) / step)), pages = Math.ceil(all.length / per);
+  cargoPage %= pages;
+  list.replaceChildren(...all.slice(cargoPage * per, (cargoPage + 1) * per));
+  const b = tradeKey(`${cargoPage + 1} / ${pages} ▸`, () => { cargoPage++; cargoChanged(); });
+  b.classList.add("page", "num"); b.setAttribute("aria-label", `Page ${cargoPage + 1} of ${pages}. Next page`);
+  keys.insertBefore(b, keys.querySelector(".clear"));
+}
+/* ---------- LOOPS (snap.trade_loops): proposals, then the pinned or previewed loop in HAUL's layout ---------- */
+const lapTime = l => num(l.time_seconds) ? durTxt(l.time_seconds) : "—";
+function loopRow(l, rank) {
+  const r = el("button", "trow lrow"); r.type = "button";
+  const top = el("span"), time = el("span", "num tfig", lapTime(l)), gm = el("span", "num tfig grow", gmTxt(l.distance_gm));
+  time.setAttribute("aria-label", `Time per lap ${lapTime(l)}`);
+  top.append(...tradeFigures(l.profit_auec, l.profit_per_hour, rank).reverse(), time, gm);
+  if (l.stale) top.append(el("span", "num tfig stale", "Old prices"));
+  if (l.losing) { const w = el("span", "tfig", "Loses money"); w.style.color = "var(--red)"; top.append(w); }
+  const chain = el("span", "lchain");
+  arr(l.stops).forEach((x, i) => { const c = el("span", "lstop"); c.append(orderBadge({ n: i + 1 }), el("span", "lname", x.place)); chain.append(c); });
+  r.append(top, chain);
+  r.onclick = () => { loopPreview = l.id; loopFocus = null; render(); };
+  return r;
+}
+function loopList(P, t, TL) {
+  const body = P.body, loops = arr(TL.loops).slice(0, 5);
+  body.className = "hbody trade list5";
+  const message = TL.status === "paused" ? "Paused: deliver your contracts first" : TL.status === "unavailable" ? TL.message || "Loops unavailable"
+    : loops.length ? null : TL.status === "loading" ? "Searching loops…" : TL.status === "ok" ? "No profitable loop from here" : "Land at a trading station to find loops";
+  body.replaceChildren(tradeKeys(t, "loops"), ...(message ? [el("div", "tmsg", message)] : loops.map(l => loopRow(l, t.rank))),
+    tradeFoot(TL.status === "loading" && loops.length ? [["Updating…"]] : []));
+}
+// A loop stop in the shape of a HAUL station, so that HAUL's card and rows draw it: buys load, sells unload.
+function loopStation(x, i, { noSells, here }) {
+  const sum = list => list.reduce((a, c) => a + c.scu, 0), known = v => typeof v === "boolean" ? v : null, v = x.services || {};
+  const merged = list => {                          // one line per commodity, so one key records it all
+    const out = new Map();
+    list.forEach(l => {
+      const k = `${l.commodity}|${l.recorded}`, have = out.get(k);
+      if (!have) return out.set(k, { ...l });
+      have.scu += l.scu; if (have.to !== l.to) have.to = null;
+      const sizes = new Map();                        // two buys of one good: their boxes add up, unless one is unknown
+      if (arr(have.boxes).length && arr(l.boxes).length) [...have.boxes, ...l.boxes].forEach(b => sizes.set(b.size, (sizes.get(b.size) || 0) + b.count));
+      have.boxes = [...sizes].sort((a, b) => b[0] - a[0]).map(([size, count]) => ({ size, count }));
+      have.maxBox = [have.maxBox, l.maxBox].filter(num).sort((a, b) => a - b)[0] ?? null;
+    });
+    return [...out.values()];
+  };
+  const pickups = merged(arr(x.buys).map(b => ({ commodity: b.commodity, scu: b.quantity_scu, price: b.price, recorded: !!b.recorded, to: num(b.sell_at) ? b.sell_at + 1 : null,
+    boxes: b.boxes, maxBox: b.max_box })));
+  // noSells (lap 1 start): the return is still to come; cargo from before the pin (no bought_at) can be sold now
+  const deliveries = merged(arr(x.sells).filter(c => !noSells || c.recorded || c.bought_at == null)
+    .map(c => ({ commodity: c.commodity, scu: c.quantity_scu, price: c.price, recorded: !!c.recorded })));
+  return { i, place: String(x.place), pickups, deliveries, mids: [], loadN: sum(pickups), loadQ: false, unloadN: sum(deliveries),
+    stop: { n: i + 1, flightS: here ? 0 : num(x.flight_time_seconds) ? x.flight_time_seconds : null, source: here ? "here" : x.flight_time_source || "unavailable",
+      freeBefore: null, services: { flight: known(v.flight), hangar: known(v.hangar_cargo), external: known(v.external_cargo) } } };
+}
+// HAUL's hold bar with a slot per stop: what is on board when leaving it, filled against the hold size.
+function loopBar(loop, stations, focus) {
+  const bar = el("div", "hbar grp lbar");
+  arr(loop.stops).forEach((x, i) => {
+    const slot = el("span", "lslot"), load = arr(x.load_by_commodity);
+    const total = load.reduce((a, c) => a + c.scu, 0), cap = Math.max(num(loop.capacity_scu) ? loop.capacity_scu : 0, total);
+    load.forEach(c => { const sg = el("i"); sg.style.flex = `${c.scu} 1 0`; sg.style.setProperty("--lc", cargoColor(c.commodity)); slot.append(sg); });
+    if (cap > total || !load.length) { const e = el("span"); e.style.flex = `${cap - total || 1} 1 0`; slot.append(e); }
+    const s = stations[i], sells = s.deliveries.length, buys = s.pickups.length;
+    const tab = el("span", "bnum" + (sells && buys ? " both" : buys ? " load" : "") + (i === focus ? " on" : ""), String(i + 1));
+    tab.setAttribute("aria-label", `Stop ${i + 1}, ${[sells ? "sell" : "", buys ? "buy" : ""].filter(Boolean).join(" and ") || "nothing to trade"}; ${fmtScu(total)} on board when leaving`);
+    slot.append(tab); bar.append(slot);
+  });
+  return bar;
+}
+function loopDetail(P, t, TL, loop, pinned, qn) {
+  const body = P.body, n = loop.stops.length, at = x => Number.isInteger(x) && x >= 0 && x < n ? x : null;
+  const current = pinned ? at(TL.current) : 0, next = pinned ? at(TL.next) : null;
+  const target = qn ? loop.stops.findIndex(x => sameName(x.place, qn)) : -1;
+  const auto = current ?? (target >= 0 ? target : next ?? 0), focus = at(loopFocus) ?? auto;
+  const first = (pinned ? TL.lap : 1) === 1 && (!pinned || current === 0 || next === 0);   // the start of lap 1: nothing to sell yet
+  const stations = loop.stops.map((x, i) => loopStation(x, i, { noSells: first && i === 0 && focus === 0, here: i === current }));
+  const paused = TL.status === "paused";
+  const f = stations[focus], keyed = !!snap.trade_cargo && pinned && focus === current && isLanded(), usable = [];
+  if (keyed) [["bought", f.pickups], ["sold", f.deliveries]].forEach(([kind, list]) => list.forEach(x => {
+    x.act = { kind, commodity: x.commodity, scu: x.scu, price: x.price, recorded: x.recorded, to: x.to, boxes: x.boxes, maxBox: x.maxBox };
+    if (!x.recorded) usable.push(x.act);
+  }));
+  f.pickups.forEach(x => { x.boxed = !x.recorded; });   // boxes show on the stop card only, keys or not
+  const hint = cargoHint(usable, keyed);
+  P.sum.textContent = `${signed(loop.profit_auec)} · ${lapTime(loop)}`; P.sum.hidden = false;
+  P.sum.className = "num rsum lap" + (loop.losing || loop.profit_auec < 0 ? " red" : "");
+  P.sum.title = "Profit and time for one lap";
+  const end = pinned
+    ? [tradeKey("SKIP STOP", b => { loopFocus = null; tradeSet(b, "skip"); }, null, !paused), tradeKey("UNPIN", b => { loopPreview = null; loopFocus = null; tradeSet(b, "unpin"); })]
+    : [tradeKey("◂ ALL LOOPS", () => { loopPreview = null; loopFocus = null; render(); }), tradeKey("PIN", b => { tradeSet(b, "pin", loop.id); })];
+  const unsold = arr(loop.unsold).map(u => `${u.commodity} ${fmtScu(u.scu)}`);   // aboard, and no later stop buys it
+  const notes = [unsold.length ? [`No buyer: ${unsold.join(", ")}`] : null, paused ? ["Paused: deliver your contracts first"] : TL.status === "unavailable" ? [TL.message || "Loop prices unavailable"] : null,
+    loop.losing ? ["This lap no longer earns money", "red"] : null].filter(Boolean)
+    .map(([text, cls]) => { const m = el("div", "tnote " + (cls || ""), text); m.setAttribute("role", "alert"); return m; });
+  const wrap = el("div", "hbody two vert lstops" + (paused ? " paused" : "")), left = el("div"), right = el("div", "dests");
+  wrap.append(left, right);
+  const marks = [...(TL.status === "loading" ? [["Updating…"]] : []), ...(loop.stale ? [["Old prices", "old"]] : [])];
+  body.className = "hbody trade";
+  const said = el("div", "tnotes"); said.append(...notes); said.hidden = !notes.length;
+  body.replaceChildren(tradeKeys(t, "loops", { rank: false, end: [...hint.end, ...end] }), loopBar(loop, stations, focus), ...cargoError(), ...hint.bar, said, wrap, tradeFoot(marks));
+  const others = stations.slice(focus + 1).concat(stations.slice(0, focus));   // in the order they come
+  let lines = Math.max(f.pickups.length, f.deliveries.length);
+  const drawCard = () => {
+  const card = focusCard(f, qn, false, lines, null, { capN: null });
+  if (!lines) card.append(el("div", "note", "Nothing to sell or buy here now"));
+  if (focus !== auto) {
+    const b = el("button", "btn fcback", "⌖ NEXT"); b.type = "button"; b.setAttribute("aria-label", "Back to the stop to do now");
+    b.onclick = () => { loopFocus = null; render(); };
+    card.firstChild.append(b);
+  }
+  left.replaceChildren(card);
+  fitBoxes(left);
+  };
+  drawCard();
+  // material lines per row, as in HAUL: the row with the most gives up one until the column fits; then two columns
+  const ns = others.map(s => Math.max(s.pickups.length, s.deliveries.length));
+  const draw = () => right.replaceChildren(...others.map((s, i) => {
+    const r = stationRow(s, qn, null, { capN: null }, ns[i]);
+    r.onclick = () => { loopFocus = s.i; render(); };
+    return r;
+  }));
+  draw();
+  while (overflows(right)) {
+    let k = -1;
+    ns.forEach((x, i) => { if (x > 0 && (k < 0 || x >= ns[k])) k = i; });
+    if (k < 0) break;
+    ns[k]--; draw();
+  }
+  if (overflows(right)) right.classList.add("cols");
+  if (overflows(right)) right.classList.add("slim");   // the keys keep their room: the other stops give up time and services
+  while (lines > 3 && overflows(right)) { lines--; drawCard(); }   // more goods to sell than fit: "+N more", sold in ABOARD
+  fitBoxes(left);
+}
+function tradeBody(P, qn) {
+  const t = snap.trade || { status: "none", rank: "hour", budget_share: 0.5 }, TL = snap.trade_loops || { status: "none", loops: [] };
+  const pinned = pinnedLoop();
+  const tab = tradeTab === "aboard" && hasCargo() ? "aboard" : !buyHereAvailable() ? (pinned || !hasCargo() ? "loops" : "aboard")
+    : tradeTab && tradeTab !== "aboard" ? tradeTab : pinned ? "loops" : "here";
+  P.sum.hidden = true; P.sum.className = "num rsum";
+  const place = JSON.stringify(vals().location_hierarchy);
+  if (cargoEdit && (!snap.trade_cargo || (cargoEdit.kind !== "set" && (cargoEdit.place !== place || !isLanded())))) cargoEdit = null;
+  if (cargoEdit) return editorBody(P);
+  if (tab === "aboard") return aboardBody(P, t);
+  if (tab === "here") return buyHereBody(P, t);
+  const preview = pinned ? null : arr(TL.loops).find(l => l.id === loopPreview) || null;
+  const loop = pinned || preview, where = loop ? `${loop.id}|${pinned ? `${TL.current}|${TL.next}|${TL.lap}` : ""}` : "";
+  if (where !== loopAt) { loopAt = where; loopFocus = null; }   // the loop moved on: show the stop to do now
+  if (loop && arr(loop.stops).length) loopDetail(P, t, TL, loop, !!pinned, qn);
+  else loopList(P, t, TL);
+}
 function renderHaulPanel(P) {
+  const cargo = haulActive(), avail = tradeAvailable(), trading = avail && (tradeOpen || !cargo);   // no contract: TRADE is all there is
+  P.bH.disabled = P.bC.disabled = !cargo; P.bT.disabled = !avail;
+  P.bT.setAttribute("aria-pressed", String(trading));
+  [P.hero.row, P.hold, P.cnt].forEach(n => { n.hidden = trading; });
+  if (trading) {
+    [P.learn, P.rmsg, P.route, P.msg].forEach(n => { n.hidden = true; });
+    P.bH.setAttribute("aria-pressed", "false"); P.bC.setAttribute("aria-pressed", "false");
+    P.sec.classList.remove("compact");
+    const qn = qtName();
+    const sig = JSON.stringify(["trade", snap.trade, snap.trade_loops, snap.trade_cargo, cargoVer, tradeRow, tradeTab, loopPreview, loopFocus, qn, vals().location_hierarchy, isLanded(),
+      P.sec.clientWidth, P.sec.clientHeight]);
+    if (sig !== P.sig) { P.sig = sig; tradeBody(P, qn); }          // telemetry frames must not rebuild rows under a finger
+    return;
+  }
   const D = haulData(), qn = qtName();
   if (hlC && !D.active.some(c => c.id === hlC)) hlC = null;
   const hr = snap.haul_route || {}, res = routeResult();
@@ -1793,7 +2480,7 @@ function renderHaulPanel(P) {
   const route = autoView() === "on_foot" ? routeFuel() : null;
   const learning = !num((snap.quantum || {}).fuel_per_gm) && !isNA("quantum_fuel");
   const measuring = (snap.quantum || {}).state === "TRAVELING";
-  const sig = JSON.stringify([D.mi, route, learning, measuring, hr, vals().location_hierarchy, qn, autoS && autoS.place, focusManual, haulMode, hlC, connected, P.sec.clientWidth, P.sec.clientHeight,
+  const sig = JSON.stringify([avail, D.mi, route, learning, measuring, hr, vals().location_hierarchy, qn, autoS && autoS.place, focusManual, haulMode, hlC, connected, P.sec.clientWidth, P.sec.clientHeight,
     haulMode === "contracts" ? Math.floor(Date.now() / 30000) : 0]);
   if (sig === P.sig) return;                         // telemetry frames must not rebuild rows under a finger
   P.sig = sig;
@@ -1804,7 +2491,7 @@ function renderHaulPanel(P) {
   // over capacity: what the best order would need; else the planned route's peak
   const peak = !inHaul ? null : num(hr.needed_scu) ? hr.needed_scu : res && num(res.peak_scu) ? res.peak_scu : null;
   paintHero(P.hero, D, true, peak);
-  P.sum.textContent = inHaul ? routeTotal(res) : ""; P.sum.hidden = !P.sum.textContent;
+  P.sum.className = "num rsum"; P.sum.textContent = inHaul ? routeTotal(res) : ""; P.sum.hidden = !P.sum.textContent;
   P.sum.title = "Estimated route distance (UEX) and flight time. ~ includes reference cruise at 0.2c, without spool, acceleration or landing.";
   P.learn.hidden = !inHaul || !res || !learning;
   P.learn.textContent = measuring ? "QT fuel: measuring…" : "QT fuel: learning (needs a jump)";
@@ -2111,7 +2798,8 @@ function render() {
   $("view-ship").hidden = view !== "ship"; $("view-foot").hidden = view !== "on_foot";
   paintRail(v, view === "ship", ok, bt);
   if (view === "ship") renderShip(v, a, q, ok); else renderFoot(v);
-  const hp = view === "ship" ? S : F, mp = view === "ship" ? S.m5 : F.m4, on = haulActive();
+  if (!tradeAvailable()) { tradeOpen = false; tradeRow = null; tradeTab = null; loopPreview = null; loopFocus = null; cargoEdit = null; }   // taken off: back to what contracts alone show
+  const hp = view === "ship" ? S : F, mp = view === "ship" ? S.m5 : F.m4, on = haulActive() || tradeAvailable();
   mp.sec.hidden = on; hp.haul.sec.hidden = !on;
   if (on) renderHaulPanel(hp.haul);
   const mi = snap.missions, lm = !mi ? (connected ? "Waiting for mission data" : "") : LOG_MSG[mi.status] || "";
