@@ -32,6 +32,7 @@
             clip-path:polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 18px), 0 18px); }
   .view { display:flex; gap:8px; flex:1; min-height:0; }
   #stage.dim .view .mod, #stage.dim #rail .scr > :not(.lamp-link) { filter:grayscale(1) brightness(.5); }
+  #stage.dim .view .mod .mod { filter:none; }                              /* a screen set in a plate is dimmed with it, once */
   #stage.dim .view button:not(.keep) { pointer-events:none; }
   #stage.dim .view input { pointer-events:none; }
 
@@ -47,14 +48,14 @@
   .mod:not(.screen):not(#rail) > .scr { background:repeating-linear-gradient(90deg, #FFFFFF06 0 1px, #0000 1px 3px), linear-gradient(170deg, #2B3136, #1B2024 55%, #14181B); box-shadow:inset 0 0 0 1px #0A0D0F, inset 0 2px 0 #FFFFFF12; }
   .mod:not(.screen):not(#rail) > .scr > .mh { border-bottom-color:#0B0E10; box-shadow:0 1px 0 #FFFFFF14; }
   .mod:not(.screen):not(#rail) > .scr > .mh h2 { color:#C9D3D8; text-shadow:0 -1px 0 #000; }
-  .mod:not(.screen):not(#rail) .lbl { color:#A9B6BD; }
+  .mod:not(.screen, .hp):not(#rail) .lbl { color:#A9B6BD; }
   /* what is drawn is a screen: a thick screwed frame, the panel sunk behind its glass */
   .mod.screen { padding:13px; gap:9px; clip-path:none; border-radius:16px; background:repeating-linear-gradient(90deg, #FFFFFF05 0 1px, #0000 1px 3px), linear-gradient(170deg, #424A50, #2A3035 35%, #20262A 75%, #2B3237);
          box-shadow:inset 0 1px 0 #8A949A, inset 1px 0 0 #59626833, inset 0 -1px 0 #0009, inset 0 -2px 0 #59626855, 0 0 0 1px #050607, 0 2px 4px #000; }
   .mod.screen > .screws { inset:3px; z-index:0; --d:10px; }
   .mod.screen > .scr { isolation:isolate; padding:7px 9px 8px; clip-path:none; border-radius:9px; overflow:hidden; background:radial-gradient(ellipse at 50% 35%, #0F2A3A, #081722 60%, #040B11);
          box-shadow:0 0 0 2px #050708, 0 0 0 3px #4A535966, inset 0 0 0 1px #000; }
-  .mod.screen.v > .scr, .mod.screen.hp > .scr, #details .mod.screen > .scr { padding-left:15px; padding-right:15px; }
+  .mod.screen.v > .scr, .hp .mod.screen > .scr, #details .mod.screen > .scr { padding-left:15px; padding-right:15px; }
   .mod.screen.v > .scr { background:radial-gradient(ellipse at 50% 35%, #231A48, #110C26 60%, #080512); }
   .mod.screen > .scr::after, .shields::after { content:""; position:absolute; inset:0; z-index:5; pointer-events:none; border-radius:inherit; box-shadow:inset 0 5px 14px #000D, inset 0 0 26px #0009;
          background:linear-gradient(112deg, #FFFFFF14 0, #FFFFFF07 24%, #0000 24.3%), repeating-linear-gradient(0deg, #0000 0 2px, #00000038 2px 3px); }
@@ -377,14 +378,22 @@
   .cinput:disabled { opacity:.4; }
 
   .hp .scr { gap:8px; }
-  .hp .mh { gap:8px; }
+  /* the plate: keys and a small display on the metal, everything else on the screen under them */
+  .hp > .scr { padding:9px 10px 10px; }
+  .htop { flex:none; display:flex; align-items:center; gap:6px; }
+  .htop .btn.sw { width:128px; } .htop .btn.sw .cap b { font-size:16px; line-height:16px; }
+  .hlcd { flex:1; min-width:0; box-sizing:border-box; height:46px; margin:0 9px; padding:0 14px; display:flex; align-items:center; justify-content:space-between; gap:14px; overflow:hidden; border-radius:6px; color:#8FEFFA;
+          background:linear-gradient(112deg, #FFFFFF1A 0, #FFFFFF08 34%, #0000 34.5%), #050708; box-shadow:inset 0 2px 5px #000, 0 0 0 2px #0A0C0E, 0 0 0 3px #59636A, 0 1px 0 3px #FFFFFF1F; }
+  .hlcd:has(> :not([hidden])), #stage.lamps .hlcd { background:linear-gradient(112deg, #FFFFFF1A 0, #FFFFFF08 34%, #0000 34.5%), radial-gradient(ellipse at 50% 50%, #0C2F3C, #040D13); }
+  .hlcd .num, .hlcd .lbl { color:inherit; text-shadow:0 0 8px #5FF3FF77; }
+  .hp > .scr > .mod.screen { flex:1; min-height:0; }
   .tgl { display:flex; gap:4px; flex:none; }
   .tgl .btn { padding:0 16px; font-size:16px; }
-  .hcnt { display:flex; align-items:baseline; gap:6px; flex:none; margin-left:auto; }
-  .hcnt .num { font-size:28px; color:var(--hi); }
+  .hcnt { display:flex; align-items:baseline; gap:6px; flex:none; }
+  .hcnt .num { font-size:24px; }
   .hcnt .lbl { font-size:16px; }
   .btn.det { padding:0 16px; font-size:16px; }
-  .rsum { flex:0 1 auto; min-width:0; font-size:18px; color:var(--hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rsum { flex:0 1 auto; min-width:0; font-size:22px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .hbody.two > div.rlist { overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
   .hmsg.err { color:var(--amber); }
   .hmsg.alarm:not([hidden]) { display:flex; align-items:center; gap:10px; font-size:22px; font-weight:600; color:var(--red); }
@@ -610,8 +619,8 @@
   .rsum.asum .tot { display:flex; align-items:center; gap:6px; }
   /* LOOPS: a proposal row = its figures, then its stations in order; the pinned layout = HAUL's card and rows */
   .hbody.trade.list5 { gap:5px; }
-  .trow.lrow { min-height:80px; gap:2px; padding:4px 12px; border-left-color:var(--cyan); --lc:var(--cyan); }
-  .lrow .tprofit { font-size:30px; line-height:32px; }
+  .trow.lrow { min-height:72px; gap:1px; padding:1px 12px 2px; border-left-color:var(--cyan); --lc:var(--cyan); }
+  .lrow .tprofit { font-size:28px; line-height:28px; }
   .lrow > .lchain { gap:12px; align-items:center; }
   .lstop { display:flex; align-items:center; gap:6px; min-width:0; flex:1 1 auto; }
   .lstop > .lname { font-size:16px; line-height:18px; color:var(--hi); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
@@ -643,8 +652,6 @@
   .mod.screen > .scr .btn.clear.armed { color:var(--red); box-shadow:inset 0 0 0 2px var(--red); }
   .mod.screen > .scr .arow.unc .btn.qty { color:var(--amber); }
   .mod.screen > .scr .btn.unsure[aria-pressed="true"] .ico { color:#04161B; }   /* amber is lost on the lit key */
-  .hcnt[hidden] ~ .btn.det { margin-left:auto; }   /* TRADE hides the count and route figures: DETAILS stays at the right */
-  .hcnt[hidden] ~ .rsum.lap + .btn.det { margin-left:0; }
 
   #banner { position:absolute; left:0; right:0; top:50%; transform:translateY(-50%); z-index:6; text-align:center;
             font-size:56px; font-weight:600; letter-spacing:.2em; color:var(--amber); text-shadow:0 0 24px #000; pointer-events:none; }
@@ -678,8 +685,8 @@
   @keyframes bootdots { 0% { clip-path:inset(0 100% 0 0); } 16% { clip-path:inset(0 80% 0 0); } 32% { clip-path:inset(0 60% 0 0); } 48% { clip-path:inset(0 40% 0 0); } 64% { clip-path:inset(0 20% 0 0); } 80% { clip-path:inset(0); } }
   #stage.booting .view .bootmsg { display:flex; }
   #stage.booting :is(#view-ship, #view-foot) :is(.mod.screen > .scr, .holoscr > .shields) > :not(.bootmsg) { visibility:hidden; opacity:0; animation:none; }
-  #stage.booting .view .mod.screen, #stage.booting .view .mod:has(.holoscr) { filter:none; }
-  #stage.booting.dim:not(.test) .mod:has(.holoscr) > .scr > :not(.holoscr) { filter:grayscale(1) brightness(.5); }
+  #stage.booting .view .mod.screen, #stage.booting .view .mod:is(:has(.holoscr), .hp) { filter:none; }
+  #stage.booting.dim:not(.test) .mod:is(:has(.holoscr), .hp) > .scr > :not(.holoscr, .mod) { filter:grayscale(1) brightness(.5); }
   /* power-on self-test: every lamp and key lights up, as on a dashboard. The state under it stays the real one. */
   #stage.test .view .mod, #stage.test #rail .scr > :not(.lamp-link) { filter:none; } #stage.test #banner { visibility:hidden; }
   #stage.test button { pointer-events:none; }                              /* what the keys show is not their state */
@@ -2017,18 +2024,17 @@ document.addEventListener("pointerdown", armIdle, true);
 function openContract(id) { hlC = id; armIdle(); render(); }
 function setHaulMode(m) { tradeOpen = false; tradeRow = null; loopPreview = null; loopFocus = null; cargoEdit = null; haulMode = m; try { localStorage.setItem("scfm.haul.mode", m); } catch (e) { /* storage off */ } render(); }
 function mkHaulPanel(root) {
-  const p = mfd(root, "flex", "HAUL", "screen hp"); p.sec.hidden = true;
-  p.title.remove(); p.sub.remove();
-  const tg = el("div", "tgl"), bH = el("button", "btn", "HAUL"), bC = el("button", "btn", "CONTRACTS"), bT = el("button", "btn", "TRADE");
+  const plate = mfd(root, "flex", "", "hp"), p = mfd(plate.body, "", "", "screen"); plate.sec.hidden = true;
+  plate.head.remove(); p.head.remove();
+  const top = el("div", "htop"), lcd = el("div", "hlcd"), bH = sw("HAUL"), bC = sw("CONTRACTS"), bT = sw("TRADE");
   bT.onclick = () => { tradeOpen = true; render(); };
-  [bH, bC, bT].forEach(b => { b.type = "button"; tg.append(b); });
   bH.onclick = () => setHaulMode("haul"); bC.onclick = () => { if (haulMode === "contracts") hlC = null; setHaulMode("contracts"); };
   const cnt = el("div", "hcnt"), cn = el("span", "num"); cnt.append(cn, el("span", "lbl", "ACTIVE"));
-  const det = el("button", "btn det", "DETAILS"); det.type = "button"; det.onclick = openDetails;
+  const det = sw("DETAILS"); det.onclick = openDetails;
   const sum = el("span", "num rsum");
-  const learn = el("span", "lbl", "QT fuel: learning (needs a jump)"); learn.hidden = true;                 // under the header: in it, it would cut the route total
+  const learn = el("span", "lbl", "QT fuel: learning (needs a jump)"); learn.hidden = true;
   learn.style.flex = "none";
-  p.head.append(tg, cnt, sum, det);
+  lcd.append(cnt, sum); top.append(bH, bC, bT, lcd, det); plate.body.prepend(top);
   const hero = mkHero(); hero.word = true;
   const bar = el("div", "hbar"), marks = el("div", "hstops"), hold = el("div", "hload"), msg = el("div", "note"), body = el("div", "hbody");
   msg.style.color = "var(--amber)";
@@ -2039,7 +2045,7 @@ function mkHaulPanel(root) {
   track.append(rKeep, rNeed); route.append(qtIco(24), el("span", "lbl", "QT FUEL"), track, rText); route.hidden = true;
   hold.append(bar, marks);
   p.body.append(hero.row, hold, route, learn, msg, rmsg, body);
-  return { ...p, bH, bC, bT, cnt, hold, cn, sum, learn, rmsg, hero, bar, marks, msg, body, route, rKeep, rNeed, rText, sig: "" };
+  return { sec: plate.sec, bH, bC, bT, cnt, hold, cn, sum, learn, rmsg, hero, bar, marks, msg, body, route, rKeep, rNeed, rText, sig: "" };
 }
 function chips(s, qn) {
   const out = [];

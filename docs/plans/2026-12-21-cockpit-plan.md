@@ -1167,3 +1167,11 @@ speed and altitude tapes, a side profile and an angle display)
   is a placeholder until tuned on dev-mode recordings of real descents.
 - The mock flight comes down from 15 km, too fast then on the path, forgets to brake (PULL UP), then lands on target; `--mock trade` flies a
   station approach wherever the UEX place is a station.
+
+## WP39 — HAUL panel: keys on metal, screen under them (prototype)
+
+- Like the first section (user, 2026-12-23): HAUL, CONTRACTS, TRADE and DETAILS are physical keys on the plate, with the
+  same lamp rule (lit = shown, dark = off, red = not available). The screen takes the rest of the panel, down to the bottom.
+- The active contracts and the route's distance and time (in TRADE: the lap's profit and time, or the ledger's profit
+  and hold) are on a small display of their own beside the keys; dark glass when there is nothing to say.
+- Same on foot.
