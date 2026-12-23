@@ -1011,7 +1011,10 @@ function drawArt(ds) {
 function paintSilhouette() {
   const slug = snap.cargo?.art || null;
   if (slug) { loadHolo(slug); loadArt(slug); }
-  const model = slug && HOLO.get(slug) || null;
+  // the Hull A, B and C have two shapes; the extended one shows from fully out until fully back in
+  const out = /^misc-hull-[abc]$/.test(slug || "") && ["DEPLOYED", "RETRACTING"].includes(vals().transformation) ? slug + "-extended" : null;
+  if (out) loadHolo(out);
+  const model = out && HOLO.get(out) || slug && HOLO.get(slug) || null;
   if (holo.model !== model) { holo.model = model; S.holo.hidden = !model; holoTick(); }
   S.art.style.display = model ? "none" : "";
   let ds = slug ? ART.get(slug) : null;

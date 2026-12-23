@@ -586,8 +586,13 @@ def test_ship_model_is_served_when_it_exists():
     assert status == 200 and ctype == "model/gltf-binary" and body.startswith("glTF")
 
 
+def test_a_known_ship_without_a_model_is_404(monkeypatch):
+    monkeypatch.setattr("scfm.ui.server.MODELS", {"new-ship"})
+    assert get_raw("/static/ships3d/new-ship.glb")[0] == 404
+
+
 @pytest.mark.parametrize("path", [
-    "/static/ships3d/aegs-idris-p.glb",              # a known ship without a model yet
+    "/static/ships3d/anvl-odin.glb",                 # no class maps to it
     "/static/ships3d/nope.glb",
     "/static/ships3d/..%2Fcockpit.glb",
 ])

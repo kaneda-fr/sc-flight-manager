@@ -23,7 +23,7 @@ from scfm.auto_route import AutoRoute
 from scfm.cargo import CargoUnavailable
 from scfm.haul_route import RouteUnavailable, UexDistances
 from scfm.mission import MissionUnavailable
-from scfm.ship_art import SLUGS
+from scfm.ship_art import MODELS, SLUGS
 from scfm.telemetry.actions import ActionUnavailable
 
 STATIC = Path(__file__).parent / "static"
@@ -170,7 +170,7 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
     async def ship_model(request):
         slug = request.match_info["slug"]
         path = STATIC / "ships3d" / f"{slug}.glb"
-        if slug not in SLUGS or not path.is_file():   # most ships have no model: the page draws the outline
+        if slug not in MODELS or not path.is_file():   # no model: the page draws the outline
             raise web.HTTPNotFound()
         return web.FileResponse(path, headers={"Content-Type": "model/gltf-binary"})
 

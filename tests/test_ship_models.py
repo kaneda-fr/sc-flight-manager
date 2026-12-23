@@ -35,3 +35,13 @@ def test_a_damaged_file_is_reported(tmp_path, data):
     path = tmp_path / "crus-c2-hercules.glb"
     path.write_bytes(data)
     assert problems(path)
+
+
+@pytest.mark.parametrize("name, ok", [
+    ("misc-hull-a-extended", True), ("misc-hull-b-extended", True), ("misc-hull-c-extended", True),
+    ("crus-c2-hercules-extended", False),            # this ship has one shape only
+])
+def test_only_the_hull_series_has_an_extended_model(tmp_path, name, ok):
+    path = tmp_path / f"{name}.glb"
+    write_glb(path, CUBE, FACES)
+    assert ("no ship uses this name" not in problems(path)) is ok

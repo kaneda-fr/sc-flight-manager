@@ -4,7 +4,7 @@
   uv run python tools/check_ship_models.py FILE ...   these files
 
 Rules: original low-poly models drawn for this app (nothing from the game files), named like
-the drawing in static/ships; nose towards +Z, up +Y; centred, longest side 1; geometry only.
+the drawing in static/ships (`<slug>-extended` for a Hull A, B or C with its arms out); nose towards +Z, up +Y; centred, longest side 1; geometry only.
 The nose direction and the likeness cannot be checked here: look at the result."""
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT))
 
-from scfm.ship_art import SLUGS  # noqa: E402
+from scfm.ship_art import MODELS as NAMES  # noqa: E402
 
 MODELS = ROOT / "scfm" / "ui" / "static" / "ships3d"
 MAX_BYTES, MAX_TRIANGLES, TOLERANCE = 100_000, 2_000, 0.02
@@ -90,7 +90,7 @@ def read_glb(data: bytes) -> tuple[dict, list[tuple], list[tuple]]:
 
 def problems(path: Path) -> list[str]:
     data = path.read_bytes()
-    out = [] if path.suffix == ".glb" and path.stem in SLUGS else ["no ship uses this name"]
+    out = [] if path.suffix == ".glb" and path.stem in NAMES else ["no ship uses this name"]
     if len(data) > MAX_BYTES:
         out.append(f"{len(data)} bytes, at most {MAX_BYTES}")
     try:
@@ -117,7 +117,7 @@ def main(argv: list[str]) -> int:
         found = problems(path)
         bad += bool(found)
         print(f"{path.name}: {'; '.join(found) or 'ok'}")
-    print(f"{len(files) - bad} of {len(files)} ok; {len(SLUGS)} ships can have a model")
+    print(f"{len(files) - bad} of {len(files)} ok; {len(NAMES)} models can exist")
     return 1 if bad else 0
 
 
