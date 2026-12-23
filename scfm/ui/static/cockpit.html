@@ -186,12 +186,14 @@
   .holoscr.off > .shields, .mod.screen.off > .scr { background:#030506; }
   .holoscr > .shields > *, .mod.screen.v > .scr > * { transition:opacity .25s, visibility 0s; }
   .holoscr.off > .shields > *, .mod.screen.off > .scr > * { opacity:0; visibility:hidden; transition:opacity .25s, visibility 0s .25s; }
-  .holoscr.boot > .shields > *, .mod.screen.boot > .scr > * { animation:boot .7s linear; }
-  .shieldcol > * { transition:opacity .6s; } .shieldcol.spent > * { opacity:.18; }      /* empty in NAV: nothing to read */
+  .holoscr.boot > .shields > :not(.crtline), .mod.screen.boot > .scr > :not(.crtline) { animation:boot .7s linear; }
   /* switched off like a tube: the picture falls into a bright line, the line shrinks to a dot */
-  .crtline { position:absolute; left:12px; right:12px; top:50%; height:3px; margin-top:-1px; z-index:4; border-radius:3px; opacity:0; pointer-events:none; background:#F4EEFF; box-shadow:0 0 8px #E2D2FF, 0 0 22px #C8A6FF; }
-  .mod.screen.crt > .scr > :not(.bootmsg):not(.crtline) { visibility:visible; transition:none; animation:crtfall .2s ease-in both; }
-  .mod.screen.crt > .scr > .crtline { visibility:visible; transition:none; animation:crtline .6s linear both; }
+  .crtline { position:absolute; left:12px; right:12px; top:50%; height:3px; margin-top:-1px; z-index:4; border-radius:3px; opacity:0; pointer-events:none; background:#EFFCFF; box-shadow:0 0 8px #C9F6FF, 0 0 22px #5FF3FF; }
+  .mod.v .crtline { background:#F4EEFF; box-shadow:0 0 8px #E2D2FF, 0 0 22px #C8A6FF; }
+  .mod.screen.crt > .scr, .holoscr.crt > .shields { background:#030506; }
+  :is(.mod.screen.crt > .scr, .holoscr.crt > .shields) > :not(.bootmsg):not(.crtline) { visibility:visible; transition:none; animation:crtfall .2s ease-in both; }
+  :is(.mod.screen.crt > .scr, .holoscr.crt > .shields) > .crtline { visibility:visible; transition:none; animation:crtline .6s linear both; }
+  .mod.screen.retune > .scr > :not(.bootmsg):not(.crtline) { animation:boot .3s linear; }      /* the screen changes page */
   @keyframes crtfall { 0% { opacity:1; transform:none; filter:none; } 90% { opacity:1; transform:scaleY(.02); filter:brightness(2.4); } 100% { opacity:0; transform:scaleY(.01); filter:brightness(3); } }
   @keyframes crtline { 0%, 26% { opacity:0; transform:none; } 32% { opacity:1; transform:none; } 62% { opacity:1; transform:scaleX(.012); } 100% { opacity:0; transform:scaleX(.006); } }
   @keyframes boot { 0%, 18% { opacity:0; } 22% { opacity:.7; } 30% { opacity:.1; } 46% { opacity:.55; } 54% { opacity:.3; } 100% { opacity:1; } }
@@ -683,7 +685,7 @@
   #stage.test button { pointer-events:none; }                              /* what the keys show is not their state */
   #stage.test .view :is(.mod.screen > .scr, .holoscr > .shields) { background:#030506; transition:none; }      /* the screens come on after it */
   #stage.test .view :is(.mod.screen > .scr, .holoscr > .shields) > * { visibility:hidden; opacity:0; animation:none; transition:none; }
-  #stage.wake .view :is(.mod.screen > .scr, .holoscr > .shields) > :not(.bootmsg) { animation:boot .7s linear; }
+  #stage.wake .view :is(.mod.screen > .scr, .holoscr > .shields) > :not(.bootmsg, .crtline) { animation:boot .7s linear; }
   #stage.lamps .sw .bar { background:var(--lit); box-shadow:inset 0 1px 1px #FFFFFF99, 0 0 8px var(--lit), 0 0 16px var(--lit); }
   #stage.lamps .sw .cap { filter:none; } #stage.lamps .sw .cap b { color:#FFF; }
   #stage.lamps .ann .lamp::before { opacity:1; transition-duration:.08s; animation:none; }
@@ -836,7 +838,7 @@ function mfd(parent, width, title, cls = "") {             // module: metal rim 
   if (width === "flex") s.style.flex = "1"; else if (width) s.style.width = width;
   const h = el("div", "mh"), t = el("h2", null, title), r = el("span", "sub");
   h.append(t, r); body.append(h); s.append(body); parent.append(s);
-  if (cls.startsWith("screen")) { s.append(el("i", "screws")); if (parent.id !== "details") body.append(bootMsg()); }
+  if (cls.startsWith("screen")) { s.append(el("i", "screws")); if (parent.id !== "details") body.append(bootMsg(), el("i", "crtline")); }
   return { sec: s, body, head: h, sub: r, title: t };
 }
 function btn(label, action, extra) {
@@ -1513,7 +1515,7 @@ const S = {};
   S.operBtns = OPERATOR.map(([l, , a]) => { const b = sw(l, a); S.oper.append(b); return b; });
   opw.append(opl, S.oper);
   m1.head.remove(); m1.sec.setAttribute("aria-label", "Ship status");
-  const holoscr = S.holoscr = el("div", "holoscr"); holoscr.append(radar, el("i", "screws")); radar.append(bootMsg());
+  const holoscr = S.holoscr = el("div", "holoscr"); holoscr.append(radar, el("i", "screws")); radar.append(bootMsg(), el("i", "crtline"));
   m1.body.append(S.master, holoscr, rings, opw); m1.body.style.gap = "6px";
 
   // MFD-02 POWER CORE, then ROLE
@@ -1689,6 +1691,7 @@ function paintGround() {
   S.m4.title.textContent = on ? "SESSION" : approach ? snap.landing.mode === "station" ? "STATION APPROACH" : snap.landing.phase === "descent" ? "DESCENT" : "LANDING" : "FLIGHT DATA";
   S.fdAir.hidden = on || approach; S.fdLanding.hidden = !approach; S.fdGround.hidden = !on;
   S.m4.sub.textContent = on ? "LANDED" : "";
+  retune(S.m4.sec, S.m4.title.textContent, approach && snap.landing.pull_up);
   paintLanding();
   if (!on) return;
   const f = snap.flight_log, since = num(f.landed_for_s) ? f.landed_for_s + (Date.now() - flAt) / 1000 : null;
@@ -1807,7 +1810,7 @@ function mkQuantum(parent) {                        // QT fuel is not here: it i
   const engage = btn("ENGAGE", null, "qtb engage"); engage.onclick = () => trigger(engage, "v_toggle_qdrive_engagement");
   const guard = el("div", "qguard"); guard.append(el("i", "tape"), el("i", "screws"), engage);
   const maint = el("div", "maint");
-  m.body.append(dest, st, bars, unl, maint, el("i", "crtline")); m.sec.append(guard);              // the key is hardware: under the screen, not on it
+  m.body.append(dest, st, bars, unl, maint); m.sec.append(guard);              // the key is hardware: under the screen, not on it
   return { sec: m.sec, title: m.title, maint, pill, dv, eta, dist, pc, tb, spool, cal, unl, engage, guard };
 }
 
@@ -3096,6 +3099,9 @@ function render() {
   const qn = qtName();
   if (qn && qn !== lastQt) focusManual = null;   // a new quantum target returns to automatic focus
   if (qn) lastQt = qn;
+  if (falling && !ok) return;
+  if (ok) wasLive = true;
+  else if (wasLive && connected && link !== "auth_required") { wasLive = false; if (allScreensOff()) return; }
   $("stage").classList.toggle("dim", !ok);
   // no telemetry from the game: the screens say so. A lost app: the link lamp in the top bar. Only a wanted passphrase,
   // which needs an action, has the banner.
@@ -3150,6 +3156,8 @@ function paintHullHit(v, ok) {
     for (const n of [S.hull, S.art]) if (n.animate) n.animate([{ filter: "sepia(1) saturate(7) hue-rotate(-35deg) brightness(1.7)" }, { filter: "none" }], { duration: 900, easing: "ease-out" });   // no 3D model: the outline
   } else if (x > hullHit.ref) hullHit.ref = x;          // repaired
 }
+const NAV_DARK = 10000;                    // ms in NAV after which the shield screen is dark whatever is left
+let navSince = 0;
 function renderShip(v, a, q, ok) {
   MASTER.forEach(([, value, action], i) => paint(S.masterBtns[i], { pressed: v.master_mode == null ? null : v.master_mode === value,
     enabled: canPress(action), label: action ? undefined : "Stealth master mode (read only)" }));
@@ -3167,10 +3175,12 @@ function renderShip(v, a, q, ok) {
     p.setAttribute("d", arcD(106, S.faceR, mid - 42 * x, mid + 42 * x)); p.setAttribute("stroke", col); glow(p, col + "99");
   });
   paintHits(v, faces, ok); paintHullHit(v, ok); paintBubble(faces);
-  screenPower(S.holoscr, ok && (isOff("power_powerplants") || isOff("power_shield_generators")));
+  // NAV takes the shields down: the screen shows them drain, then goes dark. A ship that keeps some charge gets NAV_DARK
+  navSince = !ok || !held ? 0 : navSince || performance.now();
+  const drained = faces.length === 4 && [...faces, v.shield_level].every(x => pct(x) === 0);
+  screenPower(S.holoscr, ok && (held && (drained || performance.now() - navSince > NAV_DARK) || isOff("power_powerplants") || isOff("power_shield_generators")));
   S.shieldVals.forEach((n, i) => { show(n, "shield_faces", faces.length === 4 ? pct(faces[i]) : null, "%"); n.style.color = faces.length !== 4 ? "" : shade(faces[i]); });
   show(S.shieldTotal, "shield_level", pct(v.shield_level), "%"); S.shieldTotal.style.color = pct(v.shield_level) === 0 ? shade(0) : "";
-  S.shieldTotal.closest(".shieldcol").classList.toggle("spent", ok && held && faces.length === 4 && [...faces, v.shield_level].every(x => pct(x) === 0));
   const need = nextLegNeed();
   S.gauges.forEach(g => {
     const x = v[g.k] ?? null, leg = g.k === "quantum_fuel" && num(x) ? need : null;
@@ -3263,14 +3273,33 @@ function paintLeds(l) {
   });
 }
 // A screen goes dark only when the game says its system is off: unknown, unsupported or disconnected is not off.
-function screenPower(node, off, crt) {
+function screenPower(node, off) {
   if (node.classList.contains("off") === off) return;
-  const seen = node.offsetWidth && !$("stage").matches(".booting, .test") && !matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const seen = screenSeen(node);
   node.classList.toggle("off", off); node.classList.toggle("boot", !off); node.classList.remove("crt");
-  if (!crt || !off || !seen) return;
-  const scr = node.querySelector(".scr"), mid = scr.clientHeight / 2;          // every part falls to the middle of the screen
+  if (off && seen) tubeOff(node);
+}
+const screenSeen = node => node.offsetWidth && !$("stage").matches(".booting, .test") && !matchMedia("(prefers-reduced-motion:reduce)").matches;
+function tubeOff(node) {                      // like an old tube: the picture falls into a line, the line into a dot
+  const scr = node.querySelector(node.matches(".holoscr") ? ".shields" : ".scr"), mid = scr.clientHeight / 2;          // every part falls to the middle of the screen
   for (const n of scr.children) if (!n.matches(".bootmsg, .crtline")) n.style.transformOrigin = `50% ${mid - n.offsetTop}px`;
   node.classList.add("crt"); clearTimeout(node.crtEnd); node.crtEnd = setTimeout(() => node.classList.remove("crt"), 620);
+}
+// The game has gone: every lit screen switches off first, with its last picture, then BOOTING UP shows.
+let wasLive = false, falling = false;
+function allScreensOff() {
+  const lit = [...document.querySelectorAll(".view .mod.screen, .view .holoscr")].filter(n => !n.classList.contains("off") && screenSeen(n));
+  if (!lit.length) return false;
+  lit.forEach(tubeOff); falling = true;
+  setTimeout(() => { falling = false; render(); }, 600);      // before the end of the effect: the old picture must not come back
+  return true;
+}
+let retuned = 0;
+function retune(sec, page, alarm) {           // another page on the same screen: a short flicker, never in front of an alarm
+  const changed = sec.dataset.page && sec.dataset.page !== page; sec.dataset.page = page;
+  if (alarm) return sec.classList.remove("retune");
+  if (!changed || !screenSeen(sec) || $("stage").matches(".wake")) return;
+  sec.classList.add("retune"); clearTimeout(retuned); retuned = setTimeout(() => sec.classList.remove("retune"), 320);
 }
 const isOff = k => vals()[k] === false && !isNA(k);
 function renderQuantum(q, ok) {
@@ -3280,7 +3309,9 @@ function renderQuantum(q, ok) {
   // landed, the screen shows the maintenance list instead: it stays lit whatever the drive does.
   // jumps are made in NAV: in SCM the screen has nothing to say, unless the drive is still at work
   const scm = !isNA("master_mode") && vals().master_mode === "SCM" && st !== "ALIGNING" && st !== "TRAVELING";
-  screenPower(Q.sec, ok && !isLanded() && (st === "OFF" || scm || isOff("power_powerplants")), true);
+  // In NAV it stays lit even when the drive says OFF: that may only mean that it is idle
+  const nav = !isNA("master_mode") && vals().master_mode === "NAVIGATION";
+  screenPower(Q.sec, ok && !isLanded() && (st === "OFF" && !nav || scm || isOff("power_powerplants")));
   Q.pill.textContent = q.status === "unsupported" ? "n/a" : states[st] || "—";
   Q.pill.style.color = { ALIGNING: COL.amber, TRAVELING: COL.violet }[st] || "var(--dim)";
   Q.pill.classList.toggle("flash", st === "ALIGNING");

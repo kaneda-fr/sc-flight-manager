@@ -1075,9 +1075,17 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
   All the others, the gauges and the lamps stay as they are.
 - The holo view is dark when the shield generators are off, QUANTUM DRIVE when the drive reports OFF, and both when the
   power plant is off. The frame and the keys stay lit. Coming back, the screen flickers on in 0.7 s.
-- QUANTUM DRIVE is also dark in SCM and lit in NAV (user, 2026-12-23), since jumps are made in NAV. A drive that is still
+- QUANTUM DRIVE is also dark in SCM and lit in NAV (user, 2026-12-23), since jumps are made in NAV. In NAV a drive that
+  reports OFF keeps it lit: OFF may only mean idle (not verified in game); only the power plant turns it off there. A drive that is still
   ALIGNING or TRAVELING keeps it lit in SCM; a cooldown does not. It switches off like an old tube, in 0.6 s: the picture
-  falls into a bright line that shrinks to a dot. It comes back with the same flicker as the holo view, which keeps its fade.
+  falls into a bright line that shrinks to a dot. It comes back with the same flicker as the holo view,
+  which switches off the same way (user, 2026-12-23).
+- When the game goes, every lit screen switches off like that with its last picture, then shows BOOTING UP. When the middle
+  screen changes page (FLIGHT DATA, DESCENT, LANDING, ...) it flickers for 0.3 s, never in front of PULL UP. None of this
+  with reduced motion.
+- The holo view is dark in NAV (user, 2026-12-23), the mirror of QUANTUM DRIVE in SCM: it shows the shields drain to 0,
+  then switches off, after 10 s at most if the ship keeps some charge. Back in SCM it comes on and shows them charge.
+  Hull hits are therefore not seen in NAV.
 - Unknown, unsupported or disconnected is not off: the screen stays on.
 
 ## WP37 — power-on self-test (prototype)
