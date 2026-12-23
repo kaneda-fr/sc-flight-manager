@@ -1,0 +1,285 @@
+"""The debug port: its own app and listener, read only (design doc §11.1).
+
+GET routes only, and no callback that could press a key or change a setting is given to it.
+Every request needs a private or loopback peer, no Origin header (no browser page may use
+it) and the bearer token. Plain HTTP, as Node's inspector is: the data is redacted."""
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import hmac
+import importlib.metadata
+import ipaddress
+import json
+import os
+import platform
+import stat
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from aiohttp import web
+
+from scfm.dev.tap import KINDS, RINGS, DevTap
+from scfm.dev.token import read_token
+from scfm.telemetry.session import NAME_RE, read_header, recordings
+
+PORT = 9242
+MAX_STREAMS = 4
+MAX_LIMIT = 10_000
+MAX_GREP = 200
+KEEPALIVE = 5.0             # s of silence before a stream comment (finds a gone client)
+# called with the bound port once known (port 0)
+ON_BOUND = web.AppKey("on_bound", Callable)
+
+
+def allowed_peer(host: str | None) -> bool:
+    """Loopback or private network addresses only."""
+    try:
+        ip = ipaddress.ip_address((host or "").split("%")[0])
+    except ValueError:
+        return False
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return ip.is_loopback or ip.is_private
+
+
+def _app_version() -> str:
+    try:
+        return importlib.metadata.version("sc-flight-manager")
+    except importlib.metadata.PackageNotFoundError:
+        return "unknown"
+
+
+def _bad(text: str):
+    raise web.HTTPBadRequest(text=text)
+
+
+def _query(request, default_kinds) -> tuple[set[str], str]:
+    raw = request.query.get("kind")
+    kinds = set(raw.split(",")) if raw else set(default_kinds)
+    if not kinds <= set(KINDS):
+        _bad(f"kind must be among {', '.join(KINDS)}")
+    grep = request.query.get("grep", "")
+    if len(grep) > MAX_GREP:
+        _bad("grep is too long")
+    return kinds, grep
+
+
+def _listing(directory: Path) -> list[dict]:
+    out = []
+    for path in recordings(directory):
+        try:
+            st = path.lstat()
+        except OSError:
+            continue
+        if stat.S_ISREG(st.st_mode):
+            out.append({"name": path.name, "size": st.st_size,
+                        "date": dt.datetime.fromtimestamp(st.st_mtime, dt.timezone.utc)
+                        .isoformat(timespec="seconds")})
+    return out
+
+
+def _inspect(path: Path) -> int:
+    """The size to send. Raises the HTTP refusal. Blocking."""
+    try:
+        st = path.lstat()
+        if not stat.S_ISREG(st.st_mode):        # a link could point anywhere
+            raise web.HTTPNotFound()
+    except OSError:
+        raise web.HTTPNotFound() from None
+    try:
+        header = read_header(path)
+    except Exception:  # noqa: BLE001 - unreadable: not something to hand out
+        header = None
+    if not header or header.get("redacted") is not True:
+        raise web.HTTPForbidden(text="recorded before redaction existed: not served")
+    return st.st_size
+
+
+def make_dev_app(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: str,
+                 port: int = PORT, recording_dropped: Callable[[], int] = lambda: 0,
+                 peer_allowed: Callable[[str | None], bool] = allowed_peer) -> web.Application:
+    directory, token_file = Path(directory), Path(token_file)
+    started = time.monotonic()
+    listening = port
+
+    def publish() -> None:
+        hub.publish(dev={"port": listening, "clients": len(tap.streams)})
+
+    async def token_is(sent: str) -> bool:
+        token = await asyncio.to_thread(read_token, token_file)
+        return token is not None and hmac.compare_digest(
+            sent.encode("utf-8", "surrogateescape"), f"Bearer {token}".encode())
+
+    @web.middleware
+    async def guard(request, handler):
+        peer = request.transport.get_extra_info("peername") if request.transport else None
+        if not peer_allowed(peer[0] if peer else None):
+            raise web.HTTPForbidden(text="local network only")
+        if "Origin" in request.headers:
+            raise web.HTTPForbidden(text="not for web pages")
+        if not await token_is(request.headers.get("Authorization", "")):
+            raise web.HTTPUnauthorized(text="send Authorization: Bearer <token>")
+        return await handler(request)
+
+    async def info(_request):
+        snap = hub.snapshot()
+        schema = snap.get("schema") or {}
+        return web.json_response(tap.redactor.tree({
+            "app_version": _app_version(), "os": platform.platform(), "mode": mode,
+            "link": snap.get("link"), "uptime_s": int(time.monotonic() - started),
+            "game": {k: schema.get(k) for k in ("version", "channel", "fingerprint")},
+            "recording": snap.get("recording"),
+            "drops": {"recording": recording_dropped(), "streams": tap.dropped}}))
+
+    async def snapshot(_request):
+        return web.json_response(tap.redactor.snapshot(hub.snapshot()))
+
+    async def schema(_request):
+        status = hub.snapshot().get("schema") or {}
+        out = {"checks": status.get("checks", [])}
+        if "error" in status:
+            out["error"] = status["error"]
+        return web.json_response(tap.redactor.tree(out))
+
+    async def actions(_request):
+        return web.json_response({"status": tap.actions_status, "actions": sorted(tap.actions)})
+
+    async def recent(request):
+        kinds, grep = _query(request, RINGS)
+        try:
+            limit = int(request.query.get("limit", "100"))
+        except ValueError:
+            _bad("limit must be a number")
+        if not 1 <= limit <= MAX_LIMIT:
+            _bad(f"limit must be 1..{MAX_LIMIT}")
+        items = [item for kind in RINGS if kind in kinds for item in tap.ring(kind)]
+        if "state" in kinds:
+            items.append(("state", time.time(), hub.snapshot()))
+        found = await asyncio.to_thread(tap.recent, items, grep, limit)
+        return web.json_response({"items": found})
+
+    async def forward_state(sub) -> None:
+        queue = hub.subscribe()
+        try:
+            while True:
+                snap = await queue.get()
+                tap.offer(sub, ("state", time.time(), snap))
+        finally:
+            hub.unsubscribe(queue)
+
+    async def stream(request):
+        kinds, grep = _query(request, KINDS)
+        hz = None
+        if "hz" in request.query:
+            try:
+                hz = float(request.query["hz"])
+            except ValueError:
+                _bad("hz must be a number")
+            if not 0 < hz <= 1000:
+                _bad("hz must be above 0 and at most 1000")
+        if len(tap.streams) >= MAX_STREAMS:
+            raise web.HTTPTooManyRequests(text=f"at most {MAX_STREAMS} streams")
+        sub = tap.subscribe(kinds, hz)
+        states = None
+        try:
+            resp = web.StreamResponse(headers={"Content-Type": "text/event-stream",
+                                               "Cache-Control": "no-cache"})
+            await resp.prepare(request)
+            publish()
+            if "state" in kinds:
+                states = asyncio.create_task(forward_state(sub))
+            checked = written = time.monotonic()
+            while True:
+                try:
+                    item = await asyncio.wait_for(sub.queue.get(), 0.5)
+                except TimeoutError:
+                    item = False
+                if item is None or request.transport is None or request.transport.is_closing():
+                    break
+                now = time.monotonic()
+                if now - checked >= KEEPALIVE:          # a revoked token ends the stream
+                    checked = now
+                    if not await token_is(request.headers.get("Authorization", "")):
+                        break
+                if item:
+                    record = tap.record(item)
+                    if tap.matches(record, grep):
+                        await resp.write(f"data: {json.dumps(record)}\n\n".encode())
+                        written = now
+                elif now - written >= KEEPALIVE:
+                    await resp.write(b": keepalive\n\n")
+                    written = now
+        except (ConnectionResetError, asyncio.CancelledError):
+            pass
+        finally:
+            if states is not None:
+                states.cancel()
+            tap.unsubscribe(sub)
+            publish()
+        return resp
+
+    async def listing(_request):
+        return web.json_response({"files": await asyncio.to_thread(_listing, directory)})
+
+    async def download(request):
+        name = request.match_info["name"]
+        if not NAME_RE.fullmatch(name):              # never a path built from unchecked input
+            raise web.HTTPNotFound()
+        path = directory / name
+        left = await asyncio.to_thread(_inspect, path)
+        fh = await asyncio.to_thread(open, path, "rb")
+        try:
+            resp = web.StreamResponse(headers={"Content-Type": "application/octet-stream"})
+            resp.content_length = left
+            await resp.prepare(request)
+            while left:
+                chunk = await asyncio.to_thread(fh.read, min(left, 1 << 20))
+                if not chunk:
+                    break
+                left -= len(chunk)
+                await resp.write(chunk)
+            return resp
+        finally:
+            fh.close()
+
+    async def end_streams(_app):
+        tap.close()
+
+    app = web.Application(middlewares=[guard])
+    routes = {"info": info, "snapshot": snapshot, "schema": schema, "actions": actions,
+              "recent": recent, "stream": stream, "recordings": listing,
+              "recordings/{name}": download}
+    app.add_routes([web.get(f"/dev/{path}", handler, allow_head=False)
+                    for path, handler in routes.items()])
+    app.on_shutdown.append(end_streams)
+    def on_bound(number: int) -> None:
+        nonlocal listening
+        listening = number
+        publish()
+
+    app[ON_BOUND] = on_bound
+    publish()
+    return app
+
+
+async def serve_dev(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: str,
+                    port: int = PORT, host: str = "0.0.0.0",
+                    recording_dropped: Callable[[], int] = lambda: 0
+                    ) -> tuple[web.AppRunner, int]:
+    """Listen on the network (port 0 picks a free one). Returns (runner, port)."""
+    app = make_dev_app(tap, hub, token_file, directory, mode=mode, port=port,
+                       recording_dropped=recording_dropped)
+    runner = web.AppRunner(app, access_log=None, handler_cancellation=True)
+    await runner.setup()
+    site = web.TCPSite(runner, host, port,
+                       reuse_address=True if os.name == "posix" else None)
+    try:
+        await site.start()
+    except OSError:
+        await runner.cleanup()
+        hub.publish(dev=None)
+        raise
+    bound = site._server.sockets[0].getsockname()[1]
+    app[ON_BOUND](bound)
+    return runner, bound

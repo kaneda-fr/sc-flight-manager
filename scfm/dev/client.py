@@ -1,0 +1,204 @@
+"""`python -m scfm.dev`: ask a running `scfm --dev` what is happening. JSON lines on stdout.
+
+  python -m scfm.dev connect HOST[:PORT]    ask for the token once, save both
+  python -m scfm.dev info | snapshot | schema | actions | recordings
+  python -m scfm.dev recent [--kind K] [--grep TEXT] [--limit N]
+  python -m scfm.dev tail [--kind K] [--grep TEXT] [--hz N]
+  python -m scfm.dev pull NAME              download a recording into ~/.cache/scfm/remote/
+
+K is frame, gamelog, app or state (several: comma separated). --host HOST[:PORT] replaces the
+saved one; the saved token is only ever sent to the saved host."""
+from __future__ import annotations
+
+import argparse
+import getpass
+import http.client
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+from urllib.parse import urlencode
+
+from scfm.dev.server import PORT
+from scfm.telemetry.session import NAME_RE
+
+
+class ClientError(Exception):
+    pass
+
+
+def config_path() -> Path:
+    return Path.home() / ".config" / "scfm" / "dev.json"
+
+
+def remote_dir() -> Path:
+    return Path.home() / ".cache" / "scfm" / "remote"
+
+
+def parse_host(text: str) -> tuple[str, int]:
+    """HOST, HOST:PORT, [IPv6]:PORT or a bare IPv6 address."""
+    host, port = text, ""
+    if text.startswith("["):
+        host, _, rest = text[1:].partition("]")
+        port = rest.removeprefix(":")
+    elif text.count(":") == 1:
+        host, port = text.split(":")
+    try:
+        number = int(port) if port else PORT
+    except ValueError:
+        raise ClientError(f"bad port in {text!r}") from None
+    if not host or not 0 < number < 65536:
+        raise ClientError(f"bad host {text!r}")
+    return host, number
+
+
+def _saved() -> dict | None:
+    try:
+        return json.loads(config_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def save(host: str, port: int, token: str) -> None:
+    path = config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump({"host": host, "port": port, "token": token}, fh)
+    try:
+        os.chmod(path, 0o600)       # it may have existed with another mode
+    except OSError:
+        pass
+
+
+def credentials(host_arg: str | None) -> tuple[str, int, str]:
+    saved = _saved()
+    if host_arg is None:
+        if not saved:
+            raise ClientError("no host saved: run `python -m scfm.dev connect HOST` first, "
+                              "or pass --host")
+        return saved["host"], saved["port"], saved["token"]
+    host, port = parse_host(host_arg)
+    if saved and (saved["host"], saved["port"]) == (host, port):
+        return host, port, saved["token"]
+    return host, port, getpass.getpass("Token: ").strip()
+
+
+class Api:
+    """GET only, straight to the host: no proxy and no redirect can take the token elsewhere."""
+
+    def __init__(self, host: str, port: int, token: str) -> None:
+        self.host, self.port, self.token = host, port, token
+
+    def open(self, path: str, query: dict | None = None, timeout: float = 30.0):
+        query = {k: v for k, v in (query or {}).items() if v is not None}
+        url = path + (f"?{urlencode(query)}" if query else "")
+        conn = http.client.HTTPConnection(self.host, self.port, timeout=timeout)
+        try:
+            conn.request("GET", url, headers={"Authorization": f"Bearer {self.token}"})
+            resp = conn.getresponse()
+            if resp.status != 200:
+                text = resp.read(500).decode("utf-8", "replace")
+                raise ClientError(f"{resp.status} {resp.reason}: {text}")
+        except UnicodeEncodeError:
+            raise ClientError("the token has characters a token never has") from None
+        return resp
+
+    def get(self, path: str, query: dict | None = None):
+        with self.open(path, query) as resp:
+            return json.loads(resp.read())
+
+
+def _print(value) -> None:
+    print(json.dumps(value), flush=True)
+
+
+def pull(api: Api, name: str) -> Path:
+    folder = remote_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / name
+    with api.open(f"/dev/recordings/{name}") as resp:
+        expected = int(resp.headers["Content-Length"])
+        with tempfile.NamedTemporaryFile(dir=folder, suffix=".part", delete=False) as out:
+            try:
+                got = 0
+                while chunk := resp.read(1 << 20):
+                    out.write(chunk)
+                    got += len(chunk)
+                if got != expected:
+                    raise ClientError(f"download cut short: {got} of {expected} bytes")
+            except BaseException:
+                out.close()
+                os.unlink(out.name)
+                raise
+    os.replace(out.name, target)
+    return target
+
+
+def run(args) -> None:
+    command = args.command
+    if command == "pull" and not NAME_RE.fullmatch(args.name):
+        raise ClientError(f"{args.name!r} is not a recording name")
+    if command == "connect":
+        host, port = parse_host(args.target)
+        token = getpass.getpass("Token: ").strip()
+        Api(host, port, token).get("/dev/info")          # nothing is saved if this fails
+        save(host, port, token)
+        _print({"connected": f"{host}:{port}", "saved": str(config_path())})
+        return
+    api = Api(*credentials(getattr(args, "host", None)))
+    if command in ("info", "snapshot", "actions"):
+        _print(api.get(f"/dev/{command}"))
+    elif command == "schema":
+        answer = api.get("/dev/schema")
+        for line in answer["checks"] or [answer]:
+            _print(line)
+    elif command == "recordings":
+        for entry in api.get("/dev/recordings")["files"]:
+            _print(entry)
+    elif command == "recent":
+        query = {"kind": args.kind, "grep": args.grep, "limit": args.limit}
+        for record in api.get("/dev/recent", query)["items"]:
+            _print(record)
+    elif command == "tail":
+        query = {"kind": args.kind, "grep": args.grep, "hz": args.hz}
+        with api.open("/dev/stream", query) as resp:
+            for raw in resp:
+                if raw.startswith(b"data: "):
+                    print(raw[6:].decode("utf-8").rstrip("\n"), flush=True)
+        print("stream ended", file=sys.stderr)
+    elif command == "pull":
+        path = pull(api, args.name)
+        _print({"saved": str(path), "size": path.stat().st_size})
+
+
+def main(argv=None) -> int:
+    host = argparse.ArgumentParser(add_help=False)
+    host.add_argument("--host", default=argparse.SUPPRESS, metavar="HOST[:PORT]")
+    p = argparse.ArgumentParser(prog="python -m scfm.dev", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter,
+                                parents=[host])
+    sub = p.add_subparsers(dest="command", required=True)
+    sub.add_parser("connect").add_argument("target", metavar="HOST[:PORT]")
+    for name in ("info", "snapshot", "schema", "actions", "recordings"):
+        sub.add_parser(name, parents=[host])
+    for name in ("recent", "tail"):
+        s = sub.add_parser(name, parents=[host])
+        s.add_argument("--kind")
+        s.add_argument("--grep")
+        s.add_argument("--limit" if name == "recent" else "--hz",
+                       type=int if name == "recent" else float)
+    sub.add_parser("pull", parents=[host]).add_argument("name", metavar="NAME")
+    args = p.parse_args(argv)
+    try:
+        run(args)
+    except KeyboardInterrupt:
+        return 0
+    except BrokenPipeError:             # piped into `head`
+        sys.stdout = open(os.devnull, "w")
+        return 0
+    except (ClientError, OSError, ValueError, http.client.HTTPException) as e:
+        print(f"scfm.dev: {e}", file=sys.stderr)
+        return 1
+    return 0

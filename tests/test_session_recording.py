@@ -150,18 +150,25 @@ def test_gamelog_before_live_seeds_the_session(tmp_path):
     assert lines(tmp_path / "recordings" / name)[1] == {"t": 0.0, "gamelog": "accepted Player[-]"}
 
 
-def test_keeps_the_ten_newest(tmp_path):
+def test_small_recordings_are_all_kept(tmp_path):
     d = tmp_path / "recordings"
     d.mkdir()
     for i in range(12):
         (d / f"202601{i:02d}-000000.jsonl.gz").write_bytes(b"x")
-    (d / "notes.txt").write_text("keep")
     m = manager(tmp_path, now=lambda: T0)
     m.on_link("live")
     m.close()
-    names = sorted(p.name for p in d.glob("*.jsonl.gz"))
-    assert len(names) == 10 and "20261221-203000.jsonl.gz" in names
-    assert "20260100-000000.jsonl.gz" not in names and "20260101-000000.jsonl.gz" not in names and (d / "notes.txt").exists()
+    assert len(list(d.glob("*.jsonl.gz"))) == 13     # only the total size limit prunes
+
+
+def test_two_sessions_within_one_second_get_two_files(tmp_path):
+    m = manager(tmp_path, now=lambda: T0)
+    for _ in range(2):
+        m.on_link("live")
+        m.frame(resp())
+        m.close()
+    assert sorted(os.listdir(tmp_path / "recordings")) == [
+        "20261221-203000-2.jsonl.gz", "20261221-203000.jsonl.gz"]
 
 
 def test_size_cap_stops_growth(tmp_path):

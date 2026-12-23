@@ -8,8 +8,10 @@ import pytest
 
 from gamelog_fixtures import M1, accepted
 from scfm.core import Core
+from scfm.telemetry.redact import Redactor
 from scfm.trade.log_watch import TradeLog
 from scfm.ui.server import StatusHub
+from test_trade_log_events import BUY, REFUSAL, SELL
 
 GUID = "1a2b3c4d-0000-4000-8000-abcdefabcdef"
 T0 = dt.datetime(2030, 1, 2, 3, 0, 0, tzinfo=dt.UTC)
@@ -250,8 +252,8 @@ class Recording:
     def __init__(self):
         self.lines = []
 
-    def gamelog(self, line):
-        self.lines.append(line)
+    def gamelog_batch(self, pairs):
+        self.lines += pairs
 
     def gamelog_reset(self):
         pass
@@ -284,10 +286,19 @@ def test_core_passes_only_live_lines_and_resets(tmp_path):
         f.write("\n".join([buy(), accepted(2, M1, "Haul A"), refused()]) + "\n")
     asyncio.run(core.poll_missions())
     assert listener.lines == [buy(), accepted(2, M1, "Haul A"), refused()]
-    assert recording.lines == [accepted(2, M1, "Haul A")]   # trade lines are never recorded
+    # every line goes to the recording, which redacts it; True marks the mission lines
+    assert recording.lines == [(buy(1), False), (buy(), False), (accepted(2, M1, "Haul A"), True),
+                               (refused(), False)]
     path.write_text("x\n")                      # the game restarted
     asyncio.run(core.poll_missions())
     assert listener.resets == seen + 1 and len(listener.lines) == 3
+
+
+@pytest.mark.parametrize("line", [BUY, SELL, REFUSAL])
+def test_a_recorded_trade_line_has_no_player_id(line):
+    text = Redactor().text(line)
+    assert "777000111" not in text and "playerId[-]" in text
+    assert "resourceGUID" not in line or GUID in text      # what the parser needs is kept
 
 
 def test_a_failing_listener_does_not_disturb_the_core(tmp_path):

@@ -18,6 +18,8 @@ uv run pytest              # all tests; must pass before any commit
 uv run pytest tests/test_vkb_protocol.py -q   # one file
 uv run scfm                # on macOS: mock mode (synthetic telemetry; --no-mock to disable)
 uv run scfm --headless     # status page only, works on macOS/Linux
+uv run scfm --headless --dev   # plus the read-only debug port on the network
+uv run python -m scfm.dev      # its client (connect HOST, info, tail, pull ...)
 ```
 
 Python 3.12, managed with uv. Add dependencies with `uv add`, never by hand-editing the lock.
@@ -39,6 +41,11 @@ Python 3.12, managed with uv. Add dependencies with `uv add`, never by hand-edit
   Unverified facts stay marked as unverified until `tools/discover_vkb.py` confirms them.
 - **The status server stays loopback-only.** Keep the Host-header check in
   `scfm/ui/server.py`; never bind to anything but 127.0.0.1.
+- **One exception, requested by the user: the dev port** (`scfm/dev/`, design doc §11.4). Off
+  unless `--dev`; GET routes only; a token is required; private or loopback peers only; no
+  `Origin`. Never give it a callback that acts (game action, passphrase, settings).
+- **Redact before storing or serving.** Game.log lines, frames and app log records go through
+  `scfm/telemetry/redact.py`. A new way out of the app must use it.
 - **The core never blocks the event loop.** Blocking work (file probe, HID, process scan)
   goes through `asyncio.to_thread`.
 - `webview.start()` must own the main thread; the asyncio core runs on its own thread.
@@ -63,6 +70,7 @@ scfm/schema/      locate exe, probe embedded schema, load pool, verify, diff
 scfm/mock/        mock mode: hand-built schema, generated session, no-op actions
 scfm/vkb/         LED report encoder, inventory (ids, PIDs, buttons), HID devices
 scfm/ui/          aiohttp status server, status page, tray + window shell
+scfm/dev/         dev mode: debug port (server, rings, token) and its client
 scfm/preflight.py launch checks with a per-exe cache
 scfm/supervisor.py  re-check loop (5 s), publishes to the status hub
 tools/            discover_vkb.py (hardware discovery), dump_schema.py

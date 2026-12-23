@@ -632,6 +632,7 @@
     <div id="view-foot" class="view" hidden></div>
     <div id="details" class="view" hidden></div>
   </div>
+  <div id="devmark" title="the debug port is open" style="position:absolute;top:0;right:60px;z-index:9;font:600 14px/16px system-ui,sans-serif;color:var(--amber)" hidden>DEV</div>
   <div id="banner" role="status">Waiting for game</div>
   <div id="toast" role="status" aria-live="polite" hidden></div>
 </div>
@@ -2800,6 +2801,7 @@ function render() {
   if (qn) lastQt = qn;
   $("stage").classList.toggle("dim", !ok);
   $("banner").hidden = ok;
+  $("devmark").hidden = !snap.dev;
   const [bt, bs] = BANNERS[link] || BANNERS.down;
   if (!ok) $("banner").replaceChildren(bt, ...(bs ? [el("small", null, bs)] : []));
   $("view-ship").hidden = view !== "ship"; $("view-foot").hidden = view !== "on_foot";

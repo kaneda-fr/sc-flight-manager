@@ -146,9 +146,11 @@ stops list is a log of the objectives the HUD showed, not the contract's real ro
 
 While the game's telemetry is live, the app records the session to
 `<cache>/recordings/<UTC yyyymmdd-hhmmss>.jsonl.gz` (cache is `%LOCALAPPDATA%\scfm` on Windows,
-`~/.cache/scfm` elsewhere). One file per live session, the 10 newest kept, each capped at 200 MB.
-A file holds the frames, the mission-related Game.log lines (player names and ids redacted) and the
-game's telemetry schema, so it replays on a machine without the game:
+`~/.cache/scfm` elsewhere). Every frame and every Game.log line is kept. A file closes at 100 MB
+(compressed) and the next opens; all recordings together stay under 5 GB (`--record-limit-gb`),
+the oldest deleted first. Each file holds the game's telemetry schema, so it replays on a machine
+without the game. Handles, ids, Windows user names and IP addresses are redacted; **names of other
+players can still appear in free text** (chat, notifications).
 
 ```
 uv run scfm --replay path/to/20261221-203000.jsonl.gz            # no game, no --exe
@@ -162,6 +164,26 @@ Older recordings without the embedded schema (version 1) still need `--exe`.
 
 Recordings contain the game's telemetry schema and your session data. They are git-ignored
 (`recordings/`, `*.jsonl.gz`); do not commit them or share them publicly.
+
+## Dev mode (read the app from another machine)
+
+On the gaming PC, start the app with `--dev`. It opens a read-only port (9242, `--dev-port`) on
+the home network and prints a token. Windows may ask to allow it through the firewall (private
+networks only). On the other machine, from this repo:
+
+```
+uv run python -m scfm.dev connect 192.168.1.20     # asks for the token once, saves it (0600)
+uv run python -m scfm.dev info                     # also: snapshot, schema, actions, recordings
+uv run python -m scfm.dev recent --kind gamelog --grep Mission --limit 50
+uv run python -m scfm.dev tail --kind frame --hz 1
+uv run python -m scfm.dev pull 20261223-203000.jsonl.gz    # to ~/.cache/scfm/remote/
+```
+
+Output is JSON lines. Kinds: `frame`, `gamelog`, `app`, `state`. The port only answers GET
+requests with the token, from private or loopback addresses; it cannot press a key or change a
+setting. It is **plain HTTP, not encrypted** (as Node's inspector): use it on a network you trust,
+and leave `--dev` off otherwise. To revoke the token, delete `dev-token` in the cache folder; a
+restart makes a new one. The status page and cockpit show DEV while the port is open.
 
 ## Tests
 
@@ -178,6 +200,7 @@ are only checked on Windows with the sticks plugged in.
 scfm/schema/   find StarCitizen.exe, read its embedded telemetry schema, verify, diff
 scfm/vkb/      VKB LED report encoder, device inventory, HID access
 scfm/ui/       status server (JSON + SSE), status page, tray + window shell
+scfm/dev/      dev mode: read-only debug port and its client
 scfm/preflight.py, scfm/supervisor.py   launch checks and the 5 s re-check loop
 tools/         discovery and schema-dump scripts
 docs/plans/    design doc (source of truth for behaviour and hardware facts)

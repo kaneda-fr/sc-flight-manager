@@ -326,6 +326,8 @@ scfm/vkb/device.py      enumeration, LED-interface detection, diffing writer
 scfm/ui/                status server (JSON + SSE), status page, tray + window shell
 scfm/app.py             entry point: scfm [--headless | --minimized] [--exe PATH]
                         [--record PATH | --replay PATH] [--sem-pid 0x....]
+                        [--record-limit-gb N] [--dev [--dev-port N]]
+scfm/dev/               dev mode (§11.4): read-only debug port and its client
 
 BUILT (phase A — see 2026-11-29-phase-a-plan.md)
 scfm/telemetry/         gRPC client: link state, reconnect, backoff; JSONL record/replay
@@ -725,7 +727,7 @@ coexistence with this layout (`run_detached`) is confirmed at scaffold time.
 would cost the runtime schema loading of §10.2, which is proven in Python's `protobuf` and
 not checked for C#. A Textual TUI is the cheap fallback.
 
-**Security.** The page is served on `127.0.0.1` only, and requests whose `Host` header is
+**Security.** (The status page and cockpit; the dev port of §11.4 is separate.) The page is served on `127.0.0.1` only, and requests whose `Host` header is
 not a loopback name get 403 — so a web page cannot reach the app by DNS rebinding. LAN access (for the tablet) is an
 explicit opt-in and **requires a token once phase B exists** — phase B adds endpoints that
 inject game input, and those must never be reachable unauthenticated from the network.
@@ -773,6 +775,37 @@ of UI for something edited a handful of times. No setup wizard either — `disco
 plus the Status page cover it.
 
 ---
+
+### 11.4 Dev mode and session recordings
+
+Spec: [2026-12-23-dev-mode.md](2026-12-23-dev-mode.md).
+
+**Recordings** (always on while the link is live): every frame and every Game.log line, in
+`<cache>/recordings/`. A file is closed at 100 MB (compressed) and the next opens; each has the
+schema, the matched-line backlog and the last tracked contract details, so it replays alone. All
+together stay under `--record-limit-gb` (default 5), the oldest deleted first; `--record PATH` is
+one file with the same limit and prunes nothing.
+
+**Redaction** (`scfm/telemetry/redact.py`), before anything is stored or served:
+`ActorState.player_name` becomes "-"; handles, ids and IP addresses are cut from the known Game.log
+forms. Handles and ids are remembered, in memory only, and cut wherever they appear again as a whole
+word. Windows user names in paths and the names in quantum-travel and landing-area texts are cut in
+place but not remembered: they may be another player's or an ordinary word. **Limits:** a value is only removed after a line or frame has revealed it, and names of
+other players can still appear in free text (chat, notifications). The Game.log forms come from a
+public catalogue and are not yet checked against a real log.
+
+**Dev port** (`--dev`, `--dev-port`, default 9242): a second aiohttp app and listener on the home
+network, for reading the app from another machine. GET only, and it is given no action, passphrase
+or settings callback. Every request needs `Authorization: Bearer <token>` (`<cache>/dev-token`,
+owner-only where the OS supports it; deleting it revokes it, a restart makes a new one), a private
+or loopback peer, and no `Origin` header. At most 4 streams; a slow one loses items. Plain HTTP,
+not encrypted, as Node's inspector is. Both pages show DEV while it is open (`dev` in the hub
+snapshot). Routes: `/dev/info`, `snapshot`, `schema`, `actions`, `recent`, `stream`,
+`recordings[/{name}]`. A recording made before redaction existed (no `"redacted": true` in its
+header) is listed but not served. Client: `python -m scfm.dev`.
+
+**Not verified:** on Windows, the firewall prompt on first start and the token file's
+permissions; a real Game.log.
 
 ## 12. Testing
 
