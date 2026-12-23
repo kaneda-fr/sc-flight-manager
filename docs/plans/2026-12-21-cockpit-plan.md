@@ -992,9 +992,11 @@ small projector built into the panel would show it.
   `uv run python tools/check_ship_models.py` checks them, and so does the test suite.
 - **View:** from behind and above, nose up, swaying 20 degrees each way. It never turns round: the shield arcs show
   front, rear, left and right, so the ship must stay lined up with them. Still when the system asks for reduced motion.
-- **Hits:** a face that loses 1 % or more lights its whole arc white, red once it is empty, then fades in 0.6 s, so
-  the pilot sees where the fire comes from. Repeated hits keep it lit, they do not strobe. Generators off, NAV
-  mode (it takes the shields down; user, 2026-12-23), another ship, or shield moved between faces is not a hit. Hull damage is not shown this way: it has no direction.
+- **Hits:** a face that loses 1 % or more flashes at each impact (user, 2026-12-23), red once it is empty, so
+  the pilot sees where the fire comes from. At most three flashes a second per face; between them it keeps a glow. Generators off, NAV
+  mode (it takes the shields down; user, 2026-12-23), another ship, or shield moved between faces is not a hit.
+- **Hull hits:** hull damage has no direction, so the ship itself lights up orange, then fades in 0.9 s (user, 2026-12-23).
+  Not visible while the holo screen is dark.
 - **Fallback:** no model, or an unreadable one: the outline, then the hull type, as before.
 - **Cost:** drawn on a 2D canvas 12 times a second, not at all while hidden. No library.
 - The 98 ships the app knows have a model (at most 1,160 triangles), from the branch `codex/c2-hercules-glb`. That branch
@@ -1027,7 +1029,7 @@ small projector built into the panel would show it.
   level. The figures beside it are unchanged.
 - A quarter's lit cells shrink toward its middle as the face drops, amber under 50 %. An empty face leaves a faint red
   shell; no data, a faint grey-blue one.
-- A hit (same rule as WP32) lights the face's cells white, then they fade in 0.6 s.
+- A hit (same rule as WP32) runs through the face's cells in white from its middle to its edges, with a light on the glass.
 - The shell does not turn, so front, rear, left and right stay in place while the ship sways inside. It is redrawn only
   when a level changes or a hit fades.
 

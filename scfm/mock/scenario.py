@@ -255,10 +255,14 @@ def _frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
     engines = 8 <= t < 146
     spooled = 58 <= t < TRAVEL[1]
     nav = 52 <= t < 106
-    hit = 40 <= t < 42
+    hit = 39.5 <= t < 43
     door = ("OPENED", "UNLOCKED") if t < 14 or t >= 139 else ("CLOSED", "LOCKED")
-    # the light hit, then the master mode: NAV takes the shields down, SCM charges them again
-    shields = _curve(t, (39.5, 1), (42, 0.58), (44, 0.62), (51, 1), (52, 1), (58, 0), (106, 0), (116, 1))
+    # the master mode: NAV takes the shields down, SCM charges them again
+    charge = _curve(t, (52, 1), (58, 0), (106, 0), (116, 1))
+    # the light hit: separate shots at the front, one on the right; once the front is empty the hull takes the last two
+    front = _curve(t, (39.5, 1), (39.6, 0.7), (40.3, 0.7), (40.4, 0.35), (41.1, 0.35), (41.2, 0), (44, 0), (51, 1))
+    right = _curve(t, (40.7, 1), (40.8, 0.8), (44, 0.8), (51, 1))
+    faces = [front * charge, charge, charge, right * charge]
     altitude = _altitude(t)
     later = _altitude(t + 1 / HZ)
     climb = (later - altitude) * HZ if altitude is not None and later is not None else 0
@@ -295,9 +299,9 @@ def _frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
             "name": "C2 Hercules", "class_name": SHIP_CLASS,
             "manufacturer": "Crusader Industries", "type": "VEHICLE_TYPE_SPACESHIP",
             "lights_enabled": t >= 16,
-            "shields": {"level": shields,
-                        "faces": [shields ** 2, shields ** 0.8, shields, shields]},
-            "health": _curve(t, (40, 1), (43, 0.93)),
+            "shields": {"level": sum(faces) / 4,
+                        "faces": faces},
+            "health": _curve(t, (41.7, 1), (41.8, 0.97), (42.5, 0.97), (42.6, 0.93)),
             "master_mode": {"mode": "VEHICLE_MASTER_MODE_" + ("NAVIGATION" if nav else "SCM"),
                             "spooled": spooled},
             "doors": {"open_state": "DOOR_OPEN_STATE_" + door[0],

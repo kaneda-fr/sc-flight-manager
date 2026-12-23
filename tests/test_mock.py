@@ -91,7 +91,7 @@ def test_frames_cover_takeoff_quantum_and_landing(events):
     assert phases[at:at + 3] == ["ALIGNING", "TRAVELING", "COOLDOWN"]
     progress = known(s.quantum_progress for s, _ in seen)
     assert progress == sorted(progress) and progress[0] < 0.05 and progress[-1] > 0.95
-    for name in ("speed", "shield_level", "health", "altitude"):
+    for name in ("speed", "shield_level", "altitude"):      # health falls in steps: see the light hit
         assert len(set(known(getattr(v, name) for _, v in seen))) > 10, name
     altitude = known(v.altitude for _, v in seen)
     assert altitude[0] == altitude[-1] == scenario.PAD_M and max(altitude) > 10_000
@@ -250,3 +250,13 @@ def test_the_mock_descent_shows_the_guide_an_alarm_then_a_landing_on_speed(event
         core.replay_loop()
     assert len(alarms[-1]) / scenario.HZ >= 1
     assert core.landing.brake()[1] == 3
+
+
+def test_the_light_hit_is_separate_shots_then_hull_damage(events):
+    """The page flashes a shield face per impact, and the ship when the hull is hit: both must be seen in the mock."""
+    views = [(t, translate_cockpit(msg, set())) for t, kind, msg in events if kind == "frame" and 39 <= t <= 43.5]
+    seen = [(t, list(v.shield_faces.value), v.health.value) for t, v in views]
+    drops = [sum(a[1][i] - b[1][i] > 0.01 for a, b in zip(seen, seen[1:])) for i in range(4)]
+    assert drops == [3, 0, 0, 1]
+    hull = [t for (_, _, a), (t, _, b) in zip(seen, seen[1:]) if a - b > 0.002]
+    assert len(hull) == 2 and all(next(f for t, f, _ in seen if t == at)[0] == 0 for at in hull)

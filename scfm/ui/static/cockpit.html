@@ -1289,7 +1289,7 @@ function paintSilhouette() {
 /* ---------- holo view: a wireframe of static/ships3d/<cargo.art>.glb inside the shield ring; without a model,
    the outline above. The nose stays up, so each shield arc is next to its own side of the ship: it only sways. ---------- */
 const HOLO = new Map();  // slug -> {v, n, tris, edges, fit}; undefined while loading, null if there is none
-const holo = { model: null, timer: 0 };
+const holo = { model: null, timer: 0, flash: 0 };                      // flash: when the hull was last hit
 const HOLO_TILT = 50 * Math.PI / 180, HOLO_SWAY = 20 * Math.PI / 180, HOLO_PERIOD = 16, HOLO_MS = 80;   // 12 images/s
 const STILL = matchMedia("(prefers-reduced-motion: reduce)");
 function loadHolo(slug) {
@@ -1354,7 +1354,7 @@ function holoProject(m, yaw) {
   return { p, front, light: f => Math.max(0, turn(m.n[f])[2]) };
 }
 function drawHolo(yaw) {
-  const m = holo.model, cv = S.holo, css = 144, px = Math.round(css * Math.min(2, Math.max(1, devicePixelRatio)));
+  const m = holo.model, cv = S.holo, heat = hullHeat(), hot = c => c.map((x, i) => Math.round(x + ([255, 96, 56][i] - x) * heat)).join(), css = 144, px = Math.round(css * Math.min(2, Math.max(1, devicePixelRatio)));
   if (cv.width !== px) cv.width = cv.height = px;
   const g = cv.getContext("2d"), k = px / css, R = css / 2 - 5, { p, front, light } = holoProject(m, yaw);
   const at = i => [p[i][0] * R, p[i][1] * R];
@@ -1370,17 +1370,19 @@ function drawHolo(yaw) {
   m.tris.map((t, f) => f).filter(f => front[f])
     .sort((a, b) => m.tris[a].reduce((s, i) => s + p[i][2], 0) - m.tris[b].reduce((s, i) => s + p[i][2], 0))
     .forEach(f => { const l = light(f); g.beginPath(); m.tris[f].forEach((i, j) => j ? g.lineTo(...at(i)) : g.moveTo(...at(i))); g.closePath();
-      g.fillStyle = `rgba(${8 + 20 * l | 0},${40 + 75 * l | 0},${56 + 85 * l | 0},.62)`; g.fill(); });
-  lines(near, "rgba(95,243,255,.20)", 3.2); lines(near, "rgba(150,248,255,.92)", 1);
+      g.fillStyle = `rgba(${hot([8 + 20 * l, 40 + 75 * l, 56 + 85 * l])},${(.62 + .2 * heat).toFixed(2)})`; g.fill(); });
+  lines(near, `rgba(${hot([95, 243, 255])},${(.2 + .4 * heat).toFixed(2)})`, 3.2 + 3 * heat); lines(near, `rgba(${heat ? [150, 248, 255].map((x, i) => Math.round(x + ([255, 226, 205][i] - x) * heat)).join() : "150,248,255"},.92)`, 1 + .5 * heat);
   g.globalCompositeOperation = "destination-out"; g.fillStyle = "rgba(0,0,0,.20)";      // the projector's scan lines
   for (let y = -css / 2; y < css / 2; y += 3) g.fillRect(-css / 2, y, css, 1);
   g.globalCompositeOperation = "source-over";
 }
+const hullHeat = () => holo.flash ? Math.max(0, Math.min(1, 1 - (performance.now() - holo.flash - 120) / 800)) : 0;
 function holoTick() {
   clearTimeout(holo.timer);
   if (!holo.model) return;
   if (!document.hidden && S.holo.offsetParent) drawHolo(STILL.matches ? .3 : HOLO_SWAY * Math.sin(performance.now() / 1000 * 2 * Math.PI / HOLO_PERIOD));
-  if (!STILL.matches) holo.timer = setTimeout(holoTick, document.hidden || !S.holo.offsetParent ? 1000 : HOLO_MS);
+  const heat = hullHeat() > 0;
+  if (heat || !STILL.matches) holo.timer = setTimeout(holoTick, document.hidden || !S.holo.offsetParent ? 1000 : heat ? 40 : HOLO_MS);
 }
 STILL.addEventListener("change", holoTick);
 
@@ -1412,33 +1414,41 @@ const BUBBLE = (() => {                     // the near half of a geodesic spher
     return { pts: ring.map(p => v.map((x, k) => (x + (p[k] - x) * .9) * BUBBLE_R)), face, off: off[face] / 45, rim: Math.pow(1 - Math.max(0, v[2]), 1.5) };
   }).filter(Boolean);
 })();
-const bubble = { key: "", timer: 0, faces: [], at: [0, 0, 0, 0], held: false };       // at: when each face was last hit; held: NAV has them down
-function drawBubble(heat) {
+const bubble = { key: "", timer: 0, faces: [], at: [0, 0, 0, 0], flash: [0, 0, 0, 0], held: false };       // at: when each face was last hit; flash: when its last flash began; held: NAV has them down
+function drawBubble(heat, age) {
   const cv = S.bubble, css = 212, px = Math.round(css * Math.min(2, Math.max(1, devicePixelRatio))), k = px / css;
   if (cv.width !== px) cv.width = cv.height = px;
   const g = cv.getContext("2d"), known = bubble.faces.length === 4;
   g.setTransform(k, 0, 0, k, px / 2, px / 2); g.clearRect(-css, -css, 2 * css, 2 * css); g.lineJoin = "round"; g.lineWidth = 1;
   for (const c of BUBBLE) {
     if (bubble.held && known && !(bubble.faces[c.face] > 0)) continue;     // down in NAV: the shell is out
-    const x = known ? bubble.faces[c.face] : null, h = heat[c.face], lit = num(x) && x > 0 && c.off <= Math.max(x, .12);
+    const x = known ? bubble.faces[c.face] : null, burst = flashOf(age[c.face], c.off), h = Math.max(heat[c.face] * .35, burst), lit = num(x) && x > 0 && c.off <= Math.max(x, .12);
     const rgb = h && x > 0 ? [0, 1, 2].map(i => Math.round(([255, 178, 63][i] * (x < .5) + [95, 243, 255][i] * (x >= .5)) * (1 - h) + 255 * h)).join() : bubble.held ? "95,243,255" : x === 0 ? "255,77,77" : x < .5 && num(x) ? "255,178,63" : "95,243,255";
-    const a = (lit ? .10 + .62 * c.rim : x === 0 ? .10 + .30 * c.rim : .05 + .07 * c.rim) + h * (.12 + .4 * c.rim);
+    const a = (lit ? .10 + .62 * c.rim : x === 0 ? .10 + .30 * c.rim : .05 + .07 * c.rim) + h * (.12 + .4 * c.rim) + burst * .35;
     g.beginPath(); c.pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
-    g.fillStyle = `rgba(${rgb},${(a * (lit || h ? .42 : .15)).toFixed(3)})`; g.fill();
+    g.fillStyle = `rgba(${rgb},${(a * (lit || h ? .42 : .15) + burst * .4).toFixed(3)})`; g.fill();
     g.strokeStyle = `rgba(${rgb},${Math.min(1, a).toFixed(3)})`; g.stroke();
   }
+  age.forEach((ms, i) => {                                                // light thrown on the glass around the impact
+    const b = flashOf(ms, 0), [x, y] = [[0, -1], [0, 1], [-1, 0], [1, 0]][i].map(q => q * BUBBLE_R * .8);
+    if (!b) return;
+    const l = g.createRadialGradient(x, y, 0, x, y, 62), rgb = known && !(bubble.faces[i] > 0) ? "255,90,80" : "225,253,255";
+    l.addColorStop(0, `rgba(${rgb},${(.75 * b).toFixed(3)})`); l.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = l; g.fillRect(-106, -106, 212, 212);
+  });
   if (known && bubble.faces.some(x => x > 0)) {                          // the glint that makes it a bubble
     const l = g.createRadialGradient(-38, -52, 0, -38, -52, 46); l.addColorStop(0, "rgba(220,252,255,.16)"); l.addColorStop(1, "rgba(220,252,255,0)");
     g.fillStyle = l; g.beginPath(); g.arc(0, 0, BUBBLE_R, 0, 7); g.fill();
   }
 }
+// One impact: white at the middle of the face, running out to its edges in 0.15 s, gone in half a second.
+const flashOf = (ms, off) => { const t = ms - (STILL.matches ? 0 : Math.min(1, off) * 150); return t < 0 || t > 420 ? 0 : t < 60 ? 1 : (1 - (t - 60) / 360) ** 2; };
 function paintBubble(faces) {
   if (faces) bubble.faces = faces;
   clearTimeout(bubble.timer);
-  const now = performance.now(), heat = bubble.at.map(t => t ? Math.max(0, Math.min(1, 1 - (now - t - HIT_HOLD) / HIT_FADE)) : 0);
-  const key = bubble.faces.map(x => num(x) ? Math.round(x * 100) : "").join() + "|" + heat.map(h => h.toFixed(2)).join() + devicePixelRatio + bubble.held;
-  if (key !== bubble.key) { bubble.key = key; drawBubble(heat); }
-  if (heat.some(h => h > 0)) bubble.timer = setTimeout(paintBubble, 50);
+  const now = performance.now(), heat = bubble.at.map(t => t ? Math.max(0, Math.min(1, 1 - (now - t - HIT_HOLD) / HIT_FADE)) : 0), age = bubble.flash.map(t => t ? now - t : 1e4), busy = age.some(ms => ms < 600);
+  const key = bubble.faces.map(x => num(x) ? Math.round(x * 100) : "").join() + "|" + heat.map(h => h.toFixed(2)).join() + devicePixelRatio + bubble.held + (busy ? now : "");
+  if (key !== bubble.key) { bubble.key = key; drawBubble(heat, age); }
+  if (busy || heat.some(h => h > 0)) bubble.timer = setTimeout(paintBubble, busy ? 33 : 50);
 }
 
 /* ---------- top rail: vehicle (ship) or suit state (on foot), location, link ---------- */
@@ -3108,9 +3118,10 @@ function render() {
   mp.sub.textContent = lm; mp.sub.style.color = "var(--amber)";
   if (!$("details").hidden) renderDetails();
 }
-/* A face that loses shield lights its whole arc white (red once it is empty), then fades: where the fire comes from.
-   Hits in a row keep it lit instead of strobing. Not a hit: generators off, NAV mode (it takes the shields down), or shield moved from one face to another. */
+/* A face that loses shield flashes at each impact (red once it is empty): where the fire comes from.
+   At most three flashes a second, whatever the rate of fire; between them the face keeps a glow. Not a hit: generators off, NAV mode (it takes the shields down), or shield moved from one face to another. */
 const HIT_LOSS = .01, HIT_HOLD = 320;       // smallest loss that counts; ms lit after the last hit
+const FLASH_GAP = 340, HULL_LOSS = .002;    // ms between two flashes of one face, or of the hull; smallest hull loss that counts
 const hits = { ship: null, ref: null, timers: [] };
 function paintHits(v, faces, ok) {
   const usable = ok && faces.length === 4 && faces.every(num) && v.power_shield_generators !== false && v.master_mode !== "NAVIGATION";
@@ -3120,11 +3131,24 @@ function paintHits(v, faces, ok) {
     const hit = lost && hits.ref[i] - x >= HIT_LOSS;
     if (hit) {
       const p = S.hits[i], col = x > 0 ? "#FFFFFF" : COL.red;
-      p.setAttribute("stroke", col); glow(p, col); p.classList.add("on"); bubble.at[i] = performance.now();
+      p.setAttribute("stroke", col); glow(p, col); p.classList.add("on"); const now = bubble.at[i] = performance.now();
+      if (now - bubble.flash[i] >= FLASH_GAP) bubble.flash[i] = now;
       clearTimeout(hits.timers[i]); hits.timers[i] = setTimeout(() => p.classList.remove("on"), HIT_HOLD);
     }
     if (hit || x > hits.ref[i] || !lost && x < hits.ref[i] - HIT_LOSS) hits.ref[i] = x;      // small losses add up
   });
+}
+// Hull damage has no direction: the ship itself lights up, whatever the shields do.
+const hullHit = { ship: null, ref: null };
+function paintHullHit(v, ok) {
+  const x = v.health;
+  if (!ok || !num(x) || hullHit.ship !== v.vehicle_name || hullHit.ref == null) { hullHit.ship = v.vehicle_name; hullHit.ref = ok && num(x) ? x : null; return; }
+  if (hullHit.ref - x >= HULL_LOSS) {
+    const now = performance.now(); hullHit.ref = x;
+    if (now - holo.flash < FLASH_GAP) return;
+    holo.flash = now; holoTick();
+    for (const n of [S.hull, S.art]) if (n.animate) n.animate([{ filter: "sepia(1) saturate(7) hue-rotate(-35deg) brightness(1.7)" }, { filter: "none" }], { duration: 900, easing: "ease-out" });   // no 3D model: the outline
+  } else if (x > hullHit.ref) hullHit.ref = x;          // repaired
 }
 function renderShip(v, a, q, ok) {
   MASTER.forEach(([, value, action], i) => paint(S.masterBtns[i], { pressed: v.master_mode == null ? null : v.master_mode === value,
@@ -3142,7 +3166,7 @@ function renderShip(v, a, q, ok) {
     const x = faces.length === 4 ? Math.max(0, Math.min(1, faces[i])) : 0, col = low(x) ? COL.amber : COL.cyan;
     p.setAttribute("d", arcD(106, S.faceR, mid - 42 * x, mid + 42 * x)); p.setAttribute("stroke", col); glow(p, col + "99");
   });
-  paintHits(v, faces, ok); paintBubble(faces);
+  paintHits(v, faces, ok); paintHullHit(v, ok); paintBubble(faces);
   screenPower(S.holoscr, ok && (isOff("power_powerplants") || isOff("power_shield_generators")));
   S.shieldVals.forEach((n, i) => { show(n, "shield_faces", faces.length === 4 ? pct(faces[i]) : null, "%"); n.style.color = faces.length !== 4 ? "" : shade(faces[i]); });
   show(S.shieldTotal, "shield_level", pct(v.shield_level), "%"); S.shieldTotal.style.color = pct(v.shield_level) === 0 ? shade(0) : "";
