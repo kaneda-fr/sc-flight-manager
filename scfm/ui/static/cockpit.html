@@ -1019,10 +1019,9 @@ function drawArt(ds) {
 function paintSilhouette() {
   const slug = snap.cargo?.art || null;
   if (slug) { loadHolo(slug); loadArt(slug); }
+  let model = slug && HOLO.get(slug) || null;
   // the Hull A, B and C have two shapes; the extended one shows from fully out until fully back in
-  const out = /^misc-hull-[abc]$/.test(slug || "") && ["DEPLOYED", "RETRACTING"].includes(vals().transformation) ? slug + "-extended" : null;
-  if (out) loadHolo(out);
-  const model = out && HOLO.get(out) || slug && HOLO.get(slug) || null;
+  if (model?.extended && ["DEPLOYED", "RETRACTING"].includes(vals().transformation)) model = model.extended;
   if (holo.model !== model) { holo.model = model; S.holo.hidden = !model; holoTick(); }
   S.art.style.display = model ? "none" : "";
   let ds = slug ? ART.get(slug) : null;
@@ -1049,13 +1048,18 @@ function loadHolo(slug) {
   HOLO.set(slug, undefined);
   fetch(`/static/ships3d/${encodeURIComponent(slug)}.glb`)
     .then(res => { if (!res.ok) throw new Error(res.status); return res.arrayBuffer(); })
-    .then(buf => HOLO.set(slug, holoMesh(buf)))
+    .then(buf => HOLO.set(slug, holoModel(buf)))
     .catch(() => HOLO.set(slug, null))
     .finally(paintSilhouette);
 }
 // Binary glTF -> welded vertices, faces and the edges worth drawing (outlines and folds sharper than 24 degrees).
 // tools/check_ship_models.py refuses the glTF features this does not read.
-function holoMesh(buf) {
+function holoModel(buf) {            // the default scene; a second one, "Extended", shares its scale
+  const mesh = holoMesh(buf), out = holoMesh(buf, "Extended");
+  if (out) { mesh.fit = out.fit = Math.min(mesh.fit, out.fit); mesh.extended = out; }
+  return mesh;
+}
+function holoMesh(buf, name) {
   const dv = new DataView(buf), size = dv.getUint32(12, true);
   const doc = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, size))), bin = 28 + size;
   const column = (i, width) => {
@@ -1066,7 +1070,9 @@ function holoMesh(buf) {
   };
   const v = [], seen = new Map(), tris = [], n = [], byEdge = new Map();
   const weld = p => { const k = p.map(c => Math.round(c * 2000)).join(); if (!seen.has(k)) { seen.set(k, v.length); v.push(p); } return seen.get(k); };
-  for (const prim of doc.meshes.flatMap(m => m.primitives)) {
+  const scene = name ? doc.scenes.find(s => s.name === name) : doc.scenes[doc.scene || 0];
+  if (!scene) return null;
+  for (const prim of scene.nodes.flatMap(i => doc.meshes[doc.nodes[i].mesh].primitives)) {
     const ids = column(prim.attributes.POSITION, 3).map(weld);
     const order = prim.indices == null ? ids : column(prim.indices, 1).map(([i]) => ids[i]);
     for (let i = 0; i + 2 < order.length; i += 3) {

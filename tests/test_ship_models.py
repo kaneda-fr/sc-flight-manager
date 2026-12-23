@@ -37,11 +37,35 @@ def test_a_damaged_file_is_reported(tmp_path, data):
     assert problems(path)
 
 
-@pytest.mark.parametrize("name, ok", [
-    ("misc-hull-a-extended", True), ("misc-hull-b-extended", True), ("misc-hull-c-extended", True),
-    ("crus-c2-hercules-extended", False),            # this ship has one shape only
-])
-def test_only_the_hull_series_has_an_extended_model(tmp_path, name, ok):
-    path = tmp_path / f"{name}.glb"
-    write_glb(path, CUBE, FACES)
-    assert ("no ship uses this name" not in problems(path)) is ok
+SHORT = [(x * .5, y * .5, z * .7) for x, y, z in CUBE]
+
+
+def test_the_hull_series_has_two_shapes_at_one_scale():
+    for size in "abc":
+        data = (MODELS / f"misc-hull-{size}.glb").read_bytes()
+        folded, out = ([v[2] for v in read_glb(data, scene)[1]] for scene in ("Retracted", "Extended"))
+        assert max(folded) - min(folded) < .9 and abs(max(out) - min(out) - 1) < .001
+
+
+def test_the_extended_shape_sets_the_scale(tmp_path):
+    path = tmp_path / "misc-hull-a.glb"
+    write_glb(path, SHORT, FACES, extended=(CUBE, FACES))
+    assert problems(path) == []
+    assert read_glb(path.read_bytes())[1] != CUBE        # the folded shape is the default
+    write_glb(path, SHORT, FACES)
+    assert "longest" in " ".join(problems(path))
+
+
+def test_the_page_would_not_find_another_scene_name(tmp_path):
+    path = tmp_path / "misc-hull-a.glb"
+    write_glb(path, SHORT, FACES, extended=(CUBE, FACES))
+    path.write_bytes(path.read_bytes().replace(b'"Extended"', b'"Deployed"'))
+    assert "Extended" in " ".join(problems(path))
+
+
+def test_each_shape_is_checked(tmp_path):
+    path = tmp_path / "misc-hull-a.glb"
+    write_glb(path, [(x + .3, y, z) for x, y, z in SHORT], FACES, extended=(CUBE, FACES))
+    assert "centred" in " ".join(problems(path))
+    write_glb(path, SHORT, FACES * 90, extended=(CUBE, FACES * 90))      # 2,160 together
+    assert "triangles" in " ".join(problems(path))

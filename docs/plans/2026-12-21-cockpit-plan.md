@@ -940,10 +940,10 @@ small projector built into the panel would show it.
 - **Cost:** drawn on a 2D canvas 12 times a second, not at all while hidden. No library.
 - The 98 ships the app knows have a model (at most 1,160 triangles), from the branch `codex/c2-hercules-glb`. That branch
   has 125 more for ships no class name maps to yet; add them with the ship's entry in `scfm/ship_art.py`.
-- **Hull A, B and C have two shapes** (user, 2026-12-23): `misc-hull-a.glb` with the cargo arms in and
-  `misc-hull-a-extended.glb` with them out, same for B and C. The view follows the telemetry field `transformation`:
-  extended from DEPLOYED until RETRACTED. Without the extended file the first shape stays. Not verified in game: that
-  `transformation` is what these ships report for their arms.
+- **Hull A, B and C have two shapes** (user, 2026-12-23): one file with two scenes, `Retracted` (the default) and
+  `Extended`, at the same scale, so the ship visibly grows. The view follows the telemetry field `transformation`:
+  extended from DEPLOYED until RETRACTED. Not verified in game: that `transformation` is what these ships report for
+  their arms.
 
 ## WP33 — keys as cockpit switches (prototype)
 

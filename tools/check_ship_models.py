@@ -4,7 +4,8 @@
   uv run python tools/check_ship_models.py FILE ...   these files
 
 Rules: original low-poly models drawn for this app (nothing from the game files), named like
-the drawing in static/ships (`<slug>-extended` for a Hull A, B or C with its arms out); nose towards +Z, up +Y; centred, longest side 1; geometry only.
+the drawing in static/ships; nose towards +Z, up +Y; centred, longest side 1; geometry only.
+A ship that extends has two scenes at one scale: `Retracted`, the default, then `Extended`.
 The nose direction and the likeness cannot be checked here: look at the result."""
 from __future__ import annotations
 
@@ -16,38 +17,43 @@ from pathlib import Path
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT))
 
-from scfm.ship_art import MODELS as NAMES  # noqa: E402
+from scfm.ship_art import SLUGS  # noqa: E402
 
 MODELS = ROOT / "scfm" / "ui" / "static" / "ships3d"
 MAX_BYTES, MAX_TRIANGLES, TOLERANCE = 100_000, 2_000, 0.02
+SHAPES = ("Retracted", "Extended")            # scene names, also read by cockpit.html
 _SCALARS = {5121: "B", 5123: "H", 5125: "I", 5126: "f"}
 
 
-def write_glb(path: Path, vertices, triangles) -> None:
-    """One mesh, positions and 16-bit indices only."""
-    pos = b"".join(struct.pack("<3f", *v) for v in vertices)
-    idx = b"".join(struct.pack("<3H", *t) for t in triangles)
-    idx += b"\0" * (-len(idx) % 4)
-    axes = list(zip(*vertices))
+def write_glb(path: Path, vertices, triangles, extended=None) -> None:
+    """Positions and 16-bit indices only. `extended`: a second (vertices, triangles), as a second scene."""
+    blob, views, accessors, meshes = b"", [], [], []
+    for points, faces in [(vertices, triangles)] + ([extended] if extended else []):
+        pos = b"".join(struct.pack("<3f", *v) for v in points)
+        idx = b"".join(struct.pack("<3H", *t) for t in faces)
+        idx += b"\0" * (-len(idx) % 4)
+        axes, n = list(zip(*points)), len(views)
+        views += [{"buffer": 0, "byteOffset": len(blob), "byteLength": len(pos)},
+                  {"buffer": 0, "byteOffset": len(blob) + len(pos), "byteLength": len(idx)}]
+        accessors += [{"bufferView": n, "componentType": 5126, "count": len(points), "type": "VEC3",
+                       "min": [min(a) for a in axes], "max": [max(a) for a in axes]},
+                      {"bufferView": n + 1, "componentType": 5123, "count": 3 * len(faces), "type": "SCALAR"}]
+        meshes.append({"primitives": [{"attributes": {"POSITION": n}, "indices": n + 1}]})
+        blob += pos + idx
+    names = SHAPES if extended else (None,)
     doc = {"asset": {"version": "2.0", "generator": "scfm"}, "scene": 0,
-           "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
-           "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
-           "buffers": [{"byteLength": len(pos) + len(idx)}],
-           "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": len(pos)},
-                           {"buffer": 0, "byteOffset": len(pos), "byteLength": len(idx)}],
-           "accessors": [{"bufferView": 0, "componentType": 5126, "count": len(vertices),
-                          "type": "VEC3", "min": [min(a) for a in axes], "max": [max(a) for a in axes]},
-                         {"bufferView": 1, "componentType": 5123, "count": 3 * len(triangles),
-                          "type": "SCALAR"}]}
+           "scenes": [{**({"name": name} if name else {}), "nodes": [i]} for i, name in enumerate(names)],
+           "nodes": [{"mesh": i} for i in range(len(meshes))], "meshes": meshes,
+           "buffers": [{"byteLength": len(blob)}], "bufferViews": views, "accessors": accessors}
     head = json.dumps(doc, separators=(",", ":")).encode()
     head += b" " * (-len(head) % 4)
     body = (struct.pack("<II", len(head), 0x4E4F534A) + head
-            + struct.pack("<II", len(pos + idx), 0x004E4942) + pos + idx)
+            + struct.pack("<II", len(blob), 0x004E4942) + blob)
     path.write_bytes(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
 
 
-def read_glb(data: bytes) -> tuple[dict, list[tuple], list[tuple]]:
-    """(document, vertices, triangles). Raises ValueError on what the page cannot draw."""
+def read_glb(data: bytes, scene: str | None = None) -> tuple[dict, list[tuple], list[tuple]]:
+    """(document, vertices, triangles) of the named scene, or of the default one. Raises ValueError on what the page cannot draw."""
     try:
         magic, version, _ = struct.unpack_from("<4sII", data)
         if magic != b"glTF" or version != 2:
@@ -70,9 +76,15 @@ def read_glb(data: bytes) -> tuple[dict, list[tuple], list[tuple]]:
             raise ValueError(f"needs extensions {doc['extensionsRequired']}")
         if any({"matrix", "translation", "rotation", "scale"} & set(n) for n in doc.get("nodes", [])):
             raise ValueError("node transforms must be applied to the vertices")
+        if any("children" in n for n in doc["nodes"]):
+            raise ValueError("nested nodes are not supported")
+        shown = (doc["scenes"][doc.get("scene", 0)] if scene is None
+                 else next((s for s in doc["scenes"] if s.get("name") == scene), None))
+        if shown is None:
+            raise ValueError(f"no scene named {scene}")
         vertices, triangles = [], []
-        for mesh in doc["meshes"]:
-            for prim in mesh["primitives"]:
+        for node in shown["nodes"]:
+            for prim in doc["meshes"][doc["nodes"][node]["mesh"]]["primitives"]:
                 if prim.get("mode", 4) != 4:
                     raise ValueError("only triangle lists are supported")
                 base, points = len(vertices), column(prim["attributes"]["POSITION"], 3)
@@ -90,22 +102,29 @@ def read_glb(data: bytes) -> tuple[dict, list[tuple], list[tuple]]:
 
 def problems(path: Path) -> list[str]:
     data = path.read_bytes()
-    out = [] if path.suffix == ".glb" and path.stem in NAMES else ["no ship uses this name"]
+    out = [] if path.suffix == ".glb" and path.stem in SLUGS else ["no ship uses this name"]
     if len(data) > MAX_BYTES:
         out.append(f"{len(data)} bytes, at most {MAX_BYTES}")
     try:
-        doc, vertices, triangles = read_glb(data)
+        doc, *shape = read_glb(data)
+        shapes = [shape]
+        if len(doc["scenes"]) > 1:                       # the ships that extend: folded first, then out
+            if doc.get("scene", 0) != 0 or tuple(s.get("name") for s in doc["scenes"]) != SHAPES:
+                raise ValueError(f"two scenes must be named {' and '.join(SHAPES)}, in this order")
+            shapes.append(read_glb(data, SHAPES[1])[1:])
     except ValueError as e:
         return out + [str(e)]
-    if len(triangles) > MAX_TRIANGLES:
-        out.append(f"{len(triangles)} triangles, at most {MAX_TRIANGLES}")
+    count = sum(len(triangles) for _, triangles in shapes)
+    if count > MAX_TRIANGLES:
+        out.append(f"{count} triangles, at most {MAX_TRIANGLES}")
     extra = [k for k in ("images", "textures", "animations", "skins") if doc.get(k)]
     if extra:
         out.append(f"geometry only, found {', '.join(extra)}")
-    axes = [(min(a), max(a)) for a in zip(*(vertices[i] for t in triangles for i in t))]
-    if abs(max(hi - lo for lo, hi in axes) - 1) > TOLERANCE:
-        out.append("the longest side must be 1")
-    if any(abs(lo + hi) / 2 > TOLERANCE for lo, hi in axes):
+    boxes = [[(min(a), max(a)) for a in zip(*(vertices[i] for t in triangles for i in t))]
+             for vertices, triangles in shapes]
+    if abs(max(hi - lo for box in boxes for lo, hi in box) - 1) > TOLERANCE:
+        out.append("the longest side must be 1 (of the larger shape, if there are two)")
+    if any(abs(lo + hi) / 2 > TOLERANCE for box in boxes for lo, hi in box):
         out.append("not centred on the origin")
     return out
 
@@ -117,7 +136,7 @@ def main(argv: list[str]) -> int:
         found = problems(path)
         bad += bool(found)
         print(f"{path.name}: {'; '.join(found) or 'ok'}")
-    print(f"{len(files) - bad} of {len(files)} ok; {len(NAMES)} models can exist")
+    print(f"{len(files) - bad} of {len(files)} ok; {len(SLUGS)} ships can have a model")
     return 1 if bad else 0
 
 

@@ -587,7 +587,7 @@ def test_ship_model_is_served_when_it_exists():
 
 
 def test_a_known_ship_without_a_model_is_404(monkeypatch):
-    monkeypatch.setattr("scfm.ui.server.MODELS", {"new-ship"})
+    monkeypatch.setattr("scfm.ui.server.SLUGS", {"new-ship"})
     assert get_raw("/static/ships3d/new-ship.glb")[0] == 404
 
 

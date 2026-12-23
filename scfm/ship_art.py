@@ -115,8 +115,6 @@ ART: dict[str, str] = {
     "RSI_Zeus_ES": "rsi-zeus-mk-ii-es",
 }
 SLUGS = frozenset(ART.values())   # the only drawings the server hands out
-# 3D models: one per drawing, plus the shape with the cargo arms out for the ships that extend
-MODELS = SLUGS | {f"misc-hull-{size}-extended" for size in "abc"}
 
 # edition / livery endings seen in data/ships.json, plus the AI and Wikelo spawns
 _SUFFIX = re.compile(
