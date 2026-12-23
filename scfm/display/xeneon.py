@@ -13,6 +13,8 @@ import sys
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, replace
 
+import hid        # at the top on purpose, see scfm/vkb/device.py
+
 CORSAIR_VID = 0x1B1C
 NAME = "XENEON EDGE"
 SIZE = (2560, 720)
@@ -139,7 +141,6 @@ def xeneon_touch(hid_entries: Iterable[dict]) -> bool:
 
 
 def _hid_enum() -> list[dict]:
-    import hid
     return list(hid.enumerate(CORSAIR_VID))
 
 

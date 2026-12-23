@@ -4,6 +4,10 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+# At the top on purpose: importing hid ties it to the importing thread's run loop (macOS). Imported later, in a
+# worker thread, it crashes the process once that thread has ended.
+import hid
+
 from scfm.vkb.inventory import VID, identify
 from scfm.vkb.protocol import MAX_CONFIGS, REPORT_ID, LedConfig, build_report
 
@@ -24,7 +28,6 @@ class HidInfo:
 def enumerate_vkb(raw: Iterable[dict] | None = None) -> list[HidInfo]:
     """Every VKB HID interface. ``raw`` is for tests (hid.enumerate() dicts)."""
     if raw is None:
-        import hid
         raw = hid.enumerate(VID)
     out = []
     for d in raw:
@@ -94,7 +97,6 @@ class LedWriter:
 
 
 def open_device(path: bytes):
-    import hid
     dev = hid.device()
     dev.open_path(path)
     return dev

@@ -1,3 +1,8 @@
+import subprocess
+import sys
+
+import pytest
+
 from scfm.vkb.device import LedWriter, enumerate_vkb, feature_report_ids
 from scfm.vkb.protocol import MAX_CONFIGS, Bicolor, Pattern, bicolor, build_report
 
@@ -92,3 +97,10 @@ def test_multibyte_items_are_skipped_correctly():
     # a 2-byte logical max (0x26 ff 00) must not be read as a report-id item
     desc = bytes([0x26, 0xFF, 0x00, 0x85, 0x59, 0xB1, 0x02])
     assert feature_report_ids(desc) == {0x59}
+
+
+@pytest.mark.parametrize("module", ["scfm.vkb.device", "scfm.display.xeneon"])
+def test_hid_is_imported_with_the_module_not_later_in_a_worker(module):
+    """hid binds itself to the thread that imports it; when that thread ends, macOS crashes."""
+    code = f"import sys, {module}; sys.exit('hid' not in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", code]).returncode == 0
