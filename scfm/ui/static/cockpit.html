@@ -49,8 +49,8 @@
   .mod:not(.screen):not(#rail) > .scr > .mh h2 { color:#C9D3D8; text-shadow:0 -1px 0 #000; }
   .mod:not(.screen):not(#rail) .lbl { color:#A9B6BD; }
   /* what is drawn is a screen: a thick screwed frame, the panel sunk behind its glass */
-  .mod.screen { padding:13px; gap:9px; clip-path:none; border-radius:16px; background:linear-gradient(165deg, #33393E, #1A1E21 30%, #101315);
-         box-shadow:inset 0 1px 0 #7B858B, inset 0 0 0 1px #050607, inset 0 -2px 3px #000A, 0 1px 3px #000; }
+  .mod.screen { padding:13px; gap:9px; clip-path:none; border-radius:16px; background:repeating-linear-gradient(90deg, #FFFFFF05 0 1px, #0000 1px 3px), linear-gradient(170deg, #424A50, #2A3035 35%, #20262A 75%, #2B3237);
+         box-shadow:inset 0 1px 0 #8A949A, inset 1px 0 0 #59626833, inset 0 -1px 0 #0009, inset 0 -2px 0 #59626855, 0 0 0 1px #050607, 0 2px 4px #000; }
   .mod.screen > .screws { inset:3px; z-index:0; --d:10px; }
   .mod.screen > .scr { isolation:isolate; padding:7px 9px 8px; clip-path:none; border-radius:9px; overflow:hidden; background:radial-gradient(ellipse at 50% 35%, #0F2A3A, #081722 60%, #040B11);
          box-shadow:0 0 0 2px #050708, 0 0 0 3px #4A535966, inset 0 0 0 1px #000; }
@@ -101,7 +101,9 @@
                  mask:linear-gradient(#000 0 0) 50% 0/calc(100% - 34px) 8px no-repeat, linear-gradient(#000 0 0) 50% 100%/calc(100% - 34px) 8px no-repeat, linear-gradient(#000 0 0) 0 50%/8px calc(100% - 34px) no-repeat, linear-gradient(#000 0 0) 100% 50%/8px calc(100% - 34px) no-repeat; }
   .qguard .screws { --d:12px; inset:5px; }
   .qguard { flex:none; padding:21px 22px 24px; border-radius:10px; box-shadow:inset 0 1px 0 #6B747A, inset 0 0 0 1px var(--edge), 0 0 0 1px #000, 0 5px 10px #000C; }
-  .mod.v .qguard { --tape:#8E74C4; } .mod.v .qguard.abort { --tape:#F0673F; --edge:#FF7A55; } .mod.v .qguard.off { --tape:#41385A; --edge:#33393D; }
+  .mod.v .qguard { background:linear-gradient(168deg, #4C555B, #333A3F 38%, #262C30 80%, #30373C);      /* a raised plate, lighter than the frame it is screwed to */
+         box-shadow:inset 0 1px 0 #98A2A8, inset 0 0 0 1px var(--edge), inset 0 -2px 1px #0008, 0 0 0 1px #0A0C0D, 0 4px 7px 1px #000C; }
+  .mod.v .qguard { --tape:#8E74C4; } .mod.v .qguard.abort { --tape:#F0673F; --edge:#FF7A55; } .mod.v .qguard.off { --tape:#54497A; --edge:#4E575D; }
   .btn.qtb { width:100%; min-height:66px; font-size:22px; border-radius:9px; color:#F4EDFF; font-weight:700; letter-spacing:.22em;
              background:linear-gradient(180deg, #4A3676 0%, #2A1D48 60%, #1D1433 100%);
              box-shadow:inset 0 1px 0 #C9B6F5, inset 0 -3px 0 #0D0819, inset 0 0 0 2px #C8A6FF, 0 6px 0 #0B0716, 0 10px 16px #000B, 0 0 22px #C8A6FF55; }
