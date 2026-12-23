@@ -184,6 +184,10 @@ means the quantity is a ceiling (sell) or unknown.
 
 A UEX distance of 0 between two different places is a same-orbit pair and takes the WP28 estimate.
 
+A trade whose GUID is unknown takes the commodity of the one advised line with its amount (5 %). When several
+lines cost about the same, as they do when the budget is the limit, the one with its quantity (5 %) too. Still
+several, or none: no commodity, and the pilot's press names it.
+
 **Trying it without the game.** `scfm --mock trade` (`scfm/mock/trading.py`) flies a round trip at live UEX prices
 and writes trade lines in the shapes above, so it tests the app, not the real log format. In replay and mock
 mode the core restamps Game.log lines with the current time before the matcher sees them: it compares them with

@@ -589,6 +589,22 @@ def test_an_unknown_guid_with_no_fitting_line_has_no_commodity():
     run(scenario)
 
 
+@pytest.mark.parametrize("scu, expected", [
+    (504, "Silicon"), (321, "Scrap"),
+    (None, None),                       # the amounts alone fit both
+    (400, None),                        # fits neither: no guess
+])
+def test_the_quantity_settles_lines_of_nearly_the_same_cost(scu, expected):
+    async def scenario(w):
+        await w.at("Alpha")
+        w.hub.publish(trade={"status": "ok", "place": "Alpha", "buys": [
+            {"commodity": "Silicon", "quantity_scu": 504, "price_buy": 1964},
+            {"commodity": "Scrap", "quantity_scu": 321, "price_buy": 3109}]})
+        w.cargo.log_trade(request("buy", amount=989_856, scu=scu), 989_856, True)
+        assert w.block["hint"]["commodity"] == expected
+    run(scenario)
+
+
 def test_the_real_trade_log_teaches_and_names(tmp_path):
     def line(second):
         return (f"<2030-01-02T03:00:{second:02d}Z> [Notice] <X::SendCommoditySellRequest> Sending - "

@@ -346,8 +346,11 @@ class TradeCargo:
             def near(a, b) -> bool:
                 return a is not None and abs(a - b) <= _HINT_TOLERANCE * max(b, 1)
 
-            fits = {c for kind, c, q, price in self._advised()
-                    if kind == request.kind and (near(amount, q * price) or (amount is None and near(scu, q)))}
+            lines = [(c, q) for kind, c, q, price in self._advised()
+                     if kind == request.kind and (near(amount, q * price) or (amount is None and near(scu, q)))]
+            fits = {c for c, _ in lines}
+            if len(fits) > 1:           # a budget gives many lines the same cost: the quantity tells
+                fits = {c for c, q in lines if near(scu, q)}
             commodity = fits.pop() if len(fits) == 1 else None
         self._set_hint(request.kind, commodity, scu, amount, "log", request.guid)
         self.publish()
