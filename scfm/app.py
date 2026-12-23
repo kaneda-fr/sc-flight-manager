@@ -17,6 +17,8 @@
   scfm --mock            synthetic telemetry, no game: a looping hauling run generated into
                          <cache>/mock/ (MOCK on the status page). The default on macOS
                          unless --replay or --exe is given
+  scfm --mock trade      the trading mock instead: a round trip between two stations at today's
+                         UEX prices (needs the internet), state in <cache>/mock-trade/
   scfm --no-mock         macOS: look for the game instead of mocking
   scfm --replay PATH     replay a recording (.jsonl / .jsonl.gz) instead of gRPC; version 2
                          recordings carry their schema, so no game and no --exe are needed
@@ -34,13 +36,15 @@ import hashlib
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 
 from scfm.core import Core, ReplayClient
 from scfm.dev.server import PORT as DEV_PORT, serve_dev
 from scfm.dev.tap import DevTap, capture_app_log
 from scfm.dev.token import load_or_create_token
-from scfm.mock import scenario
+from scfm.haul_route import RouteUnavailable, UexDistances
+from scfm.mock import scenario, trading
 from scfm.mock.actions import MockActions
 from scfm.schema.locate import running_exe
 from scfm.schema.requirements import ACTIONS, ACTOR, COCKPIT, PHASE_A
@@ -68,6 +72,16 @@ def use_mock(platform: str, *, mock: bool, no_mock: bool, replay, exe) -> bool:
     return platform == "darwin" and not (no_mock or replay or exe)
 
 
+def mock_kind(argument: str | None) -> str:
+    """Which mock to play: the hauling run unless --mock names another."""
+    return argument or "haul"
+
+
+async def _find_trade_run() -> trading.Run:
+    async with UexDistances().session(timeout=25) as source:
+        return await trading.find_run(source, now=time.time())
+
+
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(prog="scfm", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -78,7 +92,7 @@ def main(argv=None) -> None:
     p.add_argument("--no-record", action="store_true")
     p.add_argument("--replay", type=Path, metavar="PATH")
     mock_flags = p.add_mutually_exclusive_group()
-    mock_flags.add_argument("--mock", action="store_true")
+    mock_flags.add_argument("--mock", nargs="?", const="haul", choices=("haul", "trade"))
     mock_flags.add_argument("--no-mock", action="store_true")
     p.add_argument("--replay-speed", type=float, default=1.0, metavar="X")
     p.add_argument("--sem-pid", type=lambda v: int(v, 0), metavar="0xPID")
@@ -96,14 +110,25 @@ def main(argv=None) -> None:
         p.error("--record and --no-record contradict each other")
     if args.mock and (args.replay or args.exe):
         p.error("--mock cannot be combined with --replay or --exe")
-    mock = use_mock(sys.platform, mock=args.mock, no_mock=args.no_mock,
+    mock = use_mock(sys.platform, mock=bool(args.mock), no_mock=args.no_mock,
                     replay=args.replay, exe=args.exe)
     state_dir = args.cache
     if mock:
-        state_dir = args.cache / "mock"      # nothing done in mock mode touches real state
+        kind = mock_kind(args.mock)          # nothing done in mock mode touches real state
+        state_dir = args.cache / ("mock" if kind == "haul" else f"mock-{kind}")
         args.replay_speed = 1.0
-        args.replay = scenario.write(state_dir / "mock-session.jsonl",
-                                     started_at=dt.datetime.now(dt.timezone.utc))
+        session, started_at = state_dir / "mock-session.jsonl", dt.datetime.now(dt.timezone.utc)
+        if kind == "trade":
+            try:
+                run = asyncio.run(_find_trade_run())
+            except (RouteUnavailable, TimeoutError) as e:
+                p.exit(1, f"SC Flight Manager: no trading mock without UEX prices: {e or 'timed out'}\n")
+            args.replay = trading.write(session, run, started_at=started_at)
+            for leg, to in zip(run.legs, reversed(run.legs)):
+                print(f"SC Flight Manager: {leg.scu:g} SCU of {leg.commodity}, {leg.place} -> {to.place}, "
+                      f"{leg.cost:,} -> {leg.earned:,} aUEC", flush=True)
+        else:
+            args.replay = scenario.write(session, started_at=started_at)
         why = " (no game on macOS)" if sys.platform == "darwin" else ""
         print(f"SC Flight Manager: mock mode{why} — synthetic telemetry", flush=True)
 

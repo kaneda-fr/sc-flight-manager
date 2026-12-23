@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import math
+from collections.abc import Iterable
 from pathlib import Path
 
 from google.protobuf import json_format
@@ -266,13 +267,19 @@ def _frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
 
 def write(path: str | Path, *, started_at: dt.datetime, hauls: tuple = _HAULS) -> Path:
     """Write the whole loop to `path`; the same `started_at` gives the same bytes. Blocking."""
+    ends_at_ms = int((started_at + dt.timedelta(minutes=45)).timestamp() * 1000)
+    return save(path, started_at, _gamelog(started_at, hauls),
+                ((i / HZ, _frame(i / HZ, i + 1, ends_at_ms, hauls)) for i in range(LOOP_S * HZ)))
+
+
+def save(path: str | Path, started_at: dt.datetime, lines: list[tuple[float, str]],
+         frames: Iterable[tuple[float, dict]]) -> Path:
+    """Write Game.log lines and frames, each with its time in seconds, as one recording."""
     path = Path(path)
     pool = make_pool()
-    ends_at_ms = int((started_at + dt.timedelta(minutes=45)).timestamp() * 1000)
-    items = [(t, "gamelog", line) for t, line in _gamelog(started_at, hauls)]
-    for i in range(LOOP_S * HZ):
-        t = i / HZ
-        msg = frame(pool, _frame(t, i + 1, ends_at_ms, hauls))
+    items = [(t, "gamelog", line) for t, line in lines]
+    for t, fields in frames:
+        msg = frame(pool, fields)
         items.append((t, "frame", json_format.MessageToDict(
             msg, preserving_proto_field_name=True)))
     items.sort(key=lambda item: item[0])            # stable: log lines before the same frame

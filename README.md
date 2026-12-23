@@ -108,6 +108,17 @@ Options:
                    real time. Needs --exe for the schema: develop without the game
 ```
 
+Without the game (the default on macOS), the app plays synthetic telemetry:
+
+```
+uv run scfm --mock         # a hauling run, looping every 150 s
+uv run scfm --mock trade   # a trading round trip, looping every 6.5 min
+```
+
+The trading one picks the best round trip between two Stanton stations at today's UEX prices, so it needs
+the internet. The flight, the wallet and the Game.log lines are invented. At each stop, press **SOLD** then
+**BOUGHT** when the key lights up; what you record stays in `<cache>/mock-trade/`.
+
 `POST /api/page {"page": "hauling"}` (JSON only, loopback Origin only) switches the page.
 
 ## Game actions

@@ -184,6 +184,11 @@ means the quantity is a ceiling (sell) or unknown.
 
 A UEX distance of 0 between two different places is a same-orbit pair and takes the WP28 estimate.
 
+**Trying it without the game.** `scfm --mock trade` (`scfm/mock/trading.py`) flies a round trip at live UEX prices
+and writes trade lines in the shapes above, so it tests the app, not the real log format. In replay and mock
+mode the core restamps Game.log lines with the current time before the matcher sees them: it compares them with
+wallet movements, which happen now.
+
 ## Multi-stop loops (step 2, user 2026-12-23: multi-stop, UI modelled on HAUL)
 
 This replaces "2 or 3 stations" in Rules. A loop starts here, visits 2 to 5 stations (this one included) and comes
