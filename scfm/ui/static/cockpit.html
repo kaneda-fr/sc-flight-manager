@@ -57,26 +57,29 @@
   /* ---------- buttons, pills, lamps ---------- */
   .btn { flex:none; display:flex; align-items:center; justify-content:center; gap:6px; min-height:48px; min-width:0; padding:0 8px; border:none; border-radius:6px;
          font:inherit; font-size:15px; font-weight:500; letter-spacing:.06em; white-space:nowrap; cursor:pointer;
-         color:#D8F4FA; position:relative; transition:transform 70ms ease-out, box-shadow 70ms ease-out;
-         text-shadow:0 0 6px #5FF3FF55;
-         /* a dark glass key cap lit from above: deep two-stop face, a gloss band under the bright top edge,
-            a cyan rim, 5 px of key depth and a cast shadow */
-         background:linear-gradient(180deg, #1E4656 0%, #0A1B24 46%, #050E14 100%);
-         box-shadow:inset 0 1px 0 #9FEFFA88, inset 0 14px 12px -12px #FFFFFF2A, inset 0 0 0 1px #5FF3FF59, 0 5px 0 #02080C, 0 9px 14px #000B; }
+         color:#E3EDF0; position:relative; transition:transform 70ms ease-out, box-shadow 70ms ease-out; text-shadow:0 1px 0 #000A;
+         /* a graphite key cap lit from above, in a dark collar: matt two-stop face, bright top edge, 5 px of depth */
+         background:linear-gradient(180deg, #3A434A 0%, #252C32 45%, #181D22 100%);
+         box-shadow:inset 0 1px 0 #87939B, inset 0 0 0 1px #0A0D10, inset 0 0 0 2px #4A555D55, 0 0 0 1px #05080A, 0 5px 0 #07090B, 0 9px 14px #000B; }
   .btn:active:not(:disabled) { transform:translateY(4px);     /* pushed: the depth goes, the face drops into shadow */
-         box-shadow:inset 0 3px 7px #000B, inset 0 0 0 1px #5FF3FF59, 0 1px 0 #02080C, 0 3px 5px #0009; }
+         box-shadow:inset 0 3px 7px #000C, inset 0 0 0 1px #0A0D10, 0 0 0 1px #05080A, 0 1px 0 #07090B, 0 3px 5px #0009; }
   .btn:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; }
-  .btn[aria-pressed="true"] { transform:translateY(4px); color:#F2FFFF; text-shadow:0 0 10px #5FF3FF, 0 0 2px #5FF3FF;   /* latched in, lit from inside */
-         background:linear-gradient(180deg, #0F4A58 0%, #0B3440 100%);
-         box-shadow:inset 0 3px 7px #000B, inset 0 0 18px #5FF3FF66, inset 0 0 0 2px #5FF3FF, 0 1px 0 #02080C, 0 0 22px #5FF3FF66; }
+  /* keys that hold a state have a lamp slot along the bottom, lit when on */
+  .btn[aria-pressed]::after { content:""; position:absolute; left:22%; right:22%; bottom:5px; height:4px; border-radius:2px; background:#0A0E11; box-shadow:inset 0 1px 1px #000, 0 1px 0 #FFFFFF14; }
+  .btn[aria-pressed="true"] { transform:translateY(4px); color:#FFFFFF;       /* latched in */
+         background:linear-gradient(180deg, #20282D 0%, #2A343A 100%);
+         box-shadow:inset 0 3px 7px #000C, inset 0 0 0 1px #0A0D10, inset 0 -14px 14px -10px #5FF3FF4D, 0 0 0 1px #05080A, 0 1px 0 #07090B; }
+  .btn[aria-pressed="true"]::after { background:var(--cyan); box-shadow:0 0 8px var(--cyan), 0 0 16px #5FF3FF88; }
   .btn:disabled { cursor:default; }
-  .btn:disabled:not([aria-pressed="true"]) { background:#0A1822; color:var(--mute); box-shadow:inset 0 0 0 1px #17323F; text-shadow:none; }   /* flat: not a key now */
+  .btn:disabled:not([aria-pressed="true"]) { background:#12171B; color:#6F7D85; box-shadow:inset 0 0 0 1px #262E34; text-shadow:none; }   /* flat: not a key now */
   .btn.pending { opacity:.7; }
   /* QUANTUM: a guarded launch key. The guard is a striped frame around it; red and pulsing while it can abort a jump. */
-  .qguard { flex:none; padding:7px; border-radius:14px; background:repeating-linear-gradient(135deg, #C8A6FF33 0 8px, #0E0A1A 8px 16px);
-            box-shadow:inset 0 0 0 1px #C8A6FF55, inset 0 2px 6px #000A; }
-  .qguard.abort { background:repeating-linear-gradient(135deg, #FF4D4D3D 0 8px, #1A0709 8px 16px); box-shadow:inset 0 0 0 1px #FF4D4D77, inset 0 2px 6px #000A; }
-  .qguard.off { background:repeating-linear-gradient(135deg, #3B2A5C40 0 8px, #0B0814 8px 16px); box-shadow:inset 0 0 0 1px #3B2A5C; }
+  .qguard .tape { inset:6px; background:repeating-linear-gradient(-45deg, var(--tape) 0 6px, #16181A 6px 13px);
+         -webkit-mask:linear-gradient(#000 0 0) 50% 0/calc(100% - 34px) 8px no-repeat, linear-gradient(#000 0 0) 50% 100%/calc(100% - 34px) 8px no-repeat, linear-gradient(#000 0 0) 0 50%/8px calc(100% - 34px) no-repeat, linear-gradient(#000 0 0) 100% 50%/8px calc(100% - 34px) no-repeat;
+                 mask:linear-gradient(#000 0 0) 50% 0/calc(100% - 34px) 8px no-repeat, linear-gradient(#000 0 0) 50% 100%/calc(100% - 34px) 8px no-repeat, linear-gradient(#000 0 0) 0 50%/8px calc(100% - 34px) no-repeat, linear-gradient(#000 0 0) 100% 50%/8px calc(100% - 34px) no-repeat; }
+  .qguard .screws { --d:12px; inset:5px; }
+  .qguard { flex:none; padding:21px 22px 24px; border-radius:10px; box-shadow:inset 0 1px 0 #6B747A, inset 0 0 0 1px var(--edge), 0 0 0 1px #000, 0 5px 10px #000C; }
+  .mod.v .qguard { --tape:#8E74C4; } .mod.v .qguard.abort { --tape:#F0673F; --edge:#FF7A55; } .mod.v .qguard.off { --tape:#41385A; --edge:#33393D; }
   .btn.qtb { width:100%; min-height:66px; font-size:22px; border-radius:9px; color:#F4EDFF; font-weight:700; letter-spacing:.22em;
              background:linear-gradient(180deg, #4A3676 0%, #2A1D48 60%, #1D1433 100%);
              box-shadow:inset 0 1px 0 #C9B6F5, inset 0 -3px 0 #0D0819, inset 0 0 0 2px #C8A6FF, 0 6px 0 #0B0716, 0 10px 16px #000B, 0 0 22px #C8A6FF55; }
@@ -132,12 +135,12 @@
 
   /* ---------- module 1: shields, hull, fuel ---------- */
   .shields { display:flex; align-items:center; gap:14px; }
-  .shieldcol { flex:1; display:grid; grid-template-columns:auto 1fr; gap:4px 14px; align-items:baseline; }
-  .shieldcol .lbl { font-size:16px; } .shieldcol .num { font-size:26px; text-align:right; }
-  .shieldcol .tot-l { padding-top:6px; border-top:1px solid var(--line); }
   .radar { position:relative; flex:none; width:212px; height:212px; }
   .radar .hit { opacity:0; transition:opacity .6s ease-out; } .radar .hit.on { opacity:1; transition:none; }
   .radar canvas { position:absolute; left:40px; top:40px; width:132px; height:132px; pointer-events:none; }
+  .shieldcol { flex:1; display:grid; grid-template-columns:auto 1fr; gap:4px 14px; align-items:baseline; }
+  .shieldcol .lbl { font-size:16px; } .shieldcol .num { font-size:26px; text-align:right; }
+  .shieldcol .tot-l { padding-top:6px; border-top:1px solid var(--line); }
   .shieldcol .num.tot-l { font-size:30px; color:var(--cyan); }
   .rings3 { display:flex; justify-content:space-between; align-items:flex-start; }
   .rings3 > div { display:flex; flex-direction:column; align-items:center; gap:2px; width:150px; }
@@ -148,19 +151,36 @@
   .core { flex:none; display:flex; align-items:center; justify-content:center; gap:16px; }
   .core .lbl { text-align:right; line-height:18px; white-space:normal; width:80px; }
   .core .state { width:80px; font-size:16px; color:#7FD9A4; }
-  .grid.power { grid-template-columns:repeat(2, minmax(0,1fr)); gap:4px 6px; }
-  .power .btn { justify-content:flex-start; gap:8px; min-height:42px; padding:0 10px; font-size:14px; letter-spacing:.03em; }
-  .power .btn.act { min-height:48px; }
-  /* power keys show on/off with their lamp, so on and off keep the same raised cap; read-only ones are flat */
-  .power .btn[aria-pressed] { transform:none; color:#D8F4FA; text-shadow:0 0 6px #5FF3FF55;
-         background:linear-gradient(180deg, #1E4656 0%, #0A1B24 46%, #050E14 100%);
-         box-shadow:inset 0 1px 0 #9FEFFA88, inset 0 14px 12px -12px #FFFFFF2A, inset 0 0 0 1px #5FF3FF59, 0 5px 0 #02080C, 0 9px 14px #000B; }
-  .power .btn[aria-pressed]:active:not(:disabled) { transform:translateY(4px); box-shadow:inset 0 3px 7px #000B, inset 0 0 0 1px #5FF3FF59, 0 1px 0 #02080C; }
-  .power .btn:disabled { transform:none; background:#0E202C99; color:#A9CBD6; box-shadow:inset 0 0 0 1px #234656; }
-  .power .btn i { flex:none; width:8px; height:8px; border-radius:50%; background:#2A4652; }
-  .power .btn i.on { background:var(--green); box-shadow:0 0 6px var(--green); } .power .btn i.offl { background:var(--red); box-shadow:0 0 6px var(--red); }
-  .power .btn span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; text-align:left; }
-  .power .btn small { flex:none; font-size:14px; color:var(--dim); letter-spacing:0; }
+  .grid.power { grid-template-columns:repeat(3, minmax(0,1fr)); gap:7px 6px; }
+  /* panel switch, for everything that can be switched on: a cap in a screwed plate with a strip of tape and a lamp bar,
+     lit while active. Plain grey tape; hazard tape only on the systems that can be cut. */
+  .btn.sw, .qguard { --tape:#59626A; --edge:#50585E; --lit:var(--cyan); position:relative; isolation:isolate; background:linear-gradient(165deg, #30363B, #1A1E21 38%, #121517); }
+  .btn.sw, .btn.sw[aria-pressed="true"], .btn.sw:active:not(:disabled) { flex-direction:column; justify-content:flex-start; min-height:58px; padding:0; border-radius:7px; transform:none; letter-spacing:.04em; text-shadow:none;
+         background:linear-gradient(165deg, #30363B, #1A1E21 38%, #121517);
+         box-shadow:inset 0 1px 0 #6B747A, inset 0 0 0 1px var(--edge), inset 0 -2px 3px #000A, 0 0 0 1px #000, 0 4px 8px #000B; }
+  .btn.sw::after { content:none; }
+  .tape { position:absolute; inset:4px; z-index:-1; pointer-events:none; background:repeating-linear-gradient(-45deg, var(--tape) 0 5px, #16181A 5px 11px); }
+  .sw .tape { inset:4px 15px auto; height:6px; border-radius:1px; }
+  .screws { --s:radial-gradient(circle at 42% 34%, #A3ACB2 0, #5C656B 34%, #2A3034 58%, #050607 62% 74%, transparent 78%); --d:9px; position:absolute; inset:3px; z-index:-1; pointer-events:none;
+         background:var(--s) 0 0/var(--d) var(--d) no-repeat, var(--s) 100% 0/var(--d) var(--d) no-repeat, var(--s) 0 100%/var(--d) var(--d) no-repeat, var(--s) 100% 100%/var(--d) var(--d) no-repeat; }
+  .sw .cap { width:calc(100% - 10px); height:36px; margin-top:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; border-radius:5px; transition:transform 70ms ease-out;
+         background:linear-gradient(170deg, #4B545A 0%, #333A3F 40%, #22272B 100%);
+         box-shadow:inset 0 1px 0 #A2ACB2, inset 0 -2px 2px #0008, 0 0 0 2px #0B0D0F, 0 4px 6px 1px #000B; }
+  .power .btn.sw { min-height:66px; } .power .sw .cap { height:44px; gap:6px; }
+  .sw:active:not(:disabled) .cap, .sw[aria-pressed="true"]:not(.gk) .cap { transform:translateY(1px); background:linear-gradient(170deg, #252B2F, #30383D); box-shadow:inset 0 3px 5px #000B, 0 0 0 2px #0B0D0F; }
+  .sw .cap b { font-size:14px; line-height:15px; font-weight:600; color:#DDE4E7; text-shadow:0 1px 1px #000C; } .sw[aria-pressed="true"] .cap b { color:#FFF; }
+  #view-ship .sw.big .cap b { font-size:16px; line-height:16px; }
+  .sw .bar { width:min(56%, 60px); height:7px; border-radius:2px; background:linear-gradient(180deg, #121618, #262C30); box-shadow:inset 0 1px 2px #000D, 0 1px 0 #FFFFFF26; }
+  .sw[aria-pressed="true"] .bar { background:var(--lit); box-shadow:inset 0 1px 1px #FFFFFF99, 0 0 8px var(--lit), 0 0 16px var(--lit); }
+  .btn.sw:disabled:not([aria-pressed="true"]) { --tape:#2F363B; --edge:#2C3237; } .sw:disabled .cap b { color:#7C878D; } .sw:disabled .cap { filter:brightness(.7); } .sw:disabled[aria-pressed="true"] .cap { filter:none; }
+  /* a system that can be cut: two touches to cut (the first opens the guard), one to restore */
+  .btn.gk { --tape:#B8913C; --lit:#3BE07F; }
+  /* a system the game gives no command for: same switch, shows its state, cannot be pressed */
+  .btn.sw.ro { --lit:#3BE07F; } .sw.ro:disabled .cap { filter:none; } .sw.ro:disabled .cap b { color:#C3CDD2; }
+  .btn.gk.armed, .btn.gk.armed[aria-pressed="true"], .btn.gk.armed:active:not(:disabled) { --tape:#FFB23F; --lit:#FFB23F; box-shadow:inset 0 0 0 1px #FFC15A, 0 0 0 1px #FFB23F, 0 0 18px #FFB23F88; }
+  /* the lamp alone says the state, the name never changes: lit = on, dark = off, red = not available, amber = guard open */
+  .sw:disabled:not([aria-pressed="true"]):not(.ro.offl) .bar { background:linear-gradient(180deg, #FF8A6E, #D8361F); box-shadow:0 0 7px #FF4D2D99; }
+  .gk.armed .bar { background:#FFB23F; box-shadow:inset 0 1px 1px #FFFFFF99, 0 0 8px #FFB23F, 0 0 16px #FFB23F; }
   .leds { display:flex; justify-content:space-between; }
   .leds > div { display:flex; flex-direction:column; align-items:center; gap:3px; font-size:13px; font-weight:700; color:var(--dim); }
   .leds i { width:24px; height:24px; border-radius:50%; background:#1B252B; border:4px solid #20282E; box-shadow:inset 0 1px 3px #000, 0 1px 0 #3A444C; }
@@ -532,6 +552,30 @@ function mfd(parent, width, title, cls = "") {             // module: metal rim 
 function btn(label, action, extra) {
   const b = el("button", "btn" + (extra ? " " + extra : ""), label); b.type = "button";
   if (action) b.onclick = () => trigger(b, action);
+  return b;
+}
+function sw(label, action, extra = "") {      // panel switch: plate, tape, screws, cap with its label and lamp bar
+  const b = btn("", action, "sw" + (extra && " " + extra)), cap = el("span", "cap");
+  cap.append(b.name_ = el("b", null, label), el("i", "bar")); b.append(el("i", "tape"), el("i", "screws"), cap);
+  return b;
+}
+const GUARD_MS = 3000, GUARD_MIN = 300;      // the guard closes again after 3 s; a double tap is not a confirmation
+function guarded(label, action) {
+  const b = sw(label, null, "gk");
+  let on = null, armedAt = 0, timer = 0, last = [];
+  const close = () => { clearTimeout(timer); armedAt = 0; draw(); };
+  const draw = () => {
+    const [l, , enabled, state] = last, armed = armedAt > 0;
+    b.className = "btn sw gk " + (armed ? "armed" : state) + (b.classList.contains("pending") ? " pending" : "");
+    paint(b, { pressed: on, enabled, label: `${l} power` + (armed ? ", guard open, touch again to cut" : on === false ? ", touch to restore" : ", guarded") });
+  };
+  b.onclick = () => {
+    if (on === false) return trigger(b, action);                // restoring is safe: one touch
+    if (!armedAt) { armedAt = performance.now(); timer = setTimeout(close, GUARD_MS); return draw(); }
+    if (performance.now() - armedAt < GUARD_MIN) return;
+    close(); trigger(b, action);
+  };
+  b.show = (...now) => { last = now; if (armedAt && (now[1] !== on || !now[2])) { on = now[1]; return close(); } on = now[1]; draw(); };
   return b;
 }
 function paint(b, { pressed, enabled, label }) {
@@ -932,50 +976,6 @@ function paintSilhouette() {
   S.art.ownerSVGElement.setAttribute("aria-label", "Shields by face" + (words ? `, ${words}` : ""));
 }
 
-/* ---------- top rail: vehicle (ship) or suit state (on foot), location, link ---------- */
-const R = {};
-(function buildRail() {
-  R.ship = el("h1"); R.state = el("span", "pill state");
-  R.crumbs = el("div", "crumbs"); R.link = el("span", "pill lamp-link"); R.link.setAttribute("role", "status");
-  $("rail").firstElementChild.append(R.ship, R.state, el("span", "div"), R.crumbs, R.link);
-})();
-function paintRail(v, ship, ok, linkTitle) {
-  R.ship.hidden = !ship; R.state.hidden = ship;
-  if (ship) {                                        // the ship's name only; the manufacturer is in the title
-    const full = [v.vehicle_manufacturer, v.vehicle_name].filter(Boolean).join(" ");
-    R.ship.textContent = v.vehicle_name ? String(v.vehicle_name).toUpperCase() : "—"; R.ship.title = full; R.ship.setAttribute("aria-label", full || "Ship unknown");
-  }
-  else show(R.state, "locomotion", v.locomotion == null ? null : String(v.locomotion).replaceAll("_", " "));
-  const loc = v.location_hierarchy || [], nodes = [], sep = t => el("span", "sep", t);
-  loc.forEach((p, i) => { if (i) nodes.push(sep("›")); nodes.push(el(i === loc.length - 1 ? "b" : "span", null, p)); });
-  if (!loc.length) { const n = el("span"); show(n, "location_hierarchy", null); nodes.push(n); }
-  // services of the station the player is at (published by the server from the UEX catalog); absent elsewhere
-  const here = snap.location_services;
-  if (ok && here && loc.includes(here.place)) nodes.push(serviceIcons({ services: { flight: here.flight, hangar: here.hangar_cargo, external: here.external_cargo } }));
-  if (ship) {                                        // on foot both are in JURISDICTION
-    if (v.jurisdiction) nodes.push(sep("·"), el("span", null, v.jurisdiction));
-    if (v.armistice_zone) nodes.push(sep("·"), el("span", "arm", "ARMISTICE"));
-  }
-  R.crumbs.replaceChildren(...nodes);
-  R.link.textContent = ok ? "LIVE" : linkTitle.toUpperCase(); R.link.classList.toggle("ok", ok);
-}
-
-/* ---------- SHIP view ---------- */
-const S = {};
-(function buildShip() {
-  const root = $("view-ship");
-  // MFD-01 SHIELDS, HULL, FUEL
-  const m1 = mfd(root, "500px", "SHIP STATUS"); S.m1 = m1;
-  S.master = el("div", "grid"); S.master.style.gridTemplateColumns = "repeat(3,minmax(0,1fr))";
-  S.masterBtns = MASTER.map(([l, , a]) => { const b = btn(l, a); b.style.fontSize = "16px"; S.master.append(b); return b; });
-  const radar = el("div", "shields");
-  const svg = sv("svg", { width: 212, height: 212, viewBox: "0 0 212 212", role: "img", "aria-label": "Shields by face" });
-  const c = 106, r = 83, mid = [360, 540, 630, 450];    // face centres in degrees: Front, Back, Left, Right
-  svg.innerHTML = '<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#2A1F48"/><rect width="3" height="6" fill="#C8A6FF"/></pattern></defs>' +
-    ticks(c, r + 18, 5, 72, "#1D4352") + mid.map((m, i) => `<path d="${arcD(c, r, m - 38, m + 38)}" fill="none" stroke="#10283A" stroke-width="13"/><path data-face="${i}" fill="none" stroke-width="13"/><path class="hit" d="${arcD(c, r, m - 38, m + 38)}" fill="none" stroke-width="15"/>`).join("") +
-    `<circle cx="${c}" cy="${c}" r="${r - 16}" fill="none" stroke="#173544"/><circle cx="${c}" cy="${c}" r="${r - 34}" fill="none" stroke="#132C38" stroke-dasharray="2 4"/>` +
-    '<path data-hull="generic" d="' + HULLS.generic + '" transform="translate(1 1) scale(1.05)" fill="#0E2A38" stroke="#5FF3FF" stroke-width="1.6" vector-effect="non-scaling-stroke"/><g data-art></g>';
-  S.faces = [...svg.querySelectorAll("[data-face]")].map((p, i) => ({ p, i: +p.dataset.face, mid: mid[+p.dataset.face] }));
 /* ---------- holo view: a wireframe of static/ships3d/<cargo.art>.glb inside the shield ring; without a model,
    the outline above. The nose stays up, so each shield arc is next to its own side of the ship: it only sways. ---------- */
 const HOLO = new Map();  // slug -> {v, n, tris, edges, fit}; undefined while loading, null if there is none
@@ -1067,6 +1067,50 @@ function holoTick() {
 }
 STILL.addEventListener("change", holoTick);
 
+/* ---------- top rail: vehicle (ship) or suit state (on foot), location, link ---------- */
+const R = {};
+(function buildRail() {
+  R.ship = el("h1"); R.state = el("span", "pill state");
+  R.crumbs = el("div", "crumbs"); R.link = el("span", "pill lamp-link"); R.link.setAttribute("role", "status");
+  $("rail").firstElementChild.append(R.ship, R.state, el("span", "div"), R.crumbs, R.link);
+})();
+function paintRail(v, ship, ok, linkTitle) {
+  R.ship.hidden = !ship; R.state.hidden = ship;
+  if (ship) {                                        // the ship's name only; the manufacturer is in the title
+    const full = [v.vehicle_manufacturer, v.vehicle_name].filter(Boolean).join(" ");
+    R.ship.textContent = v.vehicle_name ? String(v.vehicle_name).toUpperCase() : "—"; R.ship.title = full; R.ship.setAttribute("aria-label", full || "Ship unknown");
+  }
+  else show(R.state, "locomotion", v.locomotion == null ? null : String(v.locomotion).replaceAll("_", " "));
+  const loc = v.location_hierarchy || [], nodes = [], sep = t => el("span", "sep", t);
+  loc.forEach((p, i) => { if (i) nodes.push(sep("›")); nodes.push(el(i === loc.length - 1 ? "b" : "span", null, p)); });
+  if (!loc.length) { const n = el("span"); show(n, "location_hierarchy", null); nodes.push(n); }
+  // services of the station the player is at (published by the server from the UEX catalog); absent elsewhere
+  const here = snap.location_services;
+  if (ok && here && loc.includes(here.place)) nodes.push(serviceIcons({ services: { flight: here.flight, hangar: here.hangar_cargo, external: here.external_cargo } }));
+  if (ship) {                                        // on foot both are in JURISDICTION
+    if (v.jurisdiction) nodes.push(sep("·"), el("span", null, v.jurisdiction));
+    if (v.armistice_zone) nodes.push(sep("·"), el("span", "arm", "ARMISTICE"));
+  }
+  R.crumbs.replaceChildren(...nodes);
+  R.link.textContent = ok ? "LIVE" : linkTitle.toUpperCase(); R.link.classList.toggle("ok", ok);
+}
+
+/* ---------- SHIP view ---------- */
+const S = {};
+(function buildShip() {
+  const root = $("view-ship");
+  // MFD-01 SHIELDS, HULL, FUEL
+  const m1 = mfd(root, "500px", "SHIP STATUS"); S.m1 = m1;
+  S.master = el("div", "grid"); S.master.style.gridTemplateColumns = "repeat(3,minmax(0,1fr))";
+  S.masterBtns = MASTER.map(([l, , a]) => { const b = sw(l, a, "big"); S.master.append(b); return b; });
+  const radar = el("div", "shields");
+  const svg = sv("svg", { width: 212, height: 212, viewBox: "0 0 212 212", role: "img", "aria-label": "Shields by face" });
+  const c = 106, r = 83, mid = [360, 540, 630, 450];    // face centres in degrees: Front, Back, Left, Right
+  svg.innerHTML = '<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#2A1F48"/><rect width="3" height="6" fill="#C8A6FF"/></pattern></defs>' +
+    ticks(c, r + 18, 5, 72, "#1D4352") + mid.map((m, i) => `<path d="${arcD(c, r, m - 38, m + 38)}" fill="none" stroke="#10283A" stroke-width="13"/><path data-face="${i}" fill="none" stroke-width="13"/><path class="hit" d="${arcD(c, r, m - 38, m + 38)}" fill="none" stroke-width="15"/>`).join("") +
+    `<circle cx="${c}" cy="${c}" r="${r - 16}" fill="none" stroke="#173544"/><circle cx="${c}" cy="${c}" r="${r - 34}" fill="none" stroke="#132C38" stroke-dasharray="2 4"/>` +
+    '<path data-hull="generic" d="' + HULLS.generic + '" transform="translate(1 1) scale(1.05)" fill="#0E2A38" stroke="#5FF3FF" stroke-width="1.6" vector-effect="non-scaling-stroke"/><g data-art></g>';
+  S.faces = [...svg.querySelectorAll("[data-face]")].map((p, i) => ({ p, i: +p.dataset.face, mid: mid[+p.dataset.face] }));
   S.faceR = r; S.hits = [...svg.querySelectorAll(".hit")];
   S.hull = svg.querySelector("[data-hull]");
   S.art = svg.querySelector("[data-art]");
@@ -1082,7 +1126,7 @@ STILL.addEventListener("change", holoTick);
   const opw = el("div"); opw.style.marginTop = "auto";
   const opl = el("div", "kv"); S.opLabel = el("span", "num"); opl.append(el("span", null, "OPERATOR MODE"), S.opLabel);
   S.oper = el("div", "grid oper"); S.oper.style.cssText = "grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:4px";
-  S.operBtns = OPERATOR.map(([l, , a]) => { const b = btn(l, a); S.oper.append(b); return b; });
+  S.operBtns = OPERATOR.map(([l, , a]) => { const b = sw(l, a); S.oper.append(b); return b; });
   opw.append(opl, S.oper);
   m1.body.append(S.master, radar, rings, opw);
 
@@ -1092,11 +1136,13 @@ STILL.addEventListener("change", holoTick);
   const core = el("div", "core"); core.append(el("span", "lbl", "BOOST RESERVE"));
   S.boost = ring(core, 84, 9, 22, "Boost reserve"); S.boostState = el("span", "state"); core.append(S.boostState);
   S.power = el("div", "grid power");
-  S.powerBtns = POWER.map(([l, , a]) => { const b = btn("", a, a ? "act" : ""); b.append(el("i"), el("span", null, l), el("small")); S.power.append(b); return b; });
+  S.powerBtns = POWER.map(([l, , a]) => {
+    const b = a ? guarded(l, a) : sw(l, null, "ro"); S.power.append(b); return b;
+  });
   m2.body.append(core, S.power);
   const m3 = mfd(col2, "", "ROLE");
   S.pages = el("div", "grid"); S.pages.style.gridTemplateColumns = "repeat(4,minmax(0,1fr))";
-  S.pageBtns = PAGES.map(([id, l]) => { const b = btn(l); b.style.fontSize = "14px"; b.onclick = () => setPage(id); S.pages.append(b); return b; });
+  S.pageBtns = PAGES.map(([id, l]) => { const b = sw(l); b.onclick = () => setPage(id); S.pages.append(b); return b; });
   S.leds = semLeds(); S.leds.box.setAttribute("aria-label", "SEM LEDs"); S.leds.box.setAttribute("role", "group");
   m3.body.append(S.pages, S.leds.box);
 
@@ -1187,8 +1233,8 @@ function mkQuantum(parent) {                        // QT fuel is not here: it i
   const bar = l => { const w = el("div"), r = el("div", "kv"), v = el("span", "num"), b = el("div", "qbar"), f = el("div"); v.style.color = "#E6DAFF"; r.append(el("span", "lbl", l), v); b.append(f); w.append(r, b); bars.append(w); return { v, f }; };
   const spool = bar("SPOOL"), cal = bar("CALIBRATION");
   const unl = el("div", "qunl"); unl.hidden = true;
-  const engage = btn("ENGAGE QT", null, "qtb engage"); engage.onclick = () => trigger(engage, "v_toggle_qdrive_engagement");
-  const guard = el("div", "qguard"); guard.append(engage);
+  const engage = btn("ENGAGE", null, "qtb engage"); engage.onclick = () => trigger(engage, "v_toggle_qdrive_engagement");
+  const guard = el("div", "qguard"); guard.append(el("i", "tape"), el("i", "screws"), engage);
   m.body.append(dest, st, bars, unl, guard);
   return { sec: m.sec, pill, dv, eta, dist, pc, tb, spool, cal, unl, engage, guard };
 }
@@ -1943,52 +1989,6 @@ function render() {
   mp.sub.textContent = lm; mp.sub.style.color = "var(--amber)";
   if (!$("details").hidden) renderDetails();
 }
-function renderShip(v, a, q, ok) {
-  MASTER.forEach(([, value, action], i) => paint(S.masterBtns[i], { pressed: v.master_mode == null ? null : v.master_mode === value,
-    enabled: canPress(action), label: action ? undefined : "Stealth master mode (read only)" }));
-  OPERATOR.forEach(([l, value, action], i) => paint(S.operBtns[i], { pressed: v.operator_mode == null ? null : v.operator_mode === value,
-    enabled: canPress(action), label: `Operator mode ${l}` }));
-  // the pressed button names the mode; text only for a mode without a button, or unknown
-  const known = OPERATOR.some(([, value]) => value === v.operator_mode);
-  show(S.opLabel, "operator_mode", known ? "" : v.operator_mode == null ? null : String(v.operator_mode).replaceAll("_", " "));
-  paintSilhouette();
-  const faces = v.shield_faces || [];
-  S.faces.forEach(({ p, mid, i }) => {   // arc length = face level, amber under 50%
-    const x = faces.length === 4 ? Math.max(0, Math.min(1, faces[i])) : 0, col = x < .5 ? COL.amber : COL.cyan;
-    p.setAttribute("d", arcD(106, S.faceR, mid - 38 * x, mid + 38 * x)); p.setAttribute("stroke", col); glow(p, col + "99");
-  });
-  S.shieldVals.forEach((n, i) => { show(n, "shield_faces", faces.length === 4 ? pct(faces[i]) : null, "%"); n.style.color = faces.length !== 4 ? "" : faces[i] < .5 ? "var(--amber)" : "var(--cyan)"; });
-  show(S.shieldTotal, "shield_level", pct(v.shield_level), "%");
-  const need = nextLegNeed();
-  S.gauges.forEach(g => {
-    const x = v[g.k] ?? null, leg = g.k === "quantum_fuel" && num(x) ? need : null;
-    const col = leg == null ? g.col : leg > x ? COL.red : x - leg < .1 ? COL.amber : g.col;   // too little for the next leg, or nearly
-    g.g.set(x, col, isNA(g.k), leg);
-  });
-  // under the ring: the next leg, only when it cannot be flown (the whole route's need belongs to the maintenance screen)
-  // only when the fuel aboard does not cover it, in red
-  const short = num(need) && num(v.quantum_fuel) && need > v.quantum_fuel;
-  S.route.hidden = !short;
-  if (short) { S.route.textContent = `next leg ${Math.round(need * 100)}% · refuel`; S.route.style.color = "var(--red)"; }
-
-  const RO_TEXT = " (read only: the game has no action for it)";
-  POWER.forEach(([l, key, action], i) => {
-    const b = S.powerBtns[i], on = v[key], na = isNA(key);
-    paint(b, { pressed: on, enabled: canPress(action), label: `${l} power${action ? "" : RO_TEXT}` });
-    b.title = action ? "" : l + " power" + RO_TEXT;
-    b.children[0].className = na || on == null ? "" : on ? "on" : "offl";
-    b.children[2].textContent = na ? "n/a" : on == null ? "—" : on ? "On" : "Off";
-  });
-  S.boost.set(v.boost_reserves ?? null, COL.amber, isNA("boost_reserves"));
-  show(S.boostState, "boost_engaged", v.boost_engaged == null ? null : v.boost_engaged ? "Engaged" : "Ready");
-  PAGES.forEach(([id], i) => { S.pageBtns[i].setAttribute("aria-pressed", String(snap.page === id)); S.pageBtns[i].disabled = !connected; });
-  paintLeds(S.leds);
-
-  const spd = v.speed;
-  const dist = m => m == null ? [null] : Math.abs(m) >= 10000 ? [(m / 1000).toFixed(1), "km"] : [Math.round(m).toLocaleString("en-US"), "m"];
-  const put = (key, [text, unit], minSpan) => { const t = S.flight[key]; valueUnit(t.v, text, isNA(key), unit || ""); t.trend(TREND[key] || [], minSpan); };
-  put("speed", spd == null ? [null] : spd >= 1000 ? [(spd / 1000).toFixed(1), "km/s"] : [spd.toFixed(0), "m/s"], 20);
-  put("altitude", dist(v.altitude), 50);
 /* A face that loses shield lights its whole arc white (red once it is empty), then fades: where the fire comes from.
    Hits in a row keep it lit instead of strobing. Not a hit: generators off, or shield moved from one face to another. */
 const HIT_LOSS = .01, HIT_HOLD = 320;       // smallest loss that counts; ms lit after the last hit
@@ -2007,6 +2007,53 @@ function paintHits(v, faces, ok) {
     if (hit || x > hits.ref[i] || !lost && x < hits.ref[i] - HIT_LOSS) hits.ref[i] = x;      // small losses add up
   });
 }
+function renderShip(v, a, q, ok) {
+  MASTER.forEach(([, value, action], i) => paint(S.masterBtns[i], { pressed: v.master_mode == null ? null : v.master_mode === value,
+    enabled: canPress(action), label: action ? undefined : "Stealth master mode (read only)" }));
+  OPERATOR.forEach(([l, value, action], i) => paint(S.operBtns[i], { pressed: v.operator_mode == null ? null : v.operator_mode === value,
+    enabled: canPress(action), label: `Operator mode ${l}` }));
+  // the pressed button names the mode; text only for a mode without a button, or unknown
+  const known = OPERATOR.some(([, value]) => value === v.operator_mode);
+  show(S.opLabel, "operator_mode", known ? "" : v.operator_mode == null ? null : String(v.operator_mode).replaceAll("_", " "));
+  paintSilhouette();
+  const faces = v.shield_faces || [];
+  S.faces.forEach(({ p, mid, i }) => {   // arc length = face level, amber under 50%
+    const x = faces.length === 4 ? Math.max(0, Math.min(1, faces[i])) : 0, col = x < .5 ? COL.amber : COL.cyan;
+    p.setAttribute("d", arcD(106, S.faceR, mid - 38 * x, mid + 38 * x)); p.setAttribute("stroke", col); glow(p, col + "99");
+  });
+  paintHits(v, faces, ok);
+  S.shieldVals.forEach((n, i) => { show(n, "shield_faces", faces.length === 4 ? pct(faces[i]) : null, "%"); n.style.color = faces.length !== 4 ? "" : faces[i] < .5 ? "var(--amber)" : "var(--cyan)"; });
+  show(S.shieldTotal, "shield_level", pct(v.shield_level), "%");
+  const need = nextLegNeed();
+  S.gauges.forEach(g => {
+    const x = v[g.k] ?? null, leg = g.k === "quantum_fuel" && num(x) ? need : null;
+    const col = leg == null ? g.col : leg > x ? COL.red : x - leg < .1 ? COL.amber : g.col;   // too little for the next leg, or nearly
+    g.g.set(x, col, isNA(g.k), leg);
+  });
+  // under the ring: the next leg, only when it cannot be flown (the whole route's need belongs to the maintenance screen)
+  // only when the fuel aboard does not cover it, in red
+  const short = num(need) && num(v.quantum_fuel) && need > v.quantum_fuel;
+  S.route.hidden = !short;
+  if (short) { S.route.textContent = `next leg ${Math.round(need * 100)}% · refuel`; S.route.style.color = "var(--red)"; }
+
+  POWER.forEach(([l, key, action], i) => {
+    const b = S.powerBtns[i], on = v[key], na = isNA(key), state = na || on == null ? "" : on ? "on" : "offl", text = na ? "n/a" : on == null ? "—" : on ? "ON" : "OFF";
+    if (action) b.show(l, on, canPress(action), state, text);
+else {
+      b.className = "btn sw ro " + state;
+      paint(b, { pressed: na ? null : on, enabled: false, label: `${l} ${text} (read only)` }); b.title = "Read only: the game has no command for it";
+    }
+  });
+  S.boost.set(v.boost_reserves ?? null, COL.amber, isNA("boost_reserves"));
+  show(S.boostState, "boost_engaged", v.boost_engaged == null ? null : v.boost_engaged ? "Engaged" : "Ready");
+  PAGES.forEach(([id], i) => { S.pageBtns[i].setAttribute("aria-pressed", String(snap.page === id)); S.pageBtns[i].disabled = !connected; });
+  paintLeds(S.leds);
+
+  const spd = v.speed;
+  const dist = m => m == null ? [null] : Math.abs(m) >= 10000 ? [(m / 1000).toFixed(1), "km"] : [Math.round(m).toLocaleString("en-US"), "m"];
+  const put = (key, [text, unit], minSpan) => { const t = S.flight[key]; valueUnit(t.v, text, isNA(key), unit || ""); t.trend(TREND[key] || [], minSpan); };
+  put("speed", spd == null ? [null] : spd >= 1000 ? [(spd / 1000).toFixed(1), "km/s"] : [spd.toFixed(0), "m/s"], 20);
+  put("altitude", dist(v.altitude), 50);
   put("radar_altitude", dist(v.radar_altitude), 50);
   put("vertical_speed", v.vertical_speed == null ? [null] : [(v.vertical_speed > 0 ? "+" : "") + v.vertical_speed.toFixed(0), "m/s"], 10);
   put("g_meter", v.g_meter ? [v.g_meter.current.toFixed(1), "g"] : [null], 1);
@@ -2021,7 +2068,6 @@ function paintHits(v, faces, ok) {
   let warn = 0;
   ANN.forEach(([k, name], i) => {
     const [d, t] = S.annNodes[i], s = (v.annunciators || {})[k], unsup = (a.annunciators || {})[k] === "unsupported";
-  paintHits(v, faces, ok);
     const major = s && s.startsWith("MAJOR"), minor = s && s.startsWith("MINOR"), off = s === "OFF";
     if (major || minor) warn++;
     d.className = "lamp" + (unsup || s == null || off ? "" : major ? " rd" : minor ? " am" : "");   // nominal stays dark, like a real caution panel
@@ -2065,11 +2111,11 @@ function paintLeds(l) {
   });
 }
 function renderQuantum(q, ok) {
-  const Q = S.q, states = { OFF: "DRIVE OFF", IDLE: "READY", ALIGNING: "ALIGNING", TRAVELING: "TRAVELING", COOLDOWN: "COOLDOWN" };
+  const Q = S.q, states = { OFF: "DRIVE OFF", IDLE: "NO TARGET", ALIGNING: "ALIGNING", TRAVELING: "TRAVELING", COOLDOWN: "COOLDOWN" };
   const qa = q.availability || {}, na = k => qa[k] === "unsupported";
   const st = ok && q.status === "live" ? q.state : null;
   Q.pill.textContent = q.status === "unsupported" ? "n/a" : states[st] || "—";
-  Q.pill.style.color = { IDLE: COL.green, ALIGNING: COL.amber, TRAVELING: COL.violet }[st] || "var(--dim)";
+  Q.pill.style.color = { ALIGNING: COL.amber, TRAVELING: COL.violet }[st] || "var(--dim)";
   Q.pill.classList.toggle("flash", st === "ALIGNING");
   const get = k => ok ? q[k] : null;
   const set = (node, k, text) => { node.classList.toggle("na", na(k)); node.textContent = na(k) ? "n/a" : text == null ? "—" : text; };
@@ -2088,20 +2134,16 @@ function renderQuantum(q, ok) {
     const n = new Set((md.items || []).map(i => i.mission_id)).size || (md.items || []).length;
     Q.unl.replaceChildren(ico("unload"), el("span", "num", fmtScu(md.scu)), el("span", null, "to unload here" + (n ? ` · ${n} contract${n > 1 ? "s" : ""}` : "")));
   }
-  // ENGAGE QT only when the drive is ready (IDLE); while aligning or in quantum it is ABORT QT (the same toggle).
-  // Drive off, cooling down or state unknown: greyed out.
-  const abort = st === "TRAVELING";                  // ABORT only once in quantum; aligning is when you engage
+  const abort = st === "TRAVELING";                  // DISENGAGE only once in quantum (the same toggle)
   const can = canPress("v_toggle_qdrive_engagement");
-  // ENGAGE only once aligned on a target and calibrated (100 %); ABORT while in quantum
+  // ENGAGE only once aligned on a target and calibrated (100 %); greyed in every other state
   const cal = get("calibration_percent"), calibrated = st === "ALIGNING" && num(cal) && cal >= 99.5;
   Q.engage.disabled = !can || !(abort || calibrated);
   Q.engage.classList.toggle("abort", abort);
   Q.guard.classList.toggle("abort", abort && !Q.engage.disabled); Q.guard.classList.toggle("off", Q.engage.disabled);
-  // greyed: say why on the key itself
-  Q.engage.textContent = !Q.engage.disabled ? (abort ? "ABORT QT" : "ENGAGE QT")
-    : st === "OFF" ? "DRIVE OFF" : st === "COOLDOWN" ? "COOLDOWN" : !st ? "NO QT DATA" : !can ? "QT UNAVAILABLE"
-    : st === "IDLE" ? "NO TARGET" : st === "ALIGNING" ? `CALIBRATING ${num(cal) ? Math.floor(cal) + "%" : ""}`.trim() : "ENGAGE QT";
-  Q.engage.setAttribute("aria-label", (abort ? "Abort quantum travel" : "Engage quantum travel") +
+  // the pill and the bars above already say why it is greyed
+  Q.engage.textContent = Q.engage.disabled ? "NOT READY" : abort ? "DISENGAGE" : "ENGAGE";
+  Q.engage.setAttribute("aria-label", (abort ? "Disengage the quantum drive" : "Engage quantum travel") +
     (Q.engage.disabled ? `, not available${st ? " (" + (states[st] || st).toLowerCase() + ")" : ""}` : ""));
 }
 

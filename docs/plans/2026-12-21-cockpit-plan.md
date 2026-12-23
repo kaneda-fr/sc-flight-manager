@@ -939,3 +939,20 @@ small projector built into the panel would show it.
 - **Fallback:** no model, or an unreadable one: the outline, then the hull type, as before.
 - **Cost:** drawn on a 2D canvas 12 times a second, not at all while hidden. No library.
 - First model: the C2 Hercules (1,060 triangles), from the branch `codex/c2-hercules-glb`. 97 ships still use the outline.
+
+## WP33 — keys as cockpit switches (prototype)
+
+- **Panel switches** (`sw`) for everything that can be switched on: master mode, operator mode, role and the four
+  power systems. A cap in a screwed plate with a strip of tape and a lamp bar, lit while active. The layout is
+  unchanged. Other keys (tabs, DETAILS) are plain graphite caps.
+- **Tape:** grey, except on the systems that can be cut (power plant, engines, weapons, shields), which have hazard tape.
+  Cutting takes two touches: the first opens the guard (amber), the second, at least 0.3 s later, cuts. The guard
+  closes after 3 s. Restoring takes one touch. If the state is unknown, two.
+- **The name on a switch never changes; its lamp alone gives the state** (user, 2026-12-23): lit = on, dark = off,
+  red = not available, amber = guard open.
+- **Do not add keys for what the user's VKB already does** (user, 2026-12-23). The app does not know its bindings.
+- **Read-only systems** (coolers, life support, gravity, sensors, shield emitters) use the same switch, with grey tape,
+  so POWER CORE is a 3 x 3 block (user, 2026-12-23). They show their state but cannot be pressed: the known action list
+  has no on/off command for them, only `v_cooler_throttle_up` / `_down`.
+- **Quantum key:** same striped frame, in the panel's violet. It says ENGAGE, DISENGAGE (in quantum only) or
+  NOT READY; the pill and the bars say why. The IDLE pill reads NO TARGET.
