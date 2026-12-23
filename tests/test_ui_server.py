@@ -324,6 +324,18 @@ def test_cockpit_page_is_served():
     assert status == 200 and "2560" in html and "/api/events" in html
 
 
+@pytest.mark.parametrize("path", ["/", "/cockpit"])
+def test_pages_are_checked_again_on_every_load(path):
+    """Without it the web view may show the page of an older version after an update."""
+    async def go():
+        c = await client_for(StatusHub())
+        try:
+            return (await c.get(path)).headers.get("Cache-Control")
+        finally:
+            await c.close()
+    assert run(go()) == "no-cache"
+
+
 def test_cockpit_page_refuses_a_foreign_host():
     async def go():
         c = await client_for(StatusHub())

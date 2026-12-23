@@ -159,10 +159,10 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
     haul_distances = distances or UexDistances()
 
     async def page(_request):
-        return web.FileResponse(STATIC / "index.html")
+        return web.FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
     async def cockpit(_request):
-        return web.FileResponse(STATIC / "cockpit.html")
+        return web.FileResponse(STATIC / "cockpit.html", headers={"Cache-Control": "no-cache"})
 
     async def ship_art(request):
         slug = request.match_info["slug"]
