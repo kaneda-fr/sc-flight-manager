@@ -15,8 +15,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import datetime as dt
 import logging
 import os
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -48,6 +50,7 @@ from scfm.vkb.protocol import Bicolor, ColorMode, LedConfig, Pattern, bicolor
 log = logging.getLogger(__name__)
 
 IDENTIFY_SECONDS = 3.0
+_LOG_STAMP = re.compile(r"^<[^<>]*>")                # a Game.log line's time
 SEM_UNKNOWN_NAME = "EVO + SEM (PID unknown)"
 # Lights whatever channels the LED has (bicolour, mono or RGB), flashing from firmware.
 _FULL, _NONE = (7, 7, 7), (0, 0, 0)
@@ -202,7 +205,8 @@ class Core:
                  cargo_path=None, mission_path=None, cargo_table: dict | None = None,
                  qt_fuel_path=None,
                  recording=None, replay_file: Path | None = None, mock: bool = False,
-                 log_listener=None, dev=None) -> None:
+                 log_listener=None, dev=None,
+                 wall_clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)) -> None:
         self.hub, self._clock, self._factory, self._tick = hub, clock, client_factory, tick
         self._writer_factory, self._open, self._sem_pid, self._tap = (
             writer_factory, open_device, sem_pid, tap)
@@ -244,6 +248,7 @@ class Core:
         self._log_seen = False              # a Game.log was read before: another one is a restart
         self._recording, self._replay_file = recording, replay_file   # WP8
         self._mock = mock                    # the replay file is synthetic (mock mode)
+        self._utcnow = wall_clock
         self._log_listener = log_listener    # .line(str) for new lines, .reset()
         self._dev = dev                      # DevTap with --dev, else None
         self._recording_published = None
@@ -493,6 +498,9 @@ class Core:
 
     def replay_gamelog(self, line: str) -> None:
         """Replay mode: a recorded Game.log line goes to the tracker, as a tail would."""
+        # the listener compares the stamp with the wallet's movements, which happen now
+        now = self._utcnow().strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3]
+        self._notify_log("line", _LOG_STAMP.sub(f"<{now}Z>", line, count=1))
         if self._dev is not None:
             self._dev.gamelog((line,))
         event = parse_line(line)
@@ -502,6 +510,7 @@ class Core:
 
     def replay_loop(self) -> None:
         """Replay mode: the recording starts over, so does what it built."""
+        self._notify_log("reset")
         self._tracker.reset()
         self._last_run = None
         self._dest_name = None
