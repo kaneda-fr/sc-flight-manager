@@ -948,6 +948,51 @@ the place the player is at) says there is no flight service. An unknown value is
 
 - **Partial loading** of a pickup to fit the hold (WP22 keeps pickups whole).
 - **Music playlist control** (Spotify, for example) from the cockpit.
+- **Guided arrival / landing, with a PULL UP ground alert** (asked 2026-12-23). Shows the most efficient
+  approach speed; PULL UP is part of it. Proposed, to confirm with the user before building:
+  - Approach speed: the fastest from which the ship still stops, `v = sqrt(2 * a * h * margin)` less a
+    reaction allowance; current against target speed, and "brake now" when they meet. `a` is net braking
+    along the descent, learned per ship from the player's own descents (as `scfm/qt_fuel.py` learns fuel),
+    starting low because cargo and gravity change it.
+  - Final phase: gear, landing request, vertical speed, radar altitude. Advice only, nothing is pressed.
+  - PULL UP when descent rate * warning time + braking distance exceeds the radar altitude. Quiet when landed,
+    slow with the gear down, or already braking enough.
+  - Limits: no coordinates and no distance to the pad in the telemetry, so ground approaches only; a station
+    approach is unproven. Radar altitude glitches for up to 0.5 s (reported by another project, unverified):
+    a jump must last before it counts. Tune on dev-mode recordings of real descents.
+  - Show what the ship's own HUD does not: the target speed and the alert, not a second speed dial.
+
+To check in game (reported by another project, unverified): touching the Xeneon may take the keyboard focus from
+the game; caution lights may read MAJOR for some seconds at start-up or after SCM/NAV; calibration may read 1 for
+a moment after a jump, which would wrongly light ENGAGE; `v_toggle_qdrive_engagement` may not end a jump under way,
+which DISENGAGE relies on.
+
+### From the SC 5.0 data guides (added 2026-12-23, in this order)
+
+Source: <https://github.com/Aurelius-Draco/sc-5-data-guides>, one player's findings on 5.0 LIVE
+(5.0.205.33738). No licence: use the facts, copy no files. **Every log format below is unverified**
+until checked against a real Game.log of ours.
+
+1. **Reliable log reading.** Notifications that span several lines (`parse_line` takes one line at
+   a time, so it would miss them). Contracts still active after a game restart: check whether
+   `logbackups` can restore them.
+2. **Why it failed.** Quantum: `QT Fuel Shortfall Ignored`, `QT Abort Reason ...`, "destination is
+   obstructed", in QUANTUM DRIVE. Docking refused with its reason, and hangar time out, in FLIGHT
+   DATA.
+3. **HAUL.** A key for the loading area (`v_atc_loading_area_request`, only if the game lists it).
+   Boxes really on board, by size, from `AddPlayerCommodityItem` (the commodity name is blank).
+   Number of items sent to the freight elevator (`FillUnstowRequest`, a count only). Ship destroyed
+   (`Vehicle Destroyed`): cargo lost, route recalculated.
+4. **Commodity purchases and sales:** done, see the commodity trading plan.
+5. **Later.** Insurance claim progress in MAINTENANCE; injuries, monitored space and crime type on
+   foot; refinery done; mining module and salvage head keys; ping, server FPS and shard; after a
+   patch, report new actions, unknown telemetry fields and unknown log tags.
+
+To test in game: the guide lists "Engage Quantum Drive (Hold)", while the cockpit sends one tap of
+`v_toggle_qdrive_engagement`.
+
+Not available from the game's data, so not planned: live power pips, missile count, position, cargo
+manifest by commodity, mining and salvage readings. Power presets can be read but not applied.
 
 ## WP32 — Holo view of the ship (prototype)
 
