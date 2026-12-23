@@ -992,3 +992,11 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 - **Power** (user, 2026-12-23): the power plant switch, named POWER, stands beside the boost gauge as the main switch, with
   the same guard and lamp; the eight other systems are in a 4 x 2 grid. A gauge with the ship's maximum, the available and
   the used power is set aside: the telemetry only has on/off per group and the PWR annunciator, no power quantity.
+
+## WP36 — screens that go dark with their system (prototype)
+
+- Only two screens follow the ship's power (user, 2026-12-23): the holo view with the shield figures, and QUANTUM DRIVE.
+  All the others, the gauges and the lamps stay as they are.
+- The holo view is dark when the shield generators are off, QUANTUM DRIVE when the drive reports OFF, and both when the
+  power plant is off. The frame and the keys stay lit. Coming back, the screen flickers on in 0.7 s.
+- Unknown, unsupported or disconnected is not off: the screen stays on.

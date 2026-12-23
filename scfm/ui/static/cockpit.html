@@ -159,6 +159,13 @@
   /* the holo view and its figures are one screen, set in the metal plate */
   .holoscr { flex:none; position:relative; padding:9px; border-radius:13px; background:linear-gradient(165deg, #40474D, #1D2125 35%, #111416); box-shadow:inset 0 1px 0 #7B858B, inset 0 0 0 1px #050607, 0 2px 4px #000A; }
   .holoscr > .screws { inset:2px; z-index:0; --d:8px; }
+  /* a screen without power: black glass, its frame and the keys around it stay */
+  .holoscr > .shields, .mod.screen > .scr { transition:background-color .3s; }
+  .holoscr.off > .shields, .mod.screen.off > .scr { background:#030506; }
+  .holoscr > .shields > *, .mod.screen.v > .scr > * { transition:opacity .25s, visibility 0s; }
+  .holoscr.off > .shields > *, .mod.screen.off > .scr > * { opacity:0; visibility:hidden; transition:opacity .25s, visibility 0s .25s; }
+  .holoscr.boot > .shields > *, .mod.screen.boot > .scr > * { animation:boot .7s linear; }
+  @keyframes boot { 0%, 18% { opacity:0; } 22% { opacity:.7; } 30% { opacity:.1; } 46% { opacity:.55; } 54% { opacity:.3; } 100% { opacity:1; } }
   .shields { isolation:isolate; position:relative; display:flex; align-items:center; gap:14px; padding:3px 14px 3px 8px; border-radius:7px; overflow:hidden; background:radial-gradient(ellipse at 26% 50%, #12364A, #081722 55%, #040B11); box-shadow:0 0 0 2px #050708, 0 0 0 3px #4A535966; }
   .radar { position:relative; flex:none; width:212px; height:212px; }
   .radar .hit { opacity:0; transition:opacity .6s ease-out; } .radar .hit.on { opacity:1; transition:none; }
@@ -465,7 +472,7 @@
   #details .hrow > .btn { font-size:22px; }
   #details .cinput { height:56px; font-size:22px; }
   #details .hfree { font-size:60px; line-height:72px; } #details .hused { font-size:28px; }
-  @media (prefers-reduced-motion:reduce) { .flash, .ann .lamp.flash::before, .ann .lamp.flash b, .leds i, .valert.crit { animation:none !important; } }
+  @media (prefers-reduced-motion:reduce) { .boot > * > *, .flash, .ann .lamp.flash::before, .ann .lamp.flash b, .leds i, .valert.crit { animation:none !important; } }
 </style>
 </head>
 <body>
@@ -1239,7 +1246,7 @@ const S = {};
   S.operBtns = OPERATOR.map(([l, , a]) => { const b = sw(l, a); S.oper.append(b); return b; });
   opw.append(opl, S.oper);
   m1.head.remove(); m1.sec.setAttribute("aria-label", "Ship status");
-  const holoscr = el("div", "holoscr"); holoscr.append(radar, el("i", "screws"));
+  const holoscr = S.holoscr = el("div", "holoscr"); holoscr.append(radar, el("i", "screws"));
   m1.body.append(S.master, holoscr, rings, opw); m1.body.style.gap = "6px";
 
   // MFD-02 POWER CORE, then ROLE
@@ -2135,6 +2142,7 @@ function renderShip(v, a, q, ok) {
     p.setAttribute("d", arcD(106, S.faceR, mid - 42 * x, mid + 42 * x)); p.setAttribute("stroke", col); glow(p, col + "99");
   });
   paintHits(v, faces, ok); paintBubble(faces);
+  screenPower(S.holoscr, ok && (isOff("power_powerplants") || isOff("power_shield_generators")));
   S.shieldVals.forEach((n, i) => { show(n, "shield_faces", faces.length === 4 ? pct(faces[i]) : null, "%"); n.style.color = faces.length !== 4 ? "" : faces[i] < .5 ? "var(--amber)" : "var(--cyan)"; });
   show(S.shieldTotal, "shield_level", pct(v.shield_level), "%");
   const need = nextLegNeed();
@@ -2217,10 +2225,17 @@ function paintLeds(l) {
     l.nodes[i].title = x ? x.reason : "";
   });
 }
+// A screen goes dark only when the game says its system is off: unknown, unsupported or disconnected is not off.
+function screenPower(node, off) {
+  if (node.classList.contains("off") === off) return;
+  node.classList.toggle("off", off); node.classList.toggle("boot", !off);
+}
+const isOff = k => vals()[k] === false && !isNA(k);
 function renderQuantum(q, ok) {
   const Q = S.q, states = { OFF: "DRIVE OFF", IDLE: "NO TARGET", ALIGNING: "ALIGNING", TRAVELING: "TRAVELING", COOLDOWN: "COOLDOWN" };
   const qa = q.availability || {}, na = k => qa[k] === "unsupported";
   const st = ok && q.status === "live" ? q.state : null;
+  screenPower(Q.sec, ok && (st === "OFF" || isOff("power_powerplants")));
   Q.pill.textContent = q.status === "unsupported" ? "n/a" : states[st] || "—";
   Q.pill.style.color = { ALIGNING: COL.amber, TRAVELING: COL.violet }[st] || "var(--dim)";
   Q.pill.classList.toggle("flash", st === "ALIGNING");
