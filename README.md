@@ -7,6 +7,26 @@ Status: **phase A + 5.0 PU compatibility.** Runtime schema checks, Combat/Haulin
 policies, hardware discovery/mapping and a quantum travel display are implemented.
 See the [5.0 review](docs/plans/2026-12-21-5.0-pu-review.md) for the contract and live checks.
 
+## What it is for
+
+SC Flight Manager adds one more instrument to your ship's cockpit. It is meant to look and behave like
+a physical part of the ship: metal panels, gauges, guarded switches, warning lamps and small screens
+that start up, go dark and come back with the ship's systems.
+
+**It does not replace the game or its HUD.** The game already shows what you need to fly and fight, and
+that immersion is worth keeping. This panel sits beside it and adds two things:
+
+- **Another way to read the data.** Speed, altitude, vertical speed and G-force as curves over time,
+  shields as a hologram of your ship, and fuel gauges that show what the next quantum leg will use.
+- **Features the game does not offer.** A hauling plan with the order of the stops and what to load
+  at each, trading help for commodities, and VKB LEDs that follow the state of the ship.
+
+Three rules follow from that:
+
+- **Realistic first.** If it would look out of place in a real cockpit, it does not belong here.
+- **A few critical commands only.** Flying stays on the stick and throttle.
+- **You stay the pilot.** The app sends a command to the game only when you press its button.
+
 ## Setup (Windows)
 
 Install [uv](https://docs.astral.sh/uv/), then in this folder:
