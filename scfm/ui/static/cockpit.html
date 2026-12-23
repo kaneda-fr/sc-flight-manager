@@ -248,6 +248,7 @@
   .ann .lamp { --c:#FFB23F; --h:#FFF1CE; position:relative; isolation:isolate; min-height:0; font-size:17px; letter-spacing:.08em; border-radius:5px; color:#66727A;
          background:linear-gradient(165deg, #20272B, #0D1113 60%, #14191C); box-shadow:inset 0 0 0 1px #000, inset 0 2px 5px #000C, 0 0 0 2px #0A0C0E, 0 0 0 3px #4C555B, 0 2px 4px 3px #0008; }
   .ann .lamp.rd { --c:#FF3B30; --h:#FFD9CF; }
+  .mh > .ann { margin:0 3px 0 auto; } .mh .lamp { flex-direction:row; gap:6px; min-width:92px; height:30px; padding:0 8px; }
   .ann .lamp b { font-weight:700; transition:color .3s; } .ann .lamp i { color:#66727A; }
   .ann .lamp::before, .ann .lamp::after { content:""; position:absolute; inset:1px; border-radius:4px; pointer-events:none; }
   .ann .lamp::before { z-index:-1; opacity:0; transition:opacity .35s ease-out; background:radial-gradient(ellipse 78% 72% at 50% 48%, color-mix(in srgb, var(--c) 58%, #000), color-mix(in srgb, var(--c) 23%, #000) 105%);
@@ -1285,6 +1286,8 @@ const S = {};
   S.q = mkQuantum(col4);
   S.q.sec.style.flex = "1";
   const m5 = mfd(col4, "", "CAUTION"); m5.sec.style.flex = "none";
+  const doorBox = el("div", "ann"); S.doors = el("div", "lamp"); S.doorsText = el("i");
+  S.doors.append(el("b", null, "DOORS"), S.doorsText); S.doors.setAttribute("role", "img"); doorBox.append(S.doors); m5.head.append(doorBox);
   S.ann = el("div", "grid ann");
   S.annNodes = ANN.map(([, l]) => { const d = el("div", "lamp"), t = el("i"); d.append(el("b", null, l), t); d.setAttribute("role", "img"); S.ann.append(d); return [d, t]; });
   m5.body.append(S.ann);
@@ -2195,6 +2198,11 @@ else {
     t.textContent = unsup || s == null ? word : "";          // the lamp says the rest: dark, amber (minor) or red (major)
     d.setAttribute("aria-label", `${name} ${word}`);
   });
+  // one state for the whole ship: dark = closed, amber = open, red = open off the ground
+  const open = v.door_open, doorNA = isNA("door_open"), aloft = v.is_landed === false;
+  S.doors.className = "lamp" + (doorNA || !open ? "" : aloft ? " rd" : " am");
+  S.doorsText.textContent = doorNA ? "n/a" : open == null ? "—" : "";
+  S.doors.setAttribute("aria-label", "Doors " + (doorNA ? "n/a" : open == null ? "unknown" : !open ? "closed" : aloft ? "open in flight" : "open"));
   paintHold(S.hold);
   paintMission(S.mission);
 }

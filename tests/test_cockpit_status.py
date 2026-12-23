@@ -231,3 +231,15 @@ def test_a_stop_without_scu_counts_adds_no_scu():
     typed = _typed({"title": "Haul", "objective": "Collect Quartz from Area18.",
                     "stops": [{"text": "Collect Quartz from Area18.", "done": False}]}, None)
     assert typed["stops"][0]["scu"] is None and typed["scu"] is None
+
+
+def test_the_doors_are_published():
+    def status(doors, bad=frozenset()):
+        ship, cockpit = snapshot({"vehicle": {"state": {"name": "x", **doors}}}, bad)
+        out = cockpit_status(ship, cockpit, "live", 0.0)
+        return out["values"]["door_open"], out["availability"]["door_open"]
+
+    assert status({"doors": {"open_state": "DOOR_OPEN_STATE_OPENED"}}) == (True, "known")
+    assert status({"doors": {"open_state": "DOOR_OPEN_STATE_CLOSED"}}) == (False, "known")
+    assert status({}) == (None, "unknown")                       # a vehicle without doors
+    assert status({}, {(PKG + ".VehicleDoorState", "open_state")})[1] == "unsupported"

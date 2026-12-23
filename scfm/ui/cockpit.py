@@ -14,7 +14,7 @@ from scfm.state.model import ShipState
 from scfm.state.tri import UNKNOWN, UNSUPPORTED, Known
 
 ANNUNCIATORS = ("pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl")
-_FROM_SHIP = ("is_landed", "gear", "transformation", "radar_altitude", "hydrogen_fuel",
+_FROM_SHIP = ("is_landed", "door_open", "gear", "transformation", "radar_altitude", "hydrogen_fuel",
               "quantum_fuel")
 # CockpitState fields shown as-is; annunciators are assembled separately
 _FROM_COCKPIT = tuple(f.name for f in dc_fields(CockpitState) if not f.name.startswith("ann_"))

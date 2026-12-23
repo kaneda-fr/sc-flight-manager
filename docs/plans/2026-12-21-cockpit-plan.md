@@ -989,6 +989,8 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 - **Caution lamps** (user, 2026-12-23: they must look like lights coming on): smoked glass, black at rest, lit from behind,
   amber for minor and red for major: a deep tint in the glass and a bright legend. A fully lit lens was too bright (user). Flashing turns the
   bulb off and on. No CLEAR pill or count, and no MINOR / MAJOR / OFF word on a lamp; "n/a" and "—" stay.
+- **DOORS lamp** (user, 2026-12-23), in the CAUTION header: dark = closed, amber = open, red = open while not landed. The
+  telemetry has one state for the whole ship; whether a ramp counts, or "open" means any door, is not verified in game.
 - **Power** (user, 2026-12-23): the power plant switch, named POWER, stands beside the boost gauge as the main switch, with
   the same guard and lamp; the eight other systems are in a 4 x 2 grid. A gauge with the ship's maximum, the available and
   the used power is set aside: the telemetry only has on/off per group and the PWR annunciator, no power quantity.
