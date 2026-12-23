@@ -133,6 +133,26 @@
   .fdg > * { flex:1; } .fdg .tile { justify-content:center; align-items:center; gap:12px; }
   .fdg .num { line-height:1.2; } .fdg .fdtimes { display:grid; } .fdg .fdtimes .num, .fdg > .tile > .num { font-size:38px; }
   .fdg > .fdsum { flex-direction:row; flex-wrap:wrap; justify-content:space-around; }
+  /* LANDING: the ship comes down a corridor of descent rate against height (WP38) */
+  .ldtop, .ldbot { flex:none; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .ldtop .num { font-size:38px; line-height:42px; } .ldtop .goal .num { color:var(--green); } .ldtop .fast .num { color:var(--amber); } .ldtop .crit .num { color:var(--red); }
+  .ldplot { position:relative; flex:1; min-height:0; border-radius:6px; overflow:hidden; box-shadow:inset 0 0 0 1px #17323F; } .ldplot svg { position:absolute; inset:0; width:100%; height:100%; }
+  .ldbot.solo { grid-template-columns:minmax(0,1fr); } .ldbot.solo .lamp { min-height:52px; } .ldbot > [hidden] { display:none; }
+  .ldplot text { font-size:14px; fill:#8FC7D4; }
+  .ldbot .lamp { font-size:18px; }
+  .ldbot .gearlow { animation:gearlow 2s ease-in-out infinite; } .ldbot .gearnow { animation:gearnow .5s ease-in-out infinite; }
+  @keyframes gearlow { 50% { color:#1B1000; background:#FFB23F; box-shadow:inset 0 0 0 1px var(--amber), 0 0 18px #FFB23F99; } }
+  @keyframes gearnow { 50% { color:#FFF; background:#E02A2A; box-shadow:inset 0 0 0 1px var(--red), 0 0 22px #FF4D4DCC; } }
+  .ldpath { position:absolute; left:0; right:0; top:0; height:46px; display:flex; align-items:center; justify-content:center; font-size:28px; font-weight:800; letter-spacing:.08em; }
+  .ldpath[hidden], .ldtwo[hidden] { display:none; }
+  .ldplot text.q { font-size:17px; fill:#E6FBFF; } .ldplot text.v { font-size:24px; fill:#E6FBFF; text-anchor:middle; } .ldplot text.v .u { font-size:14px; fill:#8AA9B8; }
+  .ldtwo { position:absolute; left:0; right:0; top:0; height:46px; display:grid; grid-template-columns:1fr 1fr; gap:6px; background:#081722; }
+  .ldtwo div { display:flex; align-items:center; justify-content:space-between; padding:0 8px; border-radius:6px; white-space:nowrap; } .ldtwo span { font-size:14px; font-weight:600; } .ldtwo b { font-size:20px; font-weight:800; letter-spacing:.02em; }
+  .ldtwo .slow { color:#FFF; background:#1F6FB8; } .ldtwo .on { color:#EFFFF5; background:#17804A; } .ldtwo .fast { color:#1B1000; background:#FF9A2E; } .ldtwo .over { color:#FFF; background:#D01F1F; }
+  .ldpath.on { color:#7CFFB2; background:#0C3B2A; } .ldpath.slow { color:#8FE9F5; background:#0B2E3B; } .ldpath.fast { color:#1B1000; background:#FFB23F; }
+  .ldpath.pullup { font-size:32px; color:#FFF; background:#D01F1F; text-shadow:0 0 12px #FFB0A0; animation:pullup .5s steps(1) infinite; }
+  .mod.alarm > .scr { box-shadow:0 0 0 2px #050708, 0 0 0 4px #FF4D4D, 0 0 26px #FF4D4DAA; }
+  @keyframes pullup { 60% { color:#FF5A4D; background:#1A0606F0; text-shadow:none; } }
   .fdsum .tot { display:flex; align-items:center; gap:6px; } .fdcheck { color:var(--green); }
   .skews { display:flex; gap:5px; align-items:center; } .skews i { width:24px; height:22px; background:#123341; transform:skewX(-15deg); }
 
@@ -671,7 +691,7 @@
   #stage.lamps .leds i { background:var(--green); box-shadow:0 0 10px var(--green); animation:none; }
   #stage.lamps .lamp.airlamp { background:#3BE07F24; color:#8CF2B6; box-shadow:inset 0 0 0 1px var(--green); }
   #stage.lamps .btn.qtb:disabled { color:#F4EDFF; background:linear-gradient(180deg, #4A3676 0%, #2A1D48 60%, #1D1433 100%); box-shadow:inset 0 1px 0 #C9B6F5, inset 0 0 0 2px #C8A6FF, 0 0 22px #C8A6FF55; }
-  @media (prefers-reduced-motion:reduce) { .boot > * > *, .crt > .scr > *, .bootmsg i, .minilcd .run, .flash, .ann .lamp.flash::before, .ann .lamp.flash b, .leds i, .valert.crit { animation:none !important; } }
+  @media (prefers-reduced-motion:reduce) { .pullup, .boot > * > *, .crt > .scr > *, .bootmsg i, .minilcd .run, .flash, .ldbot .lamp, .ann .lamp.flash::before, .ann .lamp.flash b, .leds i, .valert.crit { animation:none !important; } }
 </style>
 </head>
 <body>
@@ -724,6 +744,7 @@ const ENVIRONMENT = [["AIR", "breathable_atmosphere", "bool"],
   ["RADIATION", "ambient_radiation_rate", "num"],
   ["GRAVITY", "gravity", "num"],
   ["PRESSURE", "pressure", "num"]];
+const LD_W = 286, LD_H = 320, LD_WORD = { pullup: "PULL UP", fast: "BRAKE", on: "ON PATH", slow: "SLOW" }, LD_REACH = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000];   // LANDING plot (WP38), and the heights its scale can show
 const STATE_COLOR = { ok: "var(--green)", low: "var(--amber)", crit: "var(--red)" };
 // "ok" | "low" | "crit", or null (unknown, or no threshold: hunger, thirst, radiation...). UI choices (plan WP11), not game facts.
 function vitalState(key, value, noAir) {
@@ -1514,7 +1535,7 @@ const S = {};
   const hw = el("div"); hw.style.marginTop = "auto";
   S.tape = sv("svg", { width: 286, height: 54, viewBox: "0 0 286 54", role: "img" }); S.tape.style.display = "block";
   hw.append(el("div", "lbl", "HEADING"), S.tape); air.append(hw);
-  m4.body.append(air); buildGround(m4.body);
+  m4.body.append(air); buildGround(m4.body); buildLanding(m4.body);
 
   // MFD-04 QUANTUM DRIVE, then CAUTION
   const col4 = el("div", "col"); root.append(col4);
@@ -1550,6 +1571,101 @@ function buildGround(body) {
   S.fd.delivered = item(unl); S.fd.done = item(check); S.fd.earned = item(null, "aUEC");
   root.append(sum); body.append(root);
 }
+/* ---------- LANDING (snap.landing, scfm/landing.py, plan WP38): replaces FLIGHT DATA during an approach ---------- */
+function buildLanding(body) {
+  const root = el("div", "fdview"); root.hidden = true; S.fdLanding = root;
+  const tile = (parent, label, cls) => { const t = el("div", "tile " + cls), v = el("span", "num"), l = el("span", "lbl", label); t.append(l, v); parent.append(t); return { t, v, l }; };
+  const top = el("div", "ldtop"), plot = el("div", "ldplot"), bot = el("div", "ldbot"), L = S.ld = { trail: [], range: 0 };
+  L.bot = bot; L.rate = tile(top, "DESCENT", ""); L.goal = tile(top, "TARGET", "goal");
+  L.svg = sv("svg", { viewBox: `0 0 ${LD_W} ${LD_H}`, preserveAspectRatio: "none", role: "img" });
+  L.pull = el("div", "ldpath"); L.pull.setAttribute("role", "status"); L.pull.hidden = true;
+  L.two = el("div", "ldtwo"); L.two.setAttribute("role", "status"); L.two.hidden = true;     // the descent: speed and descent rate, each its own word
+  const chip = label => { const c = el("div"), w = el("b"); c.append(el("span", null, label), w); L.two.append(c); return { c, w }; };
+  L.cSpeed = chip("SPEED"); L.cSink = chip("SINK");
+  plot.append(L.svg, L.pull, L.two);
+  L.height = tile(bot, "RADAR ALT", ""); L.gear = el("div", "lamp"); L.gear.append(el("b", null, "GEAR")); L.gear.setAttribute("role", "img");  bot.append(L.gear);
+  root.append(top, plot, bot); body.append(root);
+}
+const isLanding = () => live() && !isLanded() && !!snap.landing;
+// legs down: green; on their way, or still up when they are needed: amber.
+// Still up near the ground: a slow amber pulse, then a fast red one just before touchdown.
+function paintGear(L, gear, needed, low, touch) {
+  const up = low && /^RETRACT/.test(gear);
+  L.gear.className = "lamp" + (up ? touch ? " rd gearnow" : " am gearlow" : gear === "DEPLOYED" ? " gn" : gear && (gear !== "RETRACTED" || needed) ? " am" : "");
+  L.gear.setAttribute("aria-label", "Gear " + ({ DEPLOYED: "down", DEPLOYING: "going down", RETRACTING: "going up", RETRACTED: "up" }[gear] || "unknown"));
+}
+// A station whose distance is not known yet: the lane ahead shows how far the ship still runs before it stops.
+function paintLane(L, d) {
+  const color = d.path === "fast" ? COL.amber : COL.cyan, far = d.stop_m, reach = LD_REACH.find(r => r >= far * 1.1) || LD_REACH[LD_REACH.length - 1];
+  L.range = !L.range || far > L.range || far < L.range * .3 ? reach : L.range;
+  const base = LD_H - 34, top = 58, y = m => base - (base - top) * Math.min(1, m / L.range), half = m => 104 - 62 * Math.min(1, m / L.range), mid = LD_W / 2;
+  const lane = m => `${mid - half(m)},${y(m)} ${mid + half(m)},${y(m)}`, edge = s => `M${mid + s * half(0)} ${y(0)}L${mid + s * half(L.range)} ${y(L.range)}`;
+  const rungs = [.25, .5, .75, 1].map(f => { const m = L.range * f; return `<path d="M${lane(m).replace(" ", "L")}" stroke="#FFFFFF2E" stroke-dasharray="3 6"/>${f === .5 || f === 1 ? `<text x="6" y="${y(m) + 5}">${m >= 1000 ? m / 1000 + "k" : m}</text>` : ""}`; }).join("");
+  const [near, end] = [lane(0), lane(far).split(" ").reverse().join(" ")];
+  L.svg.innerHTML = `<rect width="${LD_W}" height="${LD_H}" fill="#06131B"/><path d="${edge(-1)}${edge(1)}" stroke="#2C5A6B" stroke-width="2"/>${rungs}
+    <polygon points="${near} ${end}" fill="${color}" fill-opacity=".24"/><path d="M${lane(far).replace(" ", "L")}" stroke="${color}" stroke-width="5"/>
+    <path d="M${mid} ${base - 12}l13 30l-13 -8l-13 8z" fill="#E6FBFF"/>`;
+  L.svg.setAttribute("aria-label", `Stops in ${far} m${d.path === "fast" ? ", too fast" : ""}`);
+}
+const LD_BAND = { slow: ["#4C7899", "#1F74BD"], on: ["#4F917A", "#1A9565"], fast: ["#C08F5E", "#E07C14"], over: ["#A35C62", "#C8222F"] };
+const SINK_TINT = { slow: "#0D304E", on: "#0E3B28", fast: "#4A2D08", over: "#521217" };      // behind the number, subtle
+// The descent rate on a moving scale, faster is lower; green where it is on the path, the white mark is the rate to fly.
+function sinkTape(d) {
+  const x = 7, w = 71, top = 164, bottom = LD_H - 16, mid = (top + bottom) / 2, k = .8, y = q => mid + (q - d.descent_ms) * k;
+  const mark = Math.max(top + 4, Math.min(bottom - 4, y(d.sink_target_ms)));
+  const clip = q => Math.max(top + 1, Math.min(bottom - 1, y(q))), from = clip(d.sink_target_ms * .6), to = clip(d.sink_target_ms * 1.05 + .5);   // as _path() in landing.py
+  let ticks = "";
+  for (let q = Math.max(0, Math.ceil((d.descent_ms - 80) / 40) * 40); y(q) < bottom - 8; q += 40)
+    if (y(q) > top + 10) ticks += `<path d="M${x} ${y(q)}h9" stroke="#8FC7D4" stroke-width="2"/>${Math.abs(y(q) - mid) > 26 ? `<text x="${x + 17}" y="${y(q) + 6}" class="q">${q}</text>` : ""}`;
+  return `<rect x="${x}" y="${top}" width="${w}" height="${bottom - top}" rx="5" fill="#04090C" stroke="#2C4A57"/><rect x="${x + 1}" y="${from}" width="${w - 2}" height="${to - from}" fill="#3A7561"/>${ticks}
+    <rect x="${x - 3}" y="${mid - 18}" width="${w + 11}" height="36" rx="5" fill="${SINK_TINT[d.sink_path] || "#04090C"}" stroke="#B9CDD5" stroke-width="2"/>
+    <text x="${x + w / 2 + 2}" y="${mid + 8}" class="v">${Math.round(d.descent_ms)}<tspan class="u"> m/s</tspan></text>
+    <path d="M${x + w + 1} ${mark}l13 -8v16z" fill="#E6FBFF" stroke="#04090C"/>`;
+}
+function paintLanding() {
+  const L = S.ld, d = isLanding() ? snap.landing : null;
+  S.m4.sec.classList.toggle("alarm", !!d && d.pull_up); const word = !d ? null : d.pull_up ? "pullup" : d.path;
+  const pair = !!d && d.phase === "descent"; L.two.hidden = !pair;
+  if (pair) for (const [x, path] of [[L.cSpeed, d.path], [L.cSink, d.sink_path]]) { x.c.className = path; x.w.textContent = path === "on" ? "ON PATH" : path === "slow" ? "SLOW" : "FAST"; }
+  L.pull.hidden = !word || pair; L.pull.className = "ldpath " + (word || ""); L.pull.textContent = LD_WORD[word] || "";
+  if (!d) { L.trail = []; L.range = 0; L.sig = ""; return; }
+  const sig = JSON.stringify(d); if (sig === L.sig) return; L.sig = sig;
+  const station = d.mode === "station", left = station ? d.distance_m : d.height_m, lane = left == null;   // metres to the pad or the ground
+  const high = d.phase === "descent", v = station || high ? d.speed_ms : Math.max(0, d.descent_ms), unit = (n, x) => valueUnit(n, x.toFixed(x < 10 ? 1 : 0), false, "m/s");
+  const metres = (n, m, about) => valueUnit(n, (about ? "~" : "") + (m >= 10000 ? (m / 1000).toFixed(1) : Math.round(m).toLocaleString("en-US")), false, m >= 10000 ? "km" : "m");
+  L.rate.l.textContent = station || high ? "SPEED" : "DESCENT"; L.goal.l.textContent = lane ? "STOPS IN" : "TARGET"; L.height.l.textContent = station ? "DISTANCE" : !high ? "RADAR ALT" : d.above_pad ? "ABOVE PAD" : "ALTITUDE";
+  L.goal.t.className = "tile" + (lane ? "" : " goal"); L.height.t.hidden = lane; L.bot.classList.toggle("solo", lane);
+  L.rate.t.className = "tile" + (d.pull_up || d.path === "over" ? " crit" : d.path === "fast" ? " fast" : "");
+  unit(L.rate.v, v);
+  if (lane) metres(L.goal.v, d.stop_m); else { unit(L.goal.v, d.target_ms); metres(L.height.v, left, d.estimated); }
+  paintGear(L, d.gear, station ? v < 30 : left < 200, !station && left < 200, left < Math.max(50, v * 6));
+  const mode = d.mode + (d.phase || ""); if (L.lane !== lane || L.mode !== mode) { L.trail = []; L.range = 0; L.lane = lane; L.mode = mode; }
+  if (lane) return paintLane(L, d);
+  const last = L.trail[L.trail.length - 1];
+  if (!last || last[0] !== left || last[1] !== v) L.trail.push([left, v]);
+  if (L.trail.length > 150) L.trail.shift();
+  // the scale closes in as the ship comes nearer; it only opens again when the ship leaves it
+  if (!L.range || left > L.range || left < L.range * .3) L.range = LD_REACH.find(r => r >= left * 1.15) || LD_REACH[LD_REACH.length - 1];
+  const at = (i, h) => { const c = d.curve, n = c.findIndex(p => p[0] >= h); if (n < 1) return c[n < 0 ? c.length - 1 : 0][i]; const [a, b] = [c[n - 1], c[n]]; return a[i] + (b[i] - a[i]) * (h - a[0]) / (b[0] - a[0]); };
+  const top = L.range, fast = at(2, top) * 1.15, k = (LD_H - 66) / top, y = h => LD_H - 10 - k * h, edge = q => LD_W - Math.min(LD_W, Math.max(0, LD_W * q / fast)), x = q => Math.max(9, Math.min(LD_W - 9, edge(q)));   // fast on the left: the way down runs left to right
+  const hs = [...Array(29).keys()].map(i => (LD_H - 10) / k * i / 28), line = (i, part = 1) => hs.map(h => `${edge(at(i, h) * part).toFixed(1)},${y(h).toFixed(1)}`);
+  const goal = line(1), limit = line(2), low = line(1, .6), least = line(1, .35), most = line(2, 1.25), band = (a, b, fill) => `<polygon points="${a.join(" ")} ${b.slice().reverse().join(" ")}" fill="${fill}"/>`, X = x(v), Y = y(Math.min(left, top)), name = m => m >= 1000 ? m / 1000 + "k" : m;
+  const trail = L.trail.filter(p => p[0] <= top).map(p => `${x(p[1]).toFixed(1)},${y(p[0]).toFixed(1)}`).join(" ");
+  const c = d.pull_up || d.path === "over" ? COL.red : d.path === "fast" ? COL.amber : d.path === "on" ? COL.green : "#8FE9F5";
+  const back = (d.way_back || []).map(p => `${x(p[1]).toFixed(1)},${y(Math.min(p[0], top)).toFixed(1)}`).join(" ");     // how to come back to the green line
+  const here = v > at(2, left) ? "over" : d.path, tone = b => LD_BAND[b][b === here ? 1 : 0];      // pastel, vivid where the ship is
+  // the corridor to fly in, between 60 % and all of the target speed
+  L.svg.innerHTML = `<rect width="${LD_W}" height="${LD_H}" fill="#06131B"/>
+    ${band(least, low, tone("slow"))}${band(low, goal, tone("on"))}${band(goal, limit, tone("fast"))}${band(limit, most, tone("over"))}
+    <polyline points="${limit.join(" ")}" fill="none" stroke="${COL.red}" stroke-width="2"/><polyline points="${goal.join(" ")}" fill="none" stroke="${COL.green}" stroke-width="3"/>
+    <polyline points="${low.join(" ")}" fill="none" stroke="${COL.green}" stroke-opacity=".5" stroke-width="1.5"/>
+    <path d="M0 ${y(top / 2)}H${LD_W}" stroke="#FFFFFF1F" stroke-dasharray="3 6"/><text x="${LD_W - 6}" y="${y(top / 2) - 5}" text-anchor="end">${name(top / 2)}</text><text x="${LD_W - 6}" y="${y(top) + 14}" text-anchor="end">${name(top)}</text>
+    <rect y="${LD_H - 10}" width="${LD_W}" height="10" fill="#6B747A"/>
+    <polyline points="${trail}" fill="none" stroke="#E6FBFF" stroke-opacity=".7" stroke-width="2"/>${word === "on" ? "" : `
+    <polyline points="${back}" fill="none" stroke="#04090C" stroke-width="7"/><polyline points="${back}" fill="none" stroke="#FFF" stroke-width="3.5" stroke-dasharray="8 5"/>`}
+    <circle cx="${X}" cy="${Y}" r="13" fill="${c}" fill-opacity=".3"/><circle cx="${X}" cy="${Y}" r="7" fill="${c}" stroke="#04090C" stroke-width="2"/>${high ? sinkTape(d) : ""}`;
+  L.svg.setAttribute("aria-label", high ? `${Math.round(left)} m left` : `${Math.round(left)} m left, ${(LD_WORD[word] || "").toLowerCase()}`);
+}
 let flSig = "", flAt = 0;                       // when the shown flight_log values arrived: the timers tick from there
 const isLanded = () => live() && (snap.flight_log || {}).landed === true;
 function fmtDur(s) {                            // mm:ss under an hour, then h:mm with its "h"
@@ -1559,8 +1675,11 @@ function fmtDur(s) {                            // mm:ss under an hour, then h:m
 }
 function paintGround() {
   const on = isLanded();
-  S.m4.title.textContent = on ? "SESSION" : "FLIGHT DATA";
-  S.fdAir.hidden = on; S.fdGround.hidden = !on; S.m4.sub.textContent = on ? "LANDED" : "";
+  const approach = isLanding();
+  S.m4.title.textContent = on ? "SESSION" : approach ? snap.landing.mode === "station" ? "STATION APPROACH" : snap.landing.phase === "descent" ? "DESCENT" : "LANDING" : "FLIGHT DATA";
+  S.fdAir.hidden = on || approach; S.fdLanding.hidden = !approach; S.fdGround.hidden = !on;
+  S.m4.sub.textContent = on ? "LANDED" : "";
+  paintLanding();
   if (!on) return;
   const f = snap.flight_log, since = num(f.landed_for_s) ? f.landed_for_s + (Date.now() - flAt) / 1000 : null;
   const set = (node, s) => { const [text, unit] = fmtDur(s); node.replaceChildren(text, ...(unit ? [el("small", null, unit)] : [])); };

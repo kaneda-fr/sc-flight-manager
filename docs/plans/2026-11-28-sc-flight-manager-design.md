@@ -702,7 +702,7 @@ screen, because macOS keeps a normal window below that screen's menu bar.
 **Mock mode.** The game never runs on a Mac, so on macOS the app starts in mock mode unless
 `--replay`, `--exe` or `--no-mock` is given (`--mock` forces it on any OS). Each launch
 `scfm/mock/scenario.py` writes a synthetic version 2 recording to
-`<cache>/mock/mock-session.jsonl` (a 150 s hauling run: takeoff, quantum travel, landing,
+`<cache>/mock/mock-session.jsonl` (a 225 s hauling run: takeoff, quantum travel, landing,
 three contracts) and the app replays it as `--replay` would. The schema is the hand-built one
 in `scfm/mock/schema.py`, so mock mode proves nothing about the game's real schema. The status
 page says MOCK, game actions are accepted and dropped without contacting the game, and

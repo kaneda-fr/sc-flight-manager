@@ -948,19 +948,7 @@ the place the player is at) says there is no flight service. An unknown value is
 
 - **Partial loading** of a pickup to fit the hold (WP22 keeps pickups whole).
 - **Music playlist control** (Spotify, for example) from the cockpit.
-- **Guided arrival / landing, with a PULL UP ground alert** (asked 2026-12-23). Shows the most efficient
-  approach speed; PULL UP is part of it. Proposed, to confirm with the user before building:
-  - Approach speed: the fastest from which the ship still stops, `v = sqrt(2 * a * h * margin)` less a
-    reaction allowance; current against target speed, and "brake now" when they meet. `a` is net braking
-    along the descent, learned per ship from the player's own descents (as `scfm/qt_fuel.py` learns fuel),
-    starting low because cargo and gravity change it.
-  - Final phase: gear, landing request, vertical speed, radar altitude. Advice only, nothing is pressed.
-  - PULL UP when descent rate * warning time + braking distance exceeds the radar altitude. Quiet when landed,
-    slow with the gear down, or already braking enough.
-  - Limits: no coordinates and no distance to the pad in the telemetry, so ground approaches only; a station
-    approach is unproven. Radar altitude glitches for up to 0.5 s (reported by another project, unverified):
-    a jump must last before it counts. Tune on dev-mode recordings of real descents.
-  - Show what the ship's own HUD does not: the target speed and the alert, not a second speed dial.
+- **Landing guide, next steps** (WP38 is the first): tune it on recorded descents; landing request.
 
 To check in game (reported by another project, unverified): touching the Xeneon may take the keyboard focus from
 the game; caution lights may read MAJOR for some seconds at start-up or after SCM/NAV; calibration may read 1 for
@@ -1099,3 +1087,70 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
   running dots, the keys and gauges stay dimmed, and the link lamp says WAITING FOR GAME. This includes a game that quits.
 - **DISCONNECTED** (the page lost the app) is only the link lamp in the top bar, in red (user, 2026-12-23). The panels keep
   their last content, dimmed. "Passphrase required" keeps the banner in the middle, because it asks for an action.
+
+## WP38 — landing guide and PULL UP (prototype)
+
+Asked 2026-12-23. During an approach FLIGHT DATA becomes LANDING (ground) or STATION APPROACH: two cases,
+never both (user, 2026-12-23: a station approach has no altitude). Advice only: nothing is pressed.
+`scfm/landing.py`; hub key `landing` (null when there is no approach), `mode` is `ground` or `station`.
+Ground means an altitude under 20 km; without an altitude, or higher, it is space, whatever the radar altitude says.
+
+**Station**
+
+- **Approach**: the armistice zone entered from outside (or after quantum travel), or the gear lowered in flight.
+  Leaving a station is not one. It ends at touchdown or out of the zone with the gear up.
+- **Distance left**: the game's `remaining_distance_m` when it is given outside quantum travel for this very
+  place (unverified that it ever is). Else an estimate, shown with `~`: the way flown on earlier visits from the
+  end of the quantum travel, or from the edge of the zone, to the pad, less what was flown since. Kept per
+  station under `ways_m`. Its last 8 % is dropped: another pad or another side makes it worthless there.
+- **Screen**: with a distance, the same corridor as over the ground, speed against distance. Without one (first
+  visit, last metres) speed and STOPS IN, the distance needed to stop, on a lane ahead. No PULL UP here.
+  BRAKE also when PROX is lit and the stop is longer than 150 m.
+- Braking is learned apart from the ground's (no gravity), under `stations` in the same file.
+- Unverified in game: that a station gives no altitude, that `speed` is relative to it, when PROX lights,
+  how far the armistice zone reaches.
+
+**Ground, 1: the descent** (user, 2026-12-23: over a planet, altitude and speed must both be followed; chosen among
+speed and altitude tapes, a side profile and an angle display)
+
+- **Shown** from 40 km down to the final, title DESCENT, `phase` `descent`: total speed against altitude, in the same
+  corridor, then the altitude and the GEAR lamp. No PULL UP: the terrain is unknown.
+- **Descent rate** (user, 2026-12-23): on a small moving scale over the curve, faster is lower, green only where it is on the path, the number on a
+  subtle tint of its state, a white mark
+  at the rate to fly: the target speed on a way down at 45 degrees (placeholder). SPEED and SINK each have their own word:
+  SLOW blue, ON PATH green, FAST orange, then red past what the ship can still stop from.
+- **Starts** after 1 s sinking at 10 m/s or more, when that rate reaches the ground within 10 minutes. It ends after 20 s
+  without sinking or 3 s of climbing, and under 1,000 m if the radar altitude never came.
+- **Altitude** (ALTITUDE) is above sea level. Once the ship has landed at a place, in its armistice zone, the altitude of its
+  pads is kept under `pads_m`, and the next descent counts from there (ABOVE PAD). The place is the last quantum
+  destination or the current location. Elsewhere nothing is kept: the place may be the whole planet.
+- **Limits**: no distance to the pad (the game gives none), so the target counts the height as the whole way to stop, which
+  is careful on a shallow way down. Air drag is not counted. Unverified in game: where a quantum travel to a surface
+  ends (about 30 km, says RSI support), and what the radar altitude reads high up.
+
+**Ground, 2: the final** (`phase` `final`), title LANDING
+
+- **Target descent rate**: the fastest from which the ship still stops above the ground, counting on 70 % of
+  its braking and 2 s of reaction. **PULL UP**: faster than the full braking stops after 1 s, for 0.2 s; it then
+  stays at least 1 s. Quiet when landed, below 6 m/s with the gear down, or already braking enough.
+- **Approach**: below 2,000 m, descending faster than 3 m/s, with the gear down or the ground less than 30 s
+  away, or straight from the descent. It ends at touchdown, above 2,200 m, in quantum travel, or after climbing for 3 s.
+- **Braking** is the net deceleration along the descent, over 1 s, best of each descent. Learned per ship class,
+  saved in `landing.json` (never from a replay). It starts at 6 m/s2; a better descent moves it halfway, a gentler
+  one by a tenth. Cargo and gravity change it, and it is not corrected for them.
+- **Radar altitude**: a jump or a gap counts only after 0.5 s; until then the height follows the vertical speed.
+- **Screen** (user, 2026-12-23: the curve must say whether the ship is on the right path): speed and target, the
+  curve with the ship's trail, then the distance left and the GEAR lamp, which, while the gear is
+  up, pulses slowly in amber under 200 m above the ground, then fast in red just before touchdown (under 50 m, or
+  6 s away). The corridor to fly in, bright green,
+  is 60 to 100 % of the target speed. A band above the curve says ON PATH, SLOW, BRAKE, or PULL UP, which
+  flashes and turns the screen's frame red.
+- **Curve** (user, 2026-12-23; all three approaches): the way down runs left to right, fast and high on the left, the ground
+  on the right. Bands along the corridor, dark beyond: blue too slow, green, orange too fast, red past the limit; pastel,
+  except the band the ship is in, which is vivid. Off the
+  path, a white dashed line (`way_back`) shows how to come back to it: full braking when too fast, the same speed held when
+  slow. When it reaches the ground still moving, braking alone is not enough.
+- **Limits**: vertical only, no terrain ahead, no pad position. Every constant
+  is a placeholder until tuned on dev-mode recordings of real descents.
+- The mock flight comes down from 15 km, too fast then on the path, forgets to brake (PULL UP), then lands on target; `--mock trade` flies a
+  station approach wherever the UEX place is a station.

@@ -1,7 +1,7 @@
 """The mock session: one deterministic hauling run, written as a version 2 recording.
 
-A loop of 150 s at 5 Hz: parked and loading at Lorville, takeoff, cruise (with a light hit),
-quantum travel to Area18 (in NAV, shields down), approach, landing, delivery. Three hauling contracts come from
+A loop of 225 s at 5 Hz: parked and loading at Lorville, takeoff, cruise (with a light hit),
+quantum travel to Area18 (in NAV, shields down), a long way down, landing, delivery. Three hauling contracts come from
 synthetic Game.log lines (same shapes as the real log, no player handle or id anywhere); the
 tracked one also comes through the telemetry's `tracked_contract`. Everything is invented.
 """
@@ -15,10 +15,14 @@ from pathlib import Path
 
 from google.protobuf import json_format
 
+from scfm.landing import DEFAULT_BRAKE, target_speed
 from scfm.mock.schema import frame, make_pool
 from scfm.telemetry.session import make_header
 
-LOOP_S = 150
+FLIGHT_S = 150                           # the flight itself, whose times are used all over this file
+HIGH_S = 75                              # the way down from high above, put in at _TOP
+LOOP_S = FLIGHT_S + HIGH_S
+PAD_M = 240.0                            # the ground's altitude above sea level
 HZ = 5
 SHIP_CLASS = "CRUS_Starlifter_C2"
 DISTANCE_M = 22e9                        # quantum leg Hurston -> ArcCorp, roughly
@@ -48,6 +52,7 @@ def _gamelog(started_at: dt.datetime, hauls: tuple) -> list[tuple[float, str]]:
     lines: list[tuple[float, str]] = []
 
     def add(t: float, text: str) -> None:
+        t += HIGH_S if t >= _TOP else 0
         stamp = (started_at + dt.timedelta(seconds=t)).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3]
         lines.append((t, f"<{stamp}Z> [Notice] {text}"))
 
@@ -105,19 +110,93 @@ def _curve(t: float, *points: tuple[float, float]) -> float:
     return points[-1][1]
 
 
+# The descent, from the ground up: on the guide's speed at the end, before that a pilot who comes in at
+# 150 m/s, brakes late (PULL UP) and hard.
+_DOWN, _FINAL, _HOLD, _TOP = 135.0, 122.0, 114.0, 104.0
+_STEP = 0.05
+
+
+def _descent() -> list[float]:
+    """Altitudes every _STEP seconds, backwards from the touchdown to _HOLD."""
+    heights, height, rate = [0.0], 0.0, 0.0
+    for i in range(1, round((_DOWN - _HOLD) / _STEP) + 1):
+        if i * _STEP <= _DOWN - _FINAL:
+            rate = 0.9 * target_speed(height, DEFAULT_BRAKE)
+        else:
+            rate = min(150.0, rate + 40 * _STEP)
+        height += rate * _STEP
+        heights.append(height)
+    return heights
+
+
+_HEIGHTS = _descent()
+
+
+def _from_high() -> list[tuple[float, float, float]]:
+    """(height, total speed, descent rate) every _STEP seconds, backwards from _TOP: too fast at first, then on
+    the guide's speed, and careless again at the end."""
+    height = _HEIGHTS[-1] + 150 * (_HOLD - _TOP)
+    out = []
+    for i in range(round(HIGH_S / _STEP) + 1):
+        back = i * _STEP
+        on_path = target_speed(height, DEFAULT_BRAKE) * _curve(back, (0, .85), (HIGH_S - 22, .85), (HIGH_S - 12, 1.3))
+        speed, sink = _curve(back, (0, 175), (8, on_path)), _curve(back, (0, .857), (8, .7))
+        out.append((height, speed, speed * sink))
+        height += speed * sink * _STEP
+    return out
+
+
 def _altitude(t: float) -> float | None:
     if t < 55:
         return _curve(t, (18, 0), (28, 180), (55, 32_000))
-    if t > 104:
-        return _curve(t, (104, 32_000), (122, 900), (135, 0))
+    if t >= _DOWN:
+        return 0
+    if t > _HOLD:
+        x = (_DOWN - t) / _STEP
+        i = int(x)
+        return _HEIGHTS[i] + (x - i) * (_HEIGHTS[min(i + 1, len(_HEIGHTS) - 1)] - _HEIGHTS[i])
+    if t >= _TOP:
+        return _HEIGHTS[-1] + 150 * (_HOLD - t)
     return None                                      # deep space: no altitude
 
 
 def _speed(t: float) -> float:
+    if t >= _DOWN - 1 / HZ:
+        return 0.0
+    if _TOP <= t < _DOWN - 1 / HZ:
+        descent = (_altitude(t) - _altitude(t + 1 / HZ)) * HZ
+        return math.hypot(descent, _curve(t, (_TOP, 90), (120, 90), (130, 3), (_DOWN, 0)))
     wobble = 14 * math.sin(t / 2.3) * _curve(t, (26, 0), (32, 1), (48, 1), (55, 0))
     return max(0.0, wobble + _curve(
         t, (18, 0), (24, 35), (36, 190), (52, 230), (66, 1_150), (70, 1_150), (84, 195_000),
-        (86, 195_000), (100, 1_100), (106, 620), (120, 210), (130, 45), (135, 0)))
+        (86, 195_000), (100, 1_100), (_TOP, 420)))
+
+
+def _dock_speeds() -> list[float]:
+    """Speeds every _STEP seconds, backwards from the pad: on the guide's path, after a late hard braking."""
+    speeds, way = [0.0], 0.0
+    for i in range(1, round((_DOWN - TRAVEL[1]) / _STEP) + 1):
+        on_path = 0.85 * target_speed(way, 14)
+        speed = on_path if i * _STEP <= 26 else min(420.0, speeds[-1] + 22 * _STEP)
+        speeds.append(speed)
+        way += speed * _STEP
+    return speeds
+
+
+_DOCK_SPEEDS = _dock_speeds()
+
+
+def in_space(frame_: dict, t: float) -> None:
+    """Turn the frame's take-off or landing into one at a station: no altitude, straight in or out."""
+    state = frame_["vehicle"]["state"]
+    instruments = state["flight"]["instruments"]
+    instruments.pop("altitude", None)
+    instruments.update(radar_altitude=0, vertical_speed_indicator=0)
+    if t > TRAVEL[1]:
+        instruments["speed"] = _DOCK_SPEEDS[max(0, round((_DOWN - t) / _STEP))]
+        frame_["actor"]["state"]["location"]["armistice_zone"] = t >= 109
+        if 121 <= t < 135:
+            state["annunciators"]["prox"] = "ANNUNCIATOR_STATE_MINOR_ON"
 
 
 def _quantum(t: float) -> dict:
@@ -134,7 +213,7 @@ def _quantum(t: float) -> dict:
         out.update(state="TRAVELING", destination=target, spool_ratio=1, calibration_ratio=1,
                    eta_seconds=end - t,
                    remaining_distance_m=_curve(t, (start, DISTANCE_M), (end, 12_000)))
-    elif end <= t < end + 6:
+    elif end <= t < _TOP:
         out["state"] = "COOLDOWN"
     out["state"] = "QUANTUM_TRAVEL_STATE_" + out["state"]
     return out
@@ -199,7 +278,7 @@ def _frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
         "radar_altitude": altitude if altitude is not None and altitude < 2_000 else 0,
     }
     if altitude is not None:
-        instruments["altitude"] = altitude
+        instruments["altitude"] = altitude + PAD_M
     annunciators = {name: "ANNUNCIATOR_STATE_NOMINAL" for name in
                     ("pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl")}
     if not engines:
@@ -265,11 +344,25 @@ def _frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
     }
 
 
+_FROM_HIGH = _from_high()
+
+
+def _loop_frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
+    """The flight, held at _TOP for the way down from high above."""
+    if not _TOP <= t < _TOP + HIGH_S:
+        return _frame(t if t < _TOP else t - HIGH_S, sequence, ends_at_ms, hauls)
+    out = _frame(_TOP, sequence, ends_at_ms, hauls)
+    height, speed, sink = _FROM_HIGH[round((_TOP + HIGH_S - t) / _STEP)]
+    out["vehicle"]["state"]["flight"]["instruments"].update(
+        altitude=height + PAD_M, radar_altitude=0, speed=speed, vertical_speed_indicator=-sink)
+    return out
+
+
 def write(path: str | Path, *, started_at: dt.datetime, hauls: tuple = _HAULS) -> Path:
     """Write the whole loop to `path`; the same `started_at` gives the same bytes. Blocking."""
     ends_at_ms = int((started_at + dt.timedelta(minutes=45)).timestamp() * 1000)
     return save(path, started_at, _gamelog(started_at, hauls),
-                ((i / HZ, _frame(i / HZ, i + 1, ends_at_ms, hauls)) for i in range(LOOP_S * HZ)))
+                ((i / HZ, _loop_frame(i / HZ, i + 1, ends_at_ms, hauls)) for i in range(LOOP_S * HZ)))
 
 
 def save(path: str | Path, started_at: dt.datetime, lines: list[tuple[float, str]],

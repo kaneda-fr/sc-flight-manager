@@ -47,7 +47,7 @@ def test_recording_is_a_readable_v2_loop_at_5_hz(recording, events):
     assert header["version"] == 2
     assert [c for c in verify(decode_schema(header["schema"]), ALL) if not c.ok] == []
     times = [t for t, _, _ in events]
-    assert times == sorted(times) and 120 <= times[-1] <= 180
+    assert times == sorted(times) and scenario.LOOP_S - 1 <= times[-1] < scenario.LOOP_S
     frames = [t for t, kind, _ in events if kind == "frame"]
     assert max(b - a for a, b in zip(frames, frames[1:])) <= 0.25
 
@@ -94,7 +94,7 @@ def test_frames_cover_takeoff_quantum_and_landing(events):
     for name in ("speed", "shield_level", "health", "altitude"):
         assert len(set(known(getattr(v, name) for _, v in seen))) > 10, name
     altitude = known(v.altitude for _, v in seen)
-    assert altitude[0] == 0 and altitude[-1] == 0 and max(altitude) > 1000
+    assert altitude[0] == altitude[-1] == scenario.PAD_M and max(altitude) > 10_000
 
 
 def test_shields_drain_in_nav_and_charge_again_in_scm(events):
@@ -129,11 +129,11 @@ def test_contracts_reach_the_mission_and_cargo_layers(events):
             core.on_frame(payload)
         else:
             core.replay_gamelog(payload)
-        for mark in (5, 60, 148):
+        for mark in (5, 60, 148 + scenario.HIGH_S):
             if t >= mark and mark not in shots:
                 shots[mark] = hub.snapshot()
 
-    early, cruise, end = shots[5], shots[60], shots[148]
+    early, cruise, end = shots[5], shots[60], shots[148 + scenario.HIGH_S]
     m = cruise["missions"]
     assert m["status"] == "ok" and len(m["active"]) == 3
     assert all(c["kind"] == "cargo" and c["source"] == "log" for c in m["active"])
@@ -223,3 +223,30 @@ def test_mock_actions_never_leave_the_process():
 
 def test_status_page_labels_mock_telemetry():
     assert "MOCK" in Path("scfm/ui/static/index.html").read_text()
+
+
+def test_the_mock_descent_shows_the_guide_an_alarm_then_a_landing_on_speed(events):
+    hub, now = StatusHub(), [0.0]
+    core = Core(hub, clock=lambda: now[0], cargo_table={}, replay_file=Path("mock-session.jsonl"), mock=True)
+    core.on_link("live")
+    alarms = []
+    for lap in range(3):
+        seen = []
+        for t, kind, payload in events:
+            now[0] = lap * scenario.LOOP_S + t
+            if kind == "frame":
+                core.on_frame(payload)
+                seen.append((t, hub.snapshot()["landing"]))
+        shown = [(t, x) for t, x in seen if x]
+        high = [(t, x) for t, x in shown if x["phase"] == "descent"]
+        assert high[0][1]["height_m"] > 10_000 and high[0][1]["above_pad"] is (lap > 0)      # taught by the first landing
+        assert {x["path"] for _, x in high} >= ({"fast", "on"} if lap == 0 else {"on"})
+        assert all(b - a < 0.3 for (a, _), (b, _) in zip(shown, shown[1:]))      # one approach, down to the pad
+        assert shown and all(t > 104 for t, _ in shown)              # not at take-off, not in cruise
+        alarms.append([t for t, x in shown if x["pull_up"]])
+        assert alarms[-1] and max(alarms[-1]) < 124 + scenario.HIGH_S                  # then it brakes in time
+        assert not any(x["path"] == "fast" for t, x in shown if t > 125 + scenario.HIGH_S)
+        assert seen[-1][1] is None
+        core.replay_loop()
+    assert len(alarms[-1]) / scenario.HZ >= 1
+    assert core.landing.brake()[1] == 3

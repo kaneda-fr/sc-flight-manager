@@ -169,7 +169,7 @@ def main(argv=None) -> None:
                 ledmap=LedMap(args.cache / "led_map.json"),
                 passphrase=os.environ.get("SCFM_TELEMETRY_PASSPHRASE", ""),
                 cargo_path=state_dir / "cargo.json", mission_path=state_dir / "missions.json",
-                qt_fuel_path=state_dir / "qt_fuel.json")
+                qt_fuel_path=state_dir / "qt_fuel.json", landing_path=state_dir / "landing.json")
     sup = Supervisor(hub, args.cache, PHASE_A + COCKPIT + ACTOR + ACTIONS,
                      find_exe=(lambda: args.exe) if args.exe else running_exe,
                      on_level=lambda level: shell.set_level(level) if shell else None,

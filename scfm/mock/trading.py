@@ -25,7 +25,7 @@ WALLET = 2_000_000
 BUDGET_SHARE = 0.5                      # the app's default
 PARKED_S = 45                           # added to the hauling flight's time on the ground
 _PARKED_AT = 5.0                        # the moment of that flight which is held meanwhile
-LEG_S = scenario.LOOP_S + PARKED_S
+LEG_S = scenario.FLIGHT_S + PARKED_S
 BUY_AT, SELL_AT = 28.0, 138.0 + PARKED_S            # seconds of a leg
 _SPENT_AT = 80.0 + PARKED_S                         # in quantum travel
 _SHOP = "Mock_Commodities"
@@ -40,6 +40,7 @@ class Leg:
     scu: float
     cost: int
     earned: int
+    in_space: bool = False              # a station: no altitude there
 
 
 @dataclass(frozen=True)
@@ -71,7 +72,8 @@ async def find_run(source, *, now: float) -> Run:
         row, here = offer.row, sites[site][0]
         return Leg(advice._place(here), here.get("planet_name") or here.get("orbit_name") or SYSTEM,
                    row["commodity"], str(uuid.uuid5(uuid.NAMESPACE_OID, "scfm-mock/" + row["commodity"])),
-                   row["quantity_scu"], row["cost_auec"], round(row["quantity_scu"] * row["price_sell"]))
+                   row["quantity_scu"], row["cost_auec"], round(row["quantity_scu"] * row["price_sell"]),
+                   bool(here.get("space_station_name")))
 
     trips = []
     for (a, b), out in best.items():
@@ -127,6 +129,8 @@ def _frame(run: Run, t: float, sequence: int) -> dict:
     del state["tracked_contract"]
     state["uec_balance"] = _wallet(run, t)
     here, there = run.legs[n], run.legs[1 - n]
+    if (here if at < scenario.TRAVEL[0] else there).in_space:
+        scenario.in_space(out, at)
     hierarchy = scenario._location(at)
     if len(hierarchy) > 1:
         stop = here if at < 50 else there

@@ -111,7 +111,7 @@ Options:
 Without the game (the default on macOS), the app plays synthetic telemetry:
 
 ```
-uv run scfm --mock         # a hauling run, looping every 150 s
+uv run scfm --mock         # a hauling run, looping every 225 s
 uv run scfm --mock trade   # a trading round trip, looping every 6.5 min
 ```
 

@@ -237,7 +237,7 @@ def test_the_snapshot_carries_the_live_rate_and_only_arrival_is_saved(tmp_path):
         core.on_frame(telemetry("TRAVELING", .76, 8))
         q = hub.snapshot()["quantum"]
         assert q["fuel_per_gm"] == pytest.approx(.02) and q["fuel_rate_live"] is True
-        assert q["fuel_samples"] == 0 and not core._qt_fuel_saves and not path.exists()
+        assert q["fuel_samples"] == 0 and not core._learned_saves and not path.exists()
         core.on_frame(telemetry("TRAVELING", .7, .01))
         core.on_frame(telemetry("COOLDOWN", .7))
         q = hub.snapshot()["quantum"]

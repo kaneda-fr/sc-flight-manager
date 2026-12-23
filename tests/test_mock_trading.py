@@ -1,6 +1,7 @@
 """The trading mock: a round trip between two stations, priced from UEX rows (invented here)."""
 import asyncio
 import datetime as dt
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -122,3 +123,24 @@ def test_every_trade_reaches_the_trade_log_on_each_lap(run, events):
 @pytest.mark.parametrize("argument, expected", [(None, "haul"), ("haul", "haul"), ("trade", "trade")])
 def test_mock_kind(argument, expected):
     assert mock_kind(argument) == expected
+
+
+def test_a_station_is_reached_without_an_altitude_and_a_city_with_one(run, tmp_path):
+    out, back = run.legs                                        # from the city to the station, and back
+    mixed = replace(run, legs=(replace(out, in_space=False), replace(back, in_space=True)))
+    path = trading.write(tmp_path / "s.jsonl", mixed, started_at=STARTED)
+    hub, now = StatusHub(), [0.0]
+    core = Core(hub, clock=lambda: now[0], cargo_table={}, replay_file=path, mock=True)
+    core.on_link("live")
+    seen = []
+    for t, kind, payload in replay_events(path, decode_schema(read_header(path)["schema"])):
+        now[0] = t
+        if kind == "frame":
+            core.on_frame(payload)
+            if hub.snapshot()["landing"]:
+                seen.append((t, hub.snapshot()["landing"]))
+    first = [x for t, x in seen if t < trading.LEG_S]
+    second = [x for t, x in seen if t >= trading.LEG_S]
+    assert {x["mode"] for x in first} == {"station"} and {x["mode"] for x in second} == {"ground"}
+    assert not any(x["pull_up"] for x in first) and any(x["pull_up"] for x in second)
+    assert first[-1]["stop_m"] < 20 and "distance_m" not in first[0]          # never seen before

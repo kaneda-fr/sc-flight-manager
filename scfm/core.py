@@ -26,6 +26,7 @@ from pathlib import Path
 
 from scfm.cargo import CargoBook, load_book, load_table, save_book
 from scfm.flight_log import FlightLog
+from scfm.landing import LandingGuide, load_brakes, save_brakes
 from scfm.gamelog import LogTail, Tracker, parse_line
 from scfm.mission import MissionOverrides, MissionUnavailable, contract_key, resolve
 from scfm.policy import POSITIONS, evaluate, to_configs
@@ -194,6 +195,9 @@ def find_game_log(exe) -> Path | None:
     return None
 
 
+_NEVER = object()                 # nothing published yet (None is a value too)
+
+
 class Core:
     def __init__(self, hub, *, clock: Callable[[], float] = time.monotonic,
                  client_factory=TelemetryClient, tick: float = 0.2,
@@ -203,7 +207,7 @@ class Core:
                  profile_finder=find_profile, profile_stamper=profile_stamp,
                  actions_factory=ActionClient.for_pool,
                  cargo_path=None, mission_path=None, cargo_table: dict | None = None,
-                 qt_fuel_path=None,
+                 qt_fuel_path=None, landing_path=None,
                  recording=None, replay_file: Path | None = None, mock: bool = False,
                  log_listener=None, dev=None,
                  wall_clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)) -> None:
@@ -234,8 +238,11 @@ class Core:
         self._cargo_lock = asyncio.Lock()
         self.qt_fuel = QtFuelMeter()
         self._qt_fuel_path = qt_fuel_path
-        self._qt_fuel_lock = asyncio.Lock()
-        self._qt_fuel_saves: set[asyncio.Task] = set()
+        self.landing = LandingGuide()       # WP38: approach speed and PULL UP
+        self._landing_path = landing_path
+        self._landing_published: object = _NEVER
+        self._learned_lock = asyncio.Lock()
+        self._learned_saves: set[asyncio.Task] = set()
         self._tracker = Tracker()           # WP7: missions from Game.log
         self._log_status = "no_game"
         self._log_path: Path | None = None
@@ -349,6 +356,7 @@ class Core:
                 landed = state.is_landed
                 self.flight.observe(landed.value if isinstance(landed, Known) else None, now)
             self._measure_qt_fuel(state, view)
+            self._guide_landing(state, view, now)
             self.refresh()
         except Exception:  # noqa: BLE001
             log.exception("frame handling failed")
@@ -361,23 +369,41 @@ class Core:
         except Exception:  # noqa: BLE001 - the estimate must not cost the LEDs
             log.exception("quantum fuel measurement failed")
             return
-        # a replayed jump must not be saved as the player's own
-        if not learned or self._qt_fuel_path is None or self._replay_file is not None:
+        if learned:
+            self._save_learned(save_rates, self.qt_fuel, self._qt_fuel_path)
+
+    def _guide_landing(self, state, view, now: float) -> None:
+        """Follow a descent (WP38); what it taught about the ship's braking is saved off the loop."""
+        try:
+            if self._link != "live":
+                return
+            learned = self.landing.observe(state, view, now)
+        except Exception:  # noqa: BLE001 - the advice must not cost the LEDs
+            log.exception("the landing guide failed")
+            self.landing.abandon()
+            return
+        if learned:
+            self._save_learned(save_brakes, self.landing, self._landing_path)
+
+    def _save_learned(self, save, meter, path) -> None:
+        # what a replay teaches must not be saved as the player's own
+        if path is None or self._replay_file is not None:
             return
         try:
             loop = asyncio.get_running_loop()
         except RuntimeError:
             return
-        task = loop.create_task(self._save_qt_fuel())
-        self._qt_fuel_saves.add(task)
-        task.add_done_callback(self._qt_fuel_saves.discard)
 
-    async def _save_qt_fuel(self) -> None:
-        async with self._qt_fuel_lock:
-            try:
-                await save_rates(self.qt_fuel, self._qt_fuel_path)
-            except OSError:
-                log.exception("saving the quantum fuel rates failed")
+        async def run() -> None:
+            async with self._learned_lock:
+                try:
+                    await save(meter, path)
+                except OSError:
+                    log.exception("saving %s failed", path.name)
+
+        task = loop.create_task(run())
+        self._learned_saves.add(task)
+        task.add_done_callback(self._learned_saves.discard)
 
     def on_link(self, state: str) -> None:
         try:
@@ -399,6 +425,7 @@ class Core:
         self._link = state
         if state != "live":
             self.qt_fuel.abandon()
+            self.landing.abandon()
             self.flight.unlink()
         if state == "live" and previous != "live":
             self._refresh_actions()
@@ -467,6 +494,7 @@ class Core:
         self.cargo = book
         await self.missions.load(self._mission_path)
         await load_rates(self.qt_fuel, self._qt_fuel_path)
+        await load_brakes(self.landing, self._landing_path)
         self._publish_cargo()
         self.refresh()
 
@@ -515,6 +543,7 @@ class Core:
         self._last_run = None
         self._dest_name = None
         self.qt_fuel.abandon()
+        self.landing.abandon()
         self.flight.reset()
         self._publish_missions()
         self._publish_flight()
@@ -831,6 +860,10 @@ class Core:
         if quantum != self._quantum_published:
             self._quantum_published = quantum
             self.hub.publish(quantum=quantum)
+        landing = self.landing.status()
+        if landing != self._landing_published:
+            self._landing_published = landing
+            self.hub.publish(landing=landing)
         view = self.store.cockpit_snapshot()
         self._follow_ship(view)
         self._update_destination(quantum, now)
@@ -1078,7 +1111,7 @@ class Core:
             return
         self._closed = True
         await self._stop_client()
-        await asyncio.gather(*self._qt_fuel_saves, return_exceptions=True)
+        await asyncio.gather(*self._learned_saves, return_exceptions=True)
         if self._recording is not None:
             await asyncio.to_thread(self._recording.close)
         dark = to_configs({pos: off("app stopped") for pos in POSITIONS}, led_ids=self._sem_ids())
