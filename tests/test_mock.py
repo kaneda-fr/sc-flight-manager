@@ -97,6 +97,18 @@ def test_frames_cover_takeoff_quantum_and_landing(events):
     assert altitude[0] == 0 and altitude[-1] == 0 and max(altitude) > 1000
 
 
+def test_shields_drain_in_nav_and_charge_again_in_scm(events):
+    seen = [(t, translate_cockpit(msg, set())) for t, kind, msg in events if kind == "frame"]
+    nav = [(t, v) for t, v in seen if "NAV" in str(v.master_mode.value)]
+    after = [(t, v) for t, v in seen if t > nav[-1][0]]
+    levels = [v.shield_level.value for _, v in nav]
+    assert levels[0] > 0.95 and levels == sorted(levels, reverse=True)
+    assert all(v.shield_level.value == 0 and not any(v.shield_faces.value)
+               for t, v in nav if t > nav[0][0] + 8)              # empty before the quantum jump
+    levels = [v.shield_level.value for _, v in after]
+    assert levels[0] < 0.05 and levels == sorted(levels) and levels[-1] == 1
+
+
 def test_the_mock_ship_is_in_the_cargo_table(events):
     view = translate_cockpit(events[0][2] if events[0][1] == "frame" else
                              next(p for _, k, p in events if k == "frame"), set())

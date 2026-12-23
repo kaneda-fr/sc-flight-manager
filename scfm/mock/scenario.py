@@ -1,7 +1,7 @@
 """The mock session: one deterministic hauling run, written as a version 2 recording.
 
 A loop of 150 s at 5 Hz: parked and loading at Lorville, takeoff, cruise (with a light hit),
-quantum travel to Area18, approach, landing, delivery. Three hauling contracts come from
+quantum travel to Area18 (in NAV, shields down), approach, landing, delivery. Three hauling contracts come from
 synthetic Game.log lines (same shapes as the real log, no player handle or id anywhere); the
 tracked one also comes through the telemetry's `tracked_contract`. Everything is invented.
 """
@@ -177,7 +177,8 @@ def _frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
     nav = 52 <= t < 106
     hit = 40 <= t < 42
     door = ("OPENED", "UNLOCKED") if t < 14 or t >= 139 else ("CLOSED", "LOCKED")
-    shields = _curve(t, (39.5, 1), (42, 0.58), (47, 0.62), (58, 1))
+    # the light hit, then the master mode: NAV takes the shields down, SCM charges them again
+    shields = _curve(t, (39.5, 1), (42, 0.58), (44, 0.62), (51, 1), (52, 1), (58, 0), (106, 0), (116, 1))
     altitude = _altitude(t)
     later = _altitude(t + 1 / HZ)
     climb = (later - altitude) * HZ if altitude is not None and later is not None else 0
@@ -215,7 +216,7 @@ def _frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
             "manufacturer": "Crusader Industries", "type": "VEHICLE_TYPE_SPACESHIP",
             "lights_enabled": t >= 16,
             "shields": {"level": shields,
-                        "faces": [shields ** 2, min(1.0, shields + 0.05), shields, shields]},
+                        "faces": [shields ** 2, shields ** 0.8, shields, shields]},
             "health": _curve(t, (40, 1), (43, 0.93)),
             "master_mode": {"mode": "VEHICLE_MASTER_MODE_" + ("NAVIGATION" if nav else "SCM"),
                             "spooled": spooled},
