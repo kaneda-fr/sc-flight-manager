@@ -39,6 +39,7 @@ from scfm.supervisor import Supervisor
 from scfm.telemetry.client import TelemetryClient
 from scfm.preflight import report_from_pool
 from scfm.telemetry.session import RecordingError, RecordingManager, decode_schema, read_header
+from scfm.trade.log_watch import TradeLog
 from scfm.ui import console
 from scfm.ui.server import StatusHub, serve
 from scfm.vkb.ledmap import LedMap
@@ -115,8 +116,9 @@ def main(argv=None) -> None:
                    args.replay, pool, on_frame, on_link, on_gamelog=core.replay_gamelog,
                    on_loop=core.replay_loop, speed=args.replay_speed))
                if args.replay else TelemetryClient)
+    trade_log = TradeLog(state_dir / "trade_guids.json")
     core = Core(hub, client_factory=factory, sem_pid=args.sem_pid, recording=recording,
-                replay_file=args.replay, mock=mock,
+                replay_file=args.replay, mock=mock, log_listener=trade_log,
                 **({"actions_factory": lambda _pool: MockActions()} if mock else {}),
                 ledmap=LedMap(args.cache / "led_map.json"),
                 passphrase=os.environ.get("SCFM_TELEMETRY_PASSPHRASE", ""),
@@ -140,10 +142,13 @@ def main(argv=None) -> None:
                                   on_action=core.trigger_action,
                                   on_check=sup.check_now, on_cargo=core.cargo_op,
                                   on_mission=core.set_mission_type,
-                                  on_missions_reset=core.reset_missions)
+                                  on_missions_reset=core.reset_missions,
+                                  trade_path=state_dir / "trade.json",
+                                  trade_log=trade_log)
         loop.create_task(core.load_state())
         loop.create_task(core.run_tick())
         loop.create_task(core.run_missions())
+        loop.create_task(trade_log.run(hub))
         loop.create_task(sup.run_forever())
         return port
 

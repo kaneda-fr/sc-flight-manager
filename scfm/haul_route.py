@@ -6,6 +6,7 @@ What is aboard depends only on which objectives are done, so the search state st
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import heapq
 import math
 import re
@@ -413,6 +414,7 @@ class UexDistances:
         self._catalog: tuple[float, list[dict]] = (0, [])
         self._locations: dict[str, tuple[float, list[dict]]] = {}
         self._distances: dict[tuple[int, int], tuple[float, float]] = {}
+        self._tables: dict[str, tuple[float, list[dict]]] = {}
         self._requests: deque[float] = deque()
         self._slots = asyncio.Semaphore(6)
         self._plan_lock = asyncio.Lock()
@@ -440,6 +442,12 @@ class UexDistances:
                     return result.get("data") if isinstance(result, dict) and result.get("status") == "ok" else None
             except (aiohttp.ClientError, TimeoutError, ValueError):
                 return None
+
+    @contextlib.asynccontextmanager
+    async def session(self, timeout: float = 6):
+        """A lookup session for another caller, under the same caches and rate limit."""
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=timeout)) as session:
+            yield _UexSession(self, session)
 
     async def location_services(self, snapshot: dict) -> dict | None:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=6)) as session:
@@ -480,6 +488,18 @@ class _UexSession:
         if not isinstance(result, list) or not all(isinstance(row, dict) for row in result):
             return []
         self.provider._locations[endpoint] = (now + _CACHE_SECONDS, result)
+        return result
+
+    async def table(self, endpoint: str, seconds: float) -> list[dict]:
+        """A whole UEX list, cached for `seconds`; RouteUnavailable when it cannot be read."""
+        now = time.monotonic()
+        cached = self.provider._tables.get(endpoint)
+        if cached and now < cached[0]:
+            return cached[1]
+        result = await self.provider._get(self.session, endpoint)
+        if not isinstance(result, list) or not result or not all(isinstance(row, dict) for row in result):
+            raise RouteUnavailable("The UEX price data is unavailable. Try again shortly.")
+        self.provider._tables[endpoint] = (now + seconds, result)
         return result
 
     async def distance(self, origin: int, destination: int) -> float | None:
