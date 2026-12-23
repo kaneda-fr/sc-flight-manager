@@ -592,6 +592,13 @@
   .lstops.paused { opacity:.55; }
   .mprice { flex:none; font-size:22px; color:var(--dim); white-space:nowrap; }
   .mline .rord { min-width:22px; height:22px; border-radius:11px; font-size:14px; }
+  /* these keys keep their own colours on a screen, over the cyan of the other screen keys */
+  .mod.screen > .scr .btn.rec.bought { color:#FFC870; } .mod.screen > .scr .btn.rec.sold { color:#9CF0C3; } .mod.screen > .scr .btn.qty.num { color:var(--hi); }
+  .mod.screen > .scr .btn.rec:disabled:not(.done) { color:var(--mute) !important; } .mod.screen > .scr .btn.rec.done { color:var(--green) !important; }
+  .mod.screen > .scr .btn.hint.btn { box-shadow:inset 0 0 0 2px var(--amber), 0 0 10px #FFB43A66; }
+  .mod.screen > .scr .btn.clear.armed { color:var(--red); box-shadow:inset 0 0 0 2px var(--red); }
+  .mod.screen > .scr .arow.unc .btn.qty { color:var(--amber); }
+  .mod.screen > .scr .btn.unsure[aria-pressed="true"] .ico { color:#04161B; }   /* amber is lost on the lit key */
   .hcnt[hidden] ~ .btn.det { margin-left:auto; }   /* TRADE hides the count and route figures: DETAILS stays at the right */
   .hcnt[hidden] ~ .rsum.lap + .btn.det { margin-left:0; }
 
