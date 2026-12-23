@@ -137,7 +137,8 @@
   .shields { display:flex; align-items:center; gap:14px; }
   .radar { position:relative; flex:none; width:212px; height:212px; }
   .radar .hit { opacity:0; transition:opacity .6s ease-out; } .radar .hit.on { opacity:1; transition:none; }
-  .radar canvas { position:absolute; left:40px; top:40px; width:132px; height:132px; pointer-events:none; }
+  .radar canvas { position:absolute; left:34px; top:34px; width:144px; height:144px; pointer-events:none; }
+  .radar canvas.bubble { left:0; top:0; width:212px; height:212px; }
   .shieldcol { flex:1; display:grid; grid-template-columns:auto 1fr; gap:4px 14px; align-items:baseline; }
   .shieldcol .lbl { font-size:16px; } .shieldcol .num { font-size:26px; text-align:right; }
   .shieldcol .tot-l { padding-top:6px; border-top:1px solid var(--line); }
@@ -1037,7 +1038,7 @@ function holoProject(m, yaw) {
   return { p, front, light: f => Math.max(0, turn(m.n[f])[2]) };
 }
 function drawHolo(yaw) {
-  const m = holo.model, cv = S.holo, css = 132, px = Math.round(css * Math.min(2, Math.max(1, devicePixelRatio)));
+  const m = holo.model, cv = S.holo, css = 144, px = Math.round(css * Math.min(2, Math.max(1, devicePixelRatio)));
   if (cv.width !== px) cv.width = cv.height = px;
   const g = cv.getContext("2d"), k = px / css, R = css / 2 - 5, { p, front, light } = holoProject(m, yaw);
   const at = i => [p[i][0] * R, p[i][1] * R];
@@ -1066,6 +1067,62 @@ function holoTick() {
   if (!STILL.matches) holo.timer = setTimeout(holoTick, document.hidden || !S.holo.offsetParent ? 1000 : HOLO_MS);
 }
 STILL.addEventListener("change", holoTick);
+
+/* ---------- shield bubble: a shell of hexagons around the ship, one quarter per shield face. A quarter's lit cells
+   shrink toward its middle as the face drops (amber under 50 %); an empty one leaves a faint red shell. The shell stays
+   still, so it is drawn only when a level changes or a hit fades. ---------- */
+const BUBBLE_R = 94, BUBBLE_MID = [0, 180, 270, 90], HIT_FADE = 600;     // face centres in degrees: Front, Back, Left, Right
+const BUBBLE = (() => {                     // the near half of a geodesic sphere (5 divisions) -> its hexagons on screen
+  const N = 5, g = (1 + Math.sqrt(5)) / 2, V = [], T = [], ids = new Map();
+  const base = [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g], [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]];
+  const unit = p => { const l = Math.hypot(...p); return p.map(x => x / l); };
+  const id = p => { const q = unit(p), k = q.map(x => Math.round(x * 1e4)).join(); if (!ids.has(k)) { ids.set(k, V.length); V.push(q); } return ids.get(k); };
+  for (const [a, b, c] of [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+                           [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]) {
+    const at = (i, j) => id(base[a].map((x, k) => x * (N - i - j) + base[b][k] * i + base[c][k] * j));
+    for (let i = 0; i < N; i++) for (let j = 0; i + j < N; j++) {
+      T.push([at(i, j), at(i + 1, j), at(i, j + 1)]);
+      if (i + j < N - 1) T.push([at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]);
+    }
+  }
+  const mids = T.map(t => unit([0, 1, 2].map(k => t.reduce((s, i) => s + V[i][k], 0))));
+  return V.map((v, i) => {
+    if (v[2] < -.08) return null;
+    const side = unit(Math.abs(v[2]) < .9 ? [v[1], -v[0], 0] : [0, v[2], -v[1]]), up = [v[1] * side[2] - v[2] * side[1], v[2] * side[0] - v[0] * side[2], v[0] * side[1] - v[1] * side[0]];
+    const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+    const ring = T.flatMap((t, f) => t.includes(i) ? [mids[f]] : []).sort((p, q) => Math.atan2(dot(p, up), dot(p, side)) - Math.atan2(dot(q, up), dot(q, side)));
+    const deg = (Math.atan2(v[0], -v[1]) * 180 / Math.PI + 360) % 360, off = BUBBLE_MID.map(m => Math.abs((deg - m + 540) % 360 - 180));
+    const face = off.indexOf(Math.min(...off));
+    return { pts: ring.map(p => v.map((x, k) => (x + (p[k] - x) * .9) * BUBBLE_R)), face, off: off[face] / 45, rim: Math.pow(1 - Math.max(0, v[2]), 1.5) };
+  }).filter(Boolean);
+})();
+const bubble = { key: "", timer: 0, faces: [], at: [0, 0, 0, 0] };       // at: when each face was last hit
+function drawBubble(heat) {
+  const cv = S.bubble, css = 212, px = Math.round(css * Math.min(2, Math.max(1, devicePixelRatio))), k = px / css;
+  if (cv.width !== px) cv.width = cv.height = px;
+  const g = cv.getContext("2d"), known = bubble.faces.length === 4;
+  g.setTransform(k, 0, 0, k, px / 2, px / 2); g.clearRect(-css, -css, 2 * css, 2 * css); g.lineJoin = "round"; g.lineWidth = 1;
+  for (const c of BUBBLE) {
+    const x = known ? bubble.faces[c.face] : null, h = heat[c.face], lit = num(x) && x > 0 && c.off <= Math.max(x, .12);
+    const rgb = h && x > 0 ? [0, 1, 2].map(i => Math.round(([255, 178, 63][i] * (x < .5) + [95, 243, 255][i] * (x >= .5)) * (1 - h) + 255 * h)).join() : x === 0 ? "255,77,77" : x < .5 && num(x) ? "255,178,63" : "95,243,255";
+    const a = (lit ? .10 + .62 * c.rim : x === 0 ? .10 + .30 * c.rim : .05 + .07 * c.rim) + h * (.12 + .4 * c.rim);
+    g.beginPath(); c.pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
+    g.fillStyle = `rgba(${rgb},${(a * (lit || h ? .42 : .15)).toFixed(3)})`; g.fill();
+    g.strokeStyle = `rgba(${rgb},${Math.min(1, a).toFixed(3)})`; g.stroke();
+  }
+  if (known && bubble.faces.some(x => x > 0)) {                          // the glint that makes it a bubble
+    const l = g.createRadialGradient(-38, -52, 0, -38, -52, 46); l.addColorStop(0, "rgba(220,252,255,.16)"); l.addColorStop(1, "rgba(220,252,255,0)");
+    g.fillStyle = l; g.beginPath(); g.arc(0, 0, BUBBLE_R, 0, 7); g.fill();
+  }
+}
+function paintBubble(faces) {
+  if (faces) bubble.faces = faces;
+  clearTimeout(bubble.timer);
+  const now = performance.now(), heat = bubble.at.map(t => t ? Math.max(0, Math.min(1, 1 - (now - t - HIT_HOLD) / HIT_FADE)) : 0);
+  const key = bubble.faces.map(x => num(x) ? Math.round(x * 100) : "").join() + "|" + heat.map(h => h.toFixed(2)).join() + devicePixelRatio;
+  if (key !== bubble.key) { bubble.key = key; drawBubble(heat); }
+  if (heat.some(h => h > 0)) bubble.timer = setTimeout(paintBubble, 50);
+}
 
 /* ---------- top rail: vehicle (ship) or suit state (on foot), location, link ---------- */
 const R = {};
@@ -1105,10 +1162,9 @@ const S = {};
   S.masterBtns = MASTER.map(([l, , a]) => { const b = sw(l, a, "big"); S.master.append(b); return b; });
   const radar = el("div", "shields");
   const svg = sv("svg", { width: 212, height: 212, viewBox: "0 0 212 212", role: "img", "aria-label": "Shields by face" });
-  const c = 106, r = 83, mid = [360, 540, 630, 450];    // face centres in degrees: Front, Back, Left, Right
+  const c = 106, r = 98, mid = [360, 540, 630, 450];    // face centres in degrees: Front, Back, Left, Right
   svg.innerHTML = '<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#2A1F48"/><rect width="3" height="6" fill="#C8A6FF"/></pattern></defs>' +
-    ticks(c, r + 18, 5, 72, "#1D4352") + mid.map((m, i) => `<path d="${arcD(c, r, m - 38, m + 38)}" fill="none" stroke="#10283A" stroke-width="13"/><path data-face="${i}" fill="none" stroke-width="13"/><path class="hit" d="${arcD(c, r, m - 38, m + 38)}" fill="none" stroke-width="15"/>`).join("") +
-    `<circle cx="${c}" cy="${c}" r="${r - 16}" fill="none" stroke="#173544"/><circle cx="${c}" cy="${c}" r="${r - 34}" fill="none" stroke="#132C38" stroke-dasharray="2 4"/>` +
+    ticks(c, 101, 5, 72, "#1D4352") + mid.map((m, i) => `<path d="${arcD(c, r, m - 42, m + 42)}" fill="none" stroke="#10283A" stroke-width="3"/><path data-face="${i}" fill="none" stroke-width="3"/><path class="hit" d="${arcD(c, r, m - 42, m + 42)}" fill="none" stroke-width="5"/>`).join("") +
     '<path data-hull="generic" d="' + HULLS.generic + '" transform="translate(1 1) scale(1.05)" fill="#0E2A38" stroke="#5FF3FF" stroke-width="1.6" vector-effect="non-scaling-stroke"/><g data-art></g>';
   S.faces = [...svg.querySelectorAll("[data-face]")].map((p, i) => ({ p, i: +p.dataset.face, mid: mid[+p.dataset.face] }));
   S.faceR = r; S.hits = [...svg.querySelectorAll(".hit")];
@@ -1118,7 +1174,8 @@ const S = {};
   S.shieldVals = ["FRONT", "REAR", "LEFT", "RIGHT"].map(l => { const v = el("span", "num"); sh.append(el("span", "lbl", l), v); return v; });
   S.shieldTotal = el("span", "num tot-l"); sh.append(el("span", "lbl tot-l", "TOTAL"), S.shieldTotal);
   const dish = el("div", "radar"); S.holo = el("canvas"); S.holo.hidden = true; S.holo.setAttribute("aria-hidden", "true");
-  dish.append(svg, S.holo); radar.append(dish, sh);
+  S.bubble = el("canvas", "bubble"); S.bubble.setAttribute("aria-hidden", "true");
+  dish.append(svg, S.holo, S.bubble); radar.append(dish, sh);
   const rings = el("div", "rings3");
   S.gauges = [["HULL", "health", COL.green, "Hull"], ["HYDROGEN", "hydrogen_fuel", COL.cyan, "Hydrogen fuel"], ["QUANTUM", "quantum_fuel", COL.violet, "Quantum fuel"]]
     .map(([l, k, col, name]) => { const w = el("div"); w.append(el("span", "lbl", l)); const g = ring(w, 112, 11, 30, name); rings.append(w); return { k, col, g, w }; });
@@ -2001,7 +2058,7 @@ function paintHits(v, faces, ok) {
     const hit = lost && hits.ref[i] - x >= HIT_LOSS;
     if (hit) {
       const p = S.hits[i], col = x > 0 ? "#FFFFFF" : COL.red;
-      p.setAttribute("stroke", col); glow(p, col); p.classList.add("on");
+      p.setAttribute("stroke", col); glow(p, col); p.classList.add("on"); bubble.at[i] = performance.now();
       clearTimeout(hits.timers[i]); hits.timers[i] = setTimeout(() => p.classList.remove("on"), HIT_HOLD);
     }
     if (hit || x > hits.ref[i] || !lost && x < hits.ref[i] - HIT_LOSS) hits.ref[i] = x;      // small losses add up
@@ -2019,9 +2076,9 @@ function renderShip(v, a, q, ok) {
   const faces = v.shield_faces || [];
   S.faces.forEach(({ p, mid, i }) => {   // arc length = face level, amber under 50%
     const x = faces.length === 4 ? Math.max(0, Math.min(1, faces[i])) : 0, col = x < .5 ? COL.amber : COL.cyan;
-    p.setAttribute("d", arcD(106, S.faceR, mid - 38 * x, mid + 38 * x)); p.setAttribute("stroke", col); glow(p, col + "99");
+    p.setAttribute("d", arcD(106, S.faceR, mid - 42 * x, mid + 42 * x)); p.setAttribute("stroke", col); glow(p, col + "99");
   });
-  paintHits(v, faces, ok);
+  paintHits(v, faces, ok); paintBubble(faces);
   S.shieldVals.forEach((n, i) => { show(n, "shield_faces", faces.length === 4 ? pct(faces[i]) : null, "%"); n.style.color = faces.length !== 4 ? "" : faces[i] < .5 ? "var(--amber)" : "var(--cyan)"; });
   show(S.shieldTotal, "shield_level", pct(v.shield_level), "%");
   const need = nextLegNeed();

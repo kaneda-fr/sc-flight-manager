@@ -956,3 +956,13 @@ small projector built into the panel would show it.
   has no on/off command for them, only `v_cooler_throttle_up` / `_down`.
 - **Quantum key:** same striped frame, in the panel's violet. It says ENGAGE, DISENGAGE (in quantum only) or
   NOT READY; the pill and the bars say why. The IDLE pill reads NO TARGET.
+
+## WP34 — shield as a holo bubble (prototype)
+
+- The four thick arcs become a shell of hexagons around the ship, one quarter per face; a thin rim line keeps the exact
+  level. The figures beside it are unchanged.
+- A quarter's lit cells shrink toward its middle as the face drops, amber under 50 %. An empty face leaves a faint red
+  shell; no data, a faint grey-blue one.
+- A hit (same rule as WP32) lights the face's cells white, then they fade in 0.6 s.
+- The shell does not turn, so front, rear, left and right stay in place while the ship sways inside. It is redrawn only
+  when a level changes or a hit fades.
