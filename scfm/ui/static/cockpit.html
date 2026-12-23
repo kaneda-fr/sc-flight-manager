@@ -43,6 +43,28 @@
          background:linear-gradient(180deg, #0C1B28, #07111B); box-shadow:inset 0 0 0 1px #1A3342;
          clip-path:polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px); }
   .mod.v .scr { background:linear-gradient(180deg, #171230, #0B0918); box-shadow:inset 0 0 0 1px #33285A; }
+  /* what never moves is metal: switches, gauges and lamps are mounted on a brushed plate */
+  .mod:not(.screen):not(#rail) > .scr { background:repeating-linear-gradient(90deg, #FFFFFF06 0 1px, #0000 1px 3px), linear-gradient(170deg, #2B3136, #1B2024 55%, #14181B); box-shadow:inset 0 0 0 1px #0A0D0F, inset 0 2px 0 #FFFFFF12; }
+  .mod:not(.screen):not(#rail) > .scr > .mh { border-bottom-color:#0B0E10; box-shadow:0 1px 0 #FFFFFF14; }
+  .mod:not(.screen):not(#rail) > .scr > .mh h2 { color:#C9D3D8; text-shadow:0 -1px 0 #000; }
+  .mod:not(.screen):not(#rail) .lbl { color:#A9B6BD; }
+  /* what is drawn is a screen: a thick screwed frame, the panel sunk behind its glass */
+  .mod.screen { padding:13px; gap:9px; clip-path:none; border-radius:16px; background:linear-gradient(165deg, #33393E, #1A1E21 30%, #101315);
+         box-shadow:inset 0 1px 0 #7B858B, inset 0 0 0 1px #050607, inset 0 -2px 3px #000A, 0 1px 3px #000; }
+  .mod.screen > .screws { inset:3px; z-index:0; --d:10px; }
+  .mod.screen > .scr { isolation:isolate; padding:7px 9px 8px; clip-path:none; border-radius:9px; overflow:hidden; background:radial-gradient(ellipse at 50% 35%, #0F2A3A, #081722 60%, #040B11);
+         box-shadow:0 0 0 2px #050708, 0 0 0 3px #4A535966, inset 0 0 0 1px #000; }
+  .mod.screen.v > .scr, .mod.screen.hp > .scr, #details .mod.screen > .scr { padding-left:15px; padding-right:15px; }
+  .mod.screen.v > .scr { background:radial-gradient(ellipse at 50% 35%, #231A48, #110C26 60%, #080512); }
+  .mod.screen > .scr::after, .shields::after { content:""; position:absolute; inset:0; z-index:5; pointer-events:none; border-radius:inherit; box-shadow:inset 0 5px 14px #000D, inset 0 0 26px #0009;
+         background:linear-gradient(112deg, #FFFFFF14 0, #FFFFFF07 24%, #0000 24.3%), repeating-linear-gradient(0deg, #0000 0 2px, #00000038 2px 3px); }
+  /* keys drawn on a touch screen are flat light, not metal */
+  .mod.screen > .scr .btn:not(.qtb) { border-radius:4px; color:#A6EAF2; text-shadow:none; transform:none; background:#5FF3FF12; box-shadow:inset 0 0 0 1px #5FF3FF66; }
+  .mod.screen > .scr .btn:not(.qtb)::after { content:none; }
+  .mod.screen > .scr .btn:not(.qtb):active:not(:disabled) { background:#5FF3FF40; }
+  .mod.screen > .scr .btn:not(.qtb)[aria-pressed="true"] { color:#04161B; font-weight:700; background:#5FE3EF; box-shadow:0 0 12px #5FF3FF66; }
+  .mod.screen > .scr .btn:not(.qtb):disabled:not([aria-pressed="true"]) { color:var(--mute); background:none; box-shadow:inset 0 0 0 1px #21414E; }
+  .dial { display:block; filter:drop-shadow(0 3px 4px #000A); }
   .col { display:flex; flex-direction:column; gap:8px; flex:none; width:380px; min-height:0; }
   .mh { flex:none; display:flex; align-items:center; gap:10px; min-height:34px; padding-bottom:6px; border-bottom:1px solid #16303D; }
   .mh h2 { margin:0; font-size:15px; font-weight:600; letter-spacing:.22em; color:#7FE3EE; white-space:nowrap; }
@@ -134,7 +156,10 @@
   #rail .lamp-link { color:var(--amber); } #rail .lamp-link.ok { color:var(--green); }
 
   /* ---------- module 1: shields, hull, fuel ---------- */
-  .shields { display:flex; align-items:center; gap:14px; }
+  /* the holo view and its figures are one screen, set in the metal plate */
+  .holoscr { flex:none; position:relative; padding:9px; border-radius:13px; background:linear-gradient(165deg, #40474D, #1D2125 35%, #111416); box-shadow:inset 0 1px 0 #7B858B, inset 0 0 0 1px #050607, 0 2px 4px #000A; }
+  .holoscr > .screws { inset:2px; z-index:0; --d:8px; }
+  .shields { isolation:isolate; position:relative; display:flex; align-items:center; gap:14px; padding:3px 14px 3px 8px; border-radius:7px; overflow:hidden; background:radial-gradient(ellipse at 26% 50%, #12364A, #081722 55%, #040B11); box-shadow:0 0 0 2px #050708, 0 0 0 3px #4A535966; }
   .radar { position:relative; flex:none; width:212px; height:212px; }
   .radar .hit { opacity:0; transition:opacity .6s ease-out; } .radar .hit.on { opacity:1; transition:none; }
   .radar canvas { position:absolute; left:34px; top:34px; width:144px; height:144px; pointer-events:none; }
@@ -150,9 +175,9 @@
 
   /* ---------- column 2: power core, role ---------- */
   .core { flex:none; display:flex; align-items:center; justify-content:center; gap:16px; }
-  .core .lbl { text-align:right; line-height:18px; white-space:normal; width:80px; }
-  .core .state { width:80px; font-size:16px; color:#7FD9A4; }
-  .grid.power { grid-template-columns:repeat(3, minmax(0,1fr)); gap:7px 6px; }
+  .core .bst { width:80px; display:flex; flex-direction:column; gap:8px; } .core .lbl { line-height:18px; white-space:normal; }
+  .core .state { font-size:16px; color:#7FD9A4; }
+  .grid.power { grid-template-columns:repeat(4, minmax(0,1fr)); gap:7px 6px; }
   /* panel switch, for everything that can be switched on: a cap in a screwed plate with a strip of tape and a lamp bar,
      lit while active. Plain grey tape; hazard tape only on the systems that can be cut. */
   .btn.sw, .qguard { --tape:#59626A; --edge:#50585E; --lit:var(--cyan); position:relative; isolation:isolate; background:linear-gradient(165deg, #30363B, #1A1E21 38%, #121517); }
@@ -167,7 +192,8 @@
   .sw .cap { width:calc(100% - 10px); height:36px; margin-top:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; border-radius:5px; transition:transform 70ms ease-out;
          background:linear-gradient(170deg, #4B545A 0%, #333A3F 40%, #22272B 100%);
          box-shadow:inset 0 1px 0 #A2ACB2, inset 0 -2px 2px #0008, 0 0 0 2px #0B0D0F, 0 4px 6px 1px #000B; }
-  .power .btn.sw { min-height:66px; } .power .sw .cap { height:44px; gap:6px; }
+  .power .btn.sw { min-height:80px; } .power .sw .cap { height:58px; gap:6px; } .power .sw .cap b { white-space:normal; }
+  .core .btn.sw { flex:none; width:108px; min-height:92px; } .core .sw .cap { height:70px; gap:12px; } #view-ship .core .sw .cap b { font-size:18px; } .core .sw .bar { height:9px; }
   .sw:active:not(:disabled) .cap, .sw[aria-pressed="true"]:not(.gk) .cap { transform:translateY(1px); background:linear-gradient(170deg, #252B2F, #30383D); box-shadow:inset 0 3px 5px #000B, 0 0 0 2px #0B0D0F; }
   .sw .cap b { font-size:14px; line-height:15px; font-weight:600; color:#DDE4E7; text-shadow:0 1px 1px #000C; } .sw[aria-pressed="true"] .cap b { color:#FFF; }
   #view-ship .sw.big .cap b { font-size:16px; line-height:16px; }
@@ -210,7 +236,21 @@
   .qunl { display:flex; align-items:center; gap:8px; font-size:16px; color:var(--green); white-space:nowrap; overflow:hidden; }
   .qunl .num { font-size:22px; color:#9CF0C3; }
   .grid.ann { flex:none; grid-template-columns:repeat(5, minmax(0,1fr)); grid-auto-rows:64px; gap:6px; }   /* fixed lamp size: QUANTUM takes the rest */
-  .ann .lamp { font-size:15px; }
+  /* caution lamps: smoked glass, black at rest; a bulb behind it tints the lens and makes the legend shine.
+     Quick to light, slower to fade, like a filament. */
+  .ann .lamp { --c:#FFB23F; --h:#FFF1CE; position:relative; isolation:isolate; min-height:0; font-size:17px; letter-spacing:.08em; border-radius:5px; color:#66727A;
+         background:linear-gradient(165deg, #20272B, #0D1113 60%, #14191C); box-shadow:inset 0 0 0 1px #000, inset 0 2px 5px #000C, 0 0 0 2px #0A0C0E, 0 0 0 3px #4C555B, 0 2px 4px 3px #0008; }
+  .ann .lamp.rd { --c:#FF3B30; --h:#FFD9CF; }
+  .ann .lamp b { font-weight:700; transition:color .3s; } .ann .lamp i { color:#66727A; }
+  .ann .lamp::before, .ann .lamp::after { content:""; position:absolute; inset:1px; border-radius:4px; pointer-events:none; }
+  .ann .lamp::before { z-index:-1; opacity:0; transition:opacity .35s ease-out; background:radial-gradient(ellipse 78% 72% at 50% 48%, color-mix(in srgb, var(--c) 58%, #000), color-mix(in srgb, var(--c) 23%, #000) 105%);
+         box-shadow:0 0 9px color-mix(in srgb, var(--c) 40%, transparent), inset 0 0 8px #0006; }
+  .ann .lamp::after { background:linear-gradient(168deg, #FFFFFF2B 0, #FFFFFF0A 32%, #0000 33%); }
+  .ann .lamp.am::before, .ann .lamp.rd::before { opacity:1; transition-duration:.08s; }
+  .ann .lamp.am, .ann .lamp.rd { z-index:1; } .ann .lamp.am b, .ann .lamp.rd b { color:#FFF8E8; text-shadow:0 0 4px var(--h), 0 0 10px var(--c), 0 1px 1px #0008; }
+  .ann .lamp.flash { animation:none; } .ann .lamp.flash::before { animation:bulb 1s infinite; } .ann .lamp.flash b { animation:legend 1s infinite; }
+  @keyframes bulb { 0%, 50% { opacity:1; } 68%, 92% { opacity:0; } 100% { opacity:1; } }
+  @keyframes legend { 68%, 92% { color:#66727A; text-shadow:none; } }
 
   /* ---------- mission ---------- */
   .mbox { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:16px; }
@@ -425,7 +465,7 @@
   #details .hrow > .btn { font-size:22px; }
   #details .cinput { height:56px; font-size:22px; }
   #details .hfree { font-size:60px; line-height:72px; } #details .hused { font-size:28px; }
-  @media (prefers-reduced-motion:reduce) { .flash, .leds i, .valert.crit { animation:none !important; } }
+  @media (prefers-reduced-motion:reduce) { .flash, .ann .lamp.flash::before, .ann .lamp.flash b, .leds i, .valert.crit { animation:none !important; } }
 </style>
 </head>
 <body>
@@ -453,7 +493,7 @@ const OPERATOR = [["FLIGHT", "FLIGHT", "v_set_flight_mode"], ["GUNS", "COMBAT", 
   ["QT", "QUANTUM_NAVIGATION", "v_set_quantum_mode"], ["SCAN", "SCANNING", "v_set_scan_mode"],
   ["MINE", "MINING", "v_set_mining_mode"], ["SALV", "SALVAGE", "v_set_salvage_mode"],
   ["REFUEL", "REFUEL", "v_set_refuel_mode"]];
-const POWER = [["POWERPLANT", "power_powerplants", "v_power_toggle"], ["ENGINES", "power_engines", "v_power_toggle_thrusters"],
+const POWER = [["POWER", "power_powerplants", "v_power_toggle"], ["ENGINES", "power_engines", "v_power_toggle_thrusters"],
   ["WEAPONS", "power_weapons", "v_power_toggle_weapons"], ["SHIELDS", "power_shield_generators", "v_power_toggle_shields"],
   ["COOLERS", "power_coolers", null], ["LIFE SUPPORT", "power_life_support", null], ["GRAVITY", "power_gravity_generators", null],
   ["SENSORS", "power_sensors", null], ["SHIELD EMIT.", "power_shield_emitters", null]];
@@ -548,6 +588,7 @@ function mfd(parent, width, title, cls = "") {             // module: metal rim 
   if (width === "flex") s.style.flex = "1"; else if (width) s.style.width = width;
   const h = el("div", "mh"), t = el("h2", null, title), r = el("span", "sub");
   h.append(t, r); body.append(h); s.append(body); parent.append(s);
+  if (cls.startsWith("screen")) s.append(el("i", "screws"));
   return { sec: s, body, head: h, sub: r, title: t };
 }
 function btn(label, action, extra) {
@@ -568,7 +609,7 @@ function guarded(label, action) {
   const draw = () => {
     const [l, , enabled, state] = last, armed = armedAt > 0;
     b.className = "btn sw gk " + (armed ? "armed" : state) + (b.classList.contains("pending") ? " pending" : "");
-    paint(b, { pressed: on, enabled, label: `${l} power` + (armed ? ", guard open, touch again to cut" : on === false ? ", touch to restore" : ", guarded") });
+    paint(b, { pressed: on, enabled, label: (l === "POWER" ? "Main power" : `${l} power`) + (armed ? ", guard open, touch again to cut" : on === false ? ", touch to restore" : ", guarded") });
   };
   b.onclick = () => {
     if (on === false) return trigger(b, action);                // restoring is safe: one touch
@@ -608,31 +649,40 @@ function ticks(c, r, len, n, col) {
   return `<path d="${s}" stroke="${col}" stroke-width="1.5" fill="none"/>`;
 }
 const glow = (node, col) => { node.style.filter = `drop-shadow(0 0 5px ${col})`; };
-// Diagonal stripes for the slice of a ring the next quantum leg burns; the period follows the stroke width.
-function ringHatch(id, w, base, stripe, opacity) {
-  const p = Math.round(w * .55);
-  return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${p}" height="${p}" patternTransform="rotate(45)">` +
-    `<rect width="${p}" height="${p}" fill="${base}"/><rect width="${p / 2}" height="${p}" fill="${stripe}" fill-opacity="${opacity}"/></pattern>`;
-}
-function ring(parent, size, w, valSize, label) {            // ticks, track, value arc, centred "nn%"
-  const c = size / 2, r = c - w / 2 - 9, s = sv("svg", { width: size, height: size, viewBox: `0 0 ${size} ${size}`, role: "img" });
-  const id = `ring-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-  s.innerHTML = `<defs>${ringHatch(`${id}-leg`, w, "#2A1F48", COL.violet, .5)}${ringHatch(`${id}-short`, w, "#3A1216", COL.red, 1)}</defs>` +
-    ticks(c, c - 1, 4, 60, "#1D4352") + `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="#10283A" stroke-width="${w}"/>` +
-    `<path class="v" fill="none" stroke-width="${w}"/><path class="x" fill="none" stroke-width="${w}"/><path class="sep" fill="none" stroke="#07111B" stroke-width="1.5"/>` +
-    `<circle cx="${c}" cy="${c}" r="${r - w / 2 - 5}" fill="none" stroke="#14303D"/>` +
-    `<text x="${c}" y="${c + valSize * .36}" text-anchor="middle" font-size="${valSize}" font-weight="500"><tspan></tspan><tspan font-size="${Math.max(14, Math.round(valSize / 2))}" fill-opacity=".7">%</tspan></text>`;
+// Dial gauge: a screwed flange, a 270 degree scale, a lit band that fills with the level, "nn%" in the middle.
+const DIAL_FROM = -135, DIAL_SWEEP = 270;
+function gauge(parent, size, valSize, label) {
+  const c = size / 2, id = `dial-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, s = sv("svg", { width: size, height: size, viewBox: `0 0 ${size} ${size}`, role: "img", class: "dial" });
+  const rim = Math.max(5, size * .05), f = c - rim - 2, w = size * .095, tick = size * .045, rt = f - tick - 3 - w / 2, deg = x => DIAL_FROM + x * DIAL_SWEEP;
+  const mark = (x, len) => `M${pt(c, f - 1, deg(x)).join(" ")}L${pt(c, f - 1 - len, deg(x)).join(" ")}`, steps = size > 200 ? 50 : 20;
+  const minor = Array.from({ length: steps + 1 }, (_, i) => mark(i / steps, tick * .7)).join(""), major = [0, .25, .5, .75, 1].map(x => mark(x, tick)).join("");
+  const o = size * .075, sr = Math.max(3, size * .032), screw = (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})"><circle r="${sr + 1}" fill="#07090A"/><circle r="${sr}" fill="url(#${id}-screw)"/><path d="M${-sr * .7} 0H${sr * .7}" stroke="#14181B" stroke-width="${Math.max(1, sr * .35)}"/></g>`;
+  const p = Math.max(5, Math.round(w * .55)), ri = rt - w / 2 - 2;
+  s.innerHTML = `<defs><linearGradient id="${id}-plate" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#4A5259"/><stop offset=".45" stop-color="#2A3035"/><stop offset="1" stop-color="#171B1E"/></linearGradient>
+    <linearGradient id="${id}-rim" x1=".15" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="#C3CBD0"/><stop offset=".3" stop-color="#5E676D"/><stop offset=".6" stop-color="#22272B"/><stop offset="1" stop-color="#7B858B"/></linearGradient>
+    <radialGradient id="${id}-face" cx=".5" cy=".42" r=".62"><stop offset="0" stop-color="#1B2126"/><stop offset=".7" stop-color="#0D1114"/><stop offset="1" stop-color="#050708"/></radialGradient>
+    <radialGradient id="${id}-screw" cx=".4" cy=".32"><stop offset="0" stop-color="#AEB7BD"/><stop offset=".6" stop-color="#596268"/><stop offset="1" stop-color="#2A3034"/></radialGradient>
+    <linearGradient id="${id}-glass" x1=".2" y1="0" x2=".55" y2=".8"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    ${["leg", "short"].map(k => `<pattern id="${id}-${k}" patternUnits="userSpaceOnUse" width="${p}" height="${p}" patternTransform="rotate(45)"><rect width="${p}" height="${p}" fill="${k === "leg" ? "#2A1F48" : "#3A1216"}"/><rect width="${p / 2}" height="${p}" fill="${k === "leg" ? COL.violet : COL.red}" fill-opacity="${k === "leg" ? .6 : 1}"/></pattern>`).join("")}</defs>
+    <rect x=".5" y=".5" width="${size - 1}" height="${size - 1}" rx="${size * .17}" fill="url(#${id}-plate)" stroke="#07090A"/><rect x="1.5" y="1.5" width="${size - 3}" height="${size - 3}" rx="${size * .165}" fill="none" stroke="#fff" stroke-opacity=".12"/>
+    ${screw(o, o, 35)}${screw(size - o, o, -20)}${screw(o, size - o, 80)}${screw(size - o, size - o, 10)}
+    <circle cx="${c}" cy="${c}" r="${c - 1}" fill="#050708"/><circle cx="${c}" cy="${c}" r="${c - 1.5 - rim / 2}" fill="none" stroke="url(#${id}-rim)" stroke-width="${rim - 1}"/><circle cx="${c}" cy="${c}" r="${f}" fill="url(#${id}-face)" stroke="#000" stroke-width="1.5"/>
+    <path d="${arcD(c, rt, DIAL_FROM, DIAL_FROM + DIAL_SWEEP)}" fill="none" stroke="#020304" stroke-width="${w + 3}"/><path d="${arcD(c, rt, DIAL_FROM, DIAL_FROM + DIAL_SWEEP)}" fill="none" stroke="#1A2329" stroke-width="${w}"/>
+    <path class="lit" fill="none" stroke-width="${w}"/><path class="need" fill="none" stroke-width="${w}"/><path class="sep" fill="none" stroke="#050708" stroke-width="2"/>
+    <path d="${minor}" stroke="#93A0A7" stroke-width="1"/><path d="${major}" stroke="#F0F4F5" stroke-width="${Math.max(1.6, size * .014)}"/><circle cx="${c}" cy="${c}" r="${ri}" fill="#04070999" stroke="#2A3338"/>
+    ${size > 200 ? [25, 50, 75].map(n => { const [x, y] = pt(c, ri - 15, deg(n / 100)); return `<text x="${x}" y="${y + 6}" text-anchor="middle" font-size="17" fill="#C7D1D6">${n}</text>`; }).join("") : ""}
+    <text class="val" x="${c}" y="${c + valSize * .36}" text-anchor="middle" font-size="${valSize}" font-weight="600"><tspan></tspan><tspan font-size="${Math.max(14, Math.round(valSize * .55))}" fill-opacity=".75">%</tspan></text>
+    <path d="M${c - f * .86} ${c - f * .1}A${f * .87} ${f * .87} 0 0 1 ${c + f * .7} ${c - f * .5}A${f * 1.25} ${f * 1.1} 0 0 0 ${c - f * .86} ${c - f * .1}Z" fill="url(#${id}-glass)"/>`;
   parent.append(s);
-  const arc = s.querySelector(".v"), extra = s.querySelector(".x"), sep = s.querySelector(".sep"), text = s.querySelector("text"), [value, unit] = text.children;
+  const lit = s.querySelector(".lit"), zone = s.querySelector(".need"), sep = s.querySelector(".sep"), text = s.querySelector(".val"), [value, unit] = text.children;
   return {
     // ratio 0..1 or null; `need` (a ratio) hatches that much off the top of the level, all of it in red when more
     set(ratio, color, na, need) {
-      const x = ratio == null || na ? null : Math.max(0, Math.min(1, ratio)), col = x == null ? COL.mute : color;
-      const leg = x != null && need > 0, split = leg ? Math.max(0, x - need) : x;
-      arc.setAttribute("d", x == null ? "" : arcD(c, r, 0, split * 360)); arc.setAttribute("stroke", col); glow(arc, col + "99");
-      extra.setAttribute("d", x == null || split === x ? "" : arcD(c, r, split * 360, x * 360));
-      extra.setAttribute("stroke", `url(#${id}-${leg && need > x ? "short" : "leg"})`);
-      sep.setAttribute("d", leg && split > 0 && split < x ? `M${pt(c, r - w / 2, split * 360).join(" ")}L${pt(c, r + w / 2, split * 360).join(" ")}` : "");
+      const x = ratio == null || na ? null : Math.max(0, Math.min(1, ratio)), col = x == null ? COL.mute : color, leg = x != null && need > 0;
+      const split = leg ? Math.max(0, x - need) : x;
+      lit.setAttribute("d", split ? arcD(c, rt, DIAL_FROM, deg(split)) : ""); lit.setAttribute("stroke", col); glow(lit, col + "99");
+      zone.setAttribute("d", leg ? arcD(c, rt, deg(split), deg(x)) : ""); zone.setAttribute("stroke", `url(#${id}-${leg && need > x ? "short" : "leg"})`);
+      sep.setAttribute("d", leg && split > 0 && split < x ? `M${pt(c, rt - w / 2, deg(split)).join(" ")}L${pt(c, rt + w / 2, deg(split)).join(" ")}` : "");
       value.textContent = na ? "n/a" : x == null ? "—" : String(Math.round(x * 100)); unit.style.display = x == null ? "none" : "";
       text.setAttribute("fill", col);
       s.setAttribute("aria-label", `${label} ${na ? "not available" : x == null ? "unknown" : Math.round(x * 100) + "%"}${leg ? `, next leg ${Math.round(need * 100)}%` : ""}`);
@@ -1178,23 +1228,26 @@ const S = {};
   dish.append(svg, S.holo, S.bubble); radar.append(dish, sh);
   const rings = el("div", "rings3");
   S.gauges = [["HULL", "health", COL.green, "Hull"], ["HYDROGEN", "hydrogen_fuel", COL.cyan, "Hydrogen fuel"], ["QUANTUM", "quantum_fuel", COL.violet, "Quantum fuel"]]
-    .map(([l, k, col, name]) => { const w = el("div"); w.append(el("span", "lbl", l)); const g = ring(w, 112, 11, 30, name); rings.append(w); return { k, col, g, w }; });
+    .map(([l, k, col, name]) => { const w = el("div"); w.append(el("span", "lbl", l)); const g = gauge(w, 140, 32, name); rings.append(w); return { k, col, g, w }; });
   S.route = el("span", "num route"); S.gauges[2].w.append(S.route);
   const opw = el("div"); opw.style.marginTop = "auto";
-  const opl = el("div", "kv"); S.opLabel = el("span", "num"); opl.append(el("span", null, "OPERATOR MODE"), S.opLabel);
   S.oper = el("div", "grid oper"); S.oper.style.cssText = "grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:4px";
+  const opl = el("div", "kv"); S.opLabel = el("span", "num"); S.opLabel.style.fontSize = "16px"; opl.append(S.opLabel); S.oper.setAttribute("role", "group"); S.oper.setAttribute("aria-label", "Operator mode");
   S.operBtns = OPERATOR.map(([l, , a]) => { const b = sw(l, a); S.oper.append(b); return b; });
   opw.append(opl, S.oper);
-  m1.body.append(S.master, radar, rings, opw);
+  m1.head.remove(); m1.sec.setAttribute("aria-label", "Ship status");
+  const holoscr = el("div", "holoscr"); holoscr.append(radar, el("i", "screws"));
+  m1.body.append(S.master, holoscr, rings, opw); m1.body.style.gap = "6px";
 
   // MFD-02 POWER CORE, then ROLE
   const col2 = el("div", "col"); root.append(col2);
   const m2 = mfd(col2, "", "POWER CORE"); m2.sec.style.flex = "1";
-  const core = el("div", "core"); core.append(el("span", "lbl", "BOOST RESERVE"));
-  S.boost = ring(core, 84, 9, 22, "Boost reserve"); S.boostState = el("span", "state"); core.append(S.boostState);
+  const core = el("div", "core");
+  S.boost = gauge(core, 116, 26, "Boost reserve"); S.boostState = el("span", "state");
+  const boost = el("div", "bst"); boost.append(el("span", "lbl", "BOOST RESERVE"), S.boostState); core.append(boost);
   S.power = el("div", "grid power");
-  S.powerBtns = POWER.map(([l, , a]) => {
-    const b = a ? guarded(l, a) : sw(l, null, "ro"); S.power.append(b); return b;
+  S.powerBtns = POWER.map(([l, , a], i) => {            // the power plant is the main switch, beside the boost gauge
+    const b = a ? guarded(l, a) : sw(l, null, "ro"); if (i) S.power.append(b); else core.prepend(b); return b;
   });
   m2.body.append(core, S.power);
   const m3 = mfd(col2, "", "ROLE");
@@ -1204,7 +1257,7 @@ const S = {};
   m3.body.append(S.pages, S.leds.box);
 
   // MFD-03 FLIGHT DATA
-  const m4 = mfd(root, "330px", "FLIGHT DATA"); S.m4 = m4;
+  const m4 = mfd(root, "330px", "FLIGHT DATA", "screen"); S.m4 = m4;
   const air = el("div", "fdview"); S.fdAir = air;
   const tile = (parent, label, w, h, color) => { const t = el("div", "tile"), v = el("span", "num"); t.append(el("span", "lbl", label), v); parent.append(t); return { v, trend: spark(t, w, h, color) }; };
   S.flight = { speed: tile(air, "SPEED", 262, 68, COL.cyan) };
@@ -1221,13 +1274,13 @@ const S = {};
   const col4 = el("div", "col"); root.append(col4);
   S.q = mkQuantum(col4);
   S.q.sec.style.flex = "1";
-  const m5 = mfd(col4, "", "CAUTION"); m5.sec.style.flex = "none"; S.cw = el("span", "pill"); m5.head.append(S.cw);
+  const m5 = mfd(col4, "", "CAUTION"); m5.sec.style.flex = "none";
   S.ann = el("div", "grid ann");
   S.annNodes = ANN.map(([, l]) => { const d = el("div", "lamp"), t = el("i"); d.append(el("b", null, l), t); d.setAttribute("role", "img"); S.ann.append(d); return [d, t]; });
   m5.body.append(S.ann);
 
   // MFD-05 MISSION, with a one-line hold strip: capacity (the capacity override is in DETAILS)
-  const m6 = mfd(root, "flex", "MISSION"); S.m5 = m6;
+  const m6 = mfd(root, "flex", "MISSION", "screen"); S.m5 = m6;
   S.mission = mkMission(m6);
   const strip = el("div", "hstrip"), hb = btn("HOLD"); hb.onclick = openDetails; hb.setAttribute("aria-label", "Hold: open details and capacity");
   S.hold = { amt: el("span", "num") };
@@ -1280,8 +1333,8 @@ function semLeds() {
   const nodes = SEM_ROWS.map(([, l]) => { const d = el("div"), i = el("i"); d.append(i, el("span", null, l)); box.append(d); return i; });
   return { box, nodes };
 }
-function mkQuantum(parent) {                        // QT fuel is not here: it is the QUANTUM ring in module 1
-  const m = mfd(parent, "", "QUANTUM DRIVE", "v qt"), pill = el("span", "pill"); m.head.append(pill);
+function mkQuantum(parent) {                        // QT fuel is not here: it is the QUANTUM gauge in module 1
+  const m = mfd(parent, "", "QUANTUM DRIVE", "screen v qt"), pill = el("span", "pill"); m.head.append(pill);
   const dest = el("div", "qdest"), dv = el("span"); dest.append(qtIco(24), dv); dest.title = "Destination";
   const st = el("div", "qtrav"), row = el("div", "kv"), eta = el("span", "num eta"), dist = el("span", "num left");
   const tb = el("div", "qbar"), pc = el("div"); tb.append(pc); tb.setAttribute("role", "progressbar"); tb.setAttribute("aria-label", "Quantum travel");
@@ -1292,7 +1345,7 @@ function mkQuantum(parent) {                        // QT fuel is not here: it i
   const unl = el("div", "qunl"); unl.hidden = true;
   const engage = btn("ENGAGE", null, "qtb engage"); engage.onclick = () => trigger(engage, "v_toggle_qdrive_engagement");
   const guard = el("div", "qguard"); guard.append(el("i", "tape"), el("i", "screws"), engage);
-  m.body.append(dest, st, bars, unl, guard);
+  m.body.append(dest, st, bars, unl); m.sec.append(guard);              // the key is hardware: under the screen, not on it
   return { sec: m.sec, pill, dv, eta, dist, pc, tb, spool, cal, unl, engage, guard };
 }
 
@@ -1305,7 +1358,7 @@ const F = {};
   F.alertText = el("span"); F.alert.append(warnIco(), F.alertText);
   const hero = el("div", "hero"), pair = el("div", "pair"), needs = el("div", "needs");
   const mk = ([label, key, kind], set) => ({ label, key, kind, set });
-  const big = f => { const w = el("div"); w.append(el("span", "lbl", f[0])); const g = ring(w, 224, 18, 56, f[0]); hero.append(w);
+  const big = f => { const w = el("div"); w.append(el("span", "lbl", f[0])); const g = gauge(w, 232, 54, f[0]); hero.append(w);
     return mk(f, ({ ratio, state, na }) => g.set(ratio, state === "crit" ? COL.red : state === "low" ? COL.amber : COL.green, na)); };
   const temp = f => { const t = el("div", "tile"), v = el("span", "num"), b = el("div", "qbar"), fill = el("div"); b.append(fill); t.append(el("span", "lbl", f[0]), v, b); pair.append(t);
     return mk(f, ({ text, color, na, raw }) => { valueUnit(v, text, na); v.style.color = color;
@@ -1313,7 +1366,7 @@ const F = {};
       fill.style.width = (num(x) ? Math.max(0, Math.min(1, (x - 30) / 12)) * 100 : 0) + "%"; fill.style.background = color || COL.green; fill.style.boxShadow = "none"; }); };
   const heart = f => { const t = el("div", "tile"), v = el("span", "num"); t.append(el("span", "lbl", f[0]), v); pair.append(t); F.heartTrend = spark(t, 250, 24, COL.green);
     return mk(f, ({ text, color, na }) => { valueUnit(v, text, na); v.style.color = color; }); };
-  const small = f => { const w = el("div"); w.append(el("span", "lbl", f[0])); const g = ring(w, 86, 9, 22, f[0]); needs.append(w);
+  const small = f => { const w = el("div"); w.append(el("span", "lbl", f[0])); const g = gauge(w, 112, 25, f[0]); needs.append(w);
     return mk(f, ({ ratio, state, na }) => g.set(ratio, state ? STATE_COLOR[state] : COL.pale, na)); };
   const intox = f => { const w = el("div", "intox"), s = el("span", "skews"); s.setAttribute("role", "img"); for (let i = 0; i < 3; i++) s.append(el("i")); w.append(el("span", "lbl", "INTOX"), s); needs.append(w);
     return mk(f, ({ text, raw, na, color }) => { [...s.children].forEach((i, n) => { i.style.background = num(raw) && n < raw ? color || COL.amber : ""; });
@@ -1321,7 +1374,7 @@ const F = {};
   F.vitals = [big(VITALS[0]), big(VITALS[1]), temp(VITALS[2]), heart(VITALS[3]), small(VITALS[4]), small(VITALS[5]), intox(VITALS[6])];
   m1.body.append(F.alert, hero, pair, needs);
 
-  const m2 = mfd(root, "420px", "ENVIRONMENT"); F.m2 = m2;
+  const m2 = mfd(root, "420px", "ENVIRONMENT", "screen"); F.m2 = m2;
   const air = el("div", "lamp airlamp");
   const tw = el("div"), trow = el("div", "kv"), tv = el("span", "num"); tv.style.fontSize = "30px"; trow.append(el("span", null, "OUTSIDE TEMP"), tv);
   const W = 374, tx = t => (t + 150) / 300 * W, th = sv("svg", { width: W, height: 46, viewBox: `0 0 ${W} 46`, "aria-hidden": "true" });
@@ -1335,7 +1388,7 @@ const F = {};
     mk(ENVIRONMENT[1], ({ text, na, raw }) => { valueUnit(tv, text, na); if (num(raw)) { mark.setAttribute("transform", `translate(${tx(Math.max(-150, Math.min(150, raw)))} 0)`); mark.setAttribute("visibility", "visible"); } else mark.setAttribute("visibility", "hidden"); }),
     row(ENVIRONMENT[2], ""), row(ENVIRONMENT[3], "g"), row(ENVIRONMENT[4], "atm")];
 
-  const m3 = mfd(root, "420px", "JURISDICTION"); F.m3 = m3;
+  const m3 = mfd(root, "420px", "JURISDICTION", "screen"); F.m3 = m3;
   F.arm = el("div", "lamp airlamp"); m3.body.append(F.arm);
   const jrow = l => { const v = kv(m3.body, l); v.parentNode.classList.add("vrow"); return v; };
   F.jur = jrow("AUTHORITY");
@@ -1344,7 +1397,7 @@ const F = {};
   crime.append(sk, F.crime); cr.replaceWith(crime); F.crimeBoxes = [...sk.children];
   F.uec = jrow("UEC"); F.seat = jrow("SEAT / ROLE");
 
-  const m4 = mfd(root, "flex", "MISSION"); F.m4 = m4; F.mission = mkMission(m4);
+  const m4 = mfd(root, "flex", "MISSION", "screen"); F.m4 = m4; F.mission = mkMission(m4);
   F.haul = mkHaulPanel(root);   // replaces MISSION while a cargo contract is active
 })();
 
@@ -1492,7 +1545,7 @@ document.addEventListener("pointerdown", armIdle, true);
 function openContract(id) { hlC = id; armIdle(); render(); }
 function setHaulMode(m) { haulMode = m; try { localStorage.setItem("scfm.haul.mode", m); } catch (e) { /* storage off */ } render(); }
 function mkHaulPanel(root) {
-  const p = mfd(root, "flex", "HAUL"); p.sec.classList.add("hp"); p.sec.hidden = true;
+  const p = mfd(root, "flex", "HAUL", "screen hp"); p.sec.hidden = true;
   p.title.remove(); p.sub.remove();
   const tg = el("div", "tgl"), bH = el("button", "btn", "HAUL"), bC = el("button", "btn", "CONTRACTS");
   [bH, bC].forEach(b => { b.type = "button"; tg.append(b); });
@@ -1507,7 +1560,7 @@ function mkHaulPanel(root) {
   const bar = el("div", "hbar"), marks = el("div", "hstops"), hold = el("div", "hload"), msg = el("div", "note"), body = el("div", "hbody");
   msg.style.color = "var(--amber)";
   const rmsg = el("div", "note hmsg"); rmsg.setAttribute("role", "status"); rmsg.hidden = true;
-  // on foot only: the ship view shows the route fuel on the QUANTUM ring
+  // on foot only: the ship view shows the route fuel on the QUANTUM gauge
   const route = el("div", "hroute"), track = el("div", "track"), rKeep = el("i"), rNeed = el("i"), rText = el("span", "num");
   rKeep.style.cssText = "left:0;background:var(--violet)"; rNeed.style.background = "repeating-linear-gradient(135deg,#C8A6FF 0 3px,#2A1F48 3px 7px)";
   track.append(rKeep, rNeed); route.append(qtIco(24), el("span", "lbl", "QT FUEL"), track, rText); route.hidden = true;
@@ -1817,7 +1870,7 @@ function armDetails() { clearTimeout(detailsTimer); detailsTimer = setTimeout(cl
 (function buildDetails() {
   const root = $("details");
   root.addEventListener("pointerdown", armDetails, true);
-  const m1 = mfd(root, "560px", "HAUL · DETAILS");
+  const m1 = mfd(root, "560px", "HAUL · DETAILS", "screen");
   H.close = el("button", "btn keep", "✕ CLOSE"); H.close.type = "button"; H.close.style.cssText = "margin-left:auto;padding:0 18px"; H.close.onclick = closeDetails;
   m1.head.replaceChild(H.close, m1.sub);
   H.hero = mkHero(); H.hero.word = true;
@@ -1836,7 +1889,7 @@ function armDetails() { clearTimeout(detailsTimer); detailsTimer = setTimeout(cl
     try { await postJson("/api/missions/reset", {}); selIds = []; focusManual = null; lastHaulPlace = null; hlC = null; toast("Mission tracking reset"); render(); } catch (e) { toast(`Reset failed: ${e.message}`, true); }
   };
   m1.body.append(H.hero.row, H.bar, H.cap.row, H.status, sh, H.ended, H.reset);
-  H.m2 = mfd(root, "flex", "CONTRACTS");
+  H.m2 = mfd(root, "flex", "CONTRACTS", "screen");
   const two = el("div"); two.style.cssText = "display:flex;gap:12px;flex:1;min-height:0";
   H.cols = [el("div", "hcol"), el("div", "hcol"), el("div", "hcol")]; two.append(...H.cols); H.m2.body.append(two);
 })();
@@ -2122,21 +2175,15 @@ else {
   }
   renderQuantum(q, ok);
 
-  let warn = 0;
   ANN.forEach(([k, name], i) => {
     const [d, t] = S.annNodes[i], s = (v.annunciators || {})[k], unsup = (a.annunciators || {})[k] === "unsupported";
     const major = s && s.startsWith("MAJOR"), minor = s && s.startsWith("MINOR"), off = s === "OFF";
-    if (major || minor) warn++;
     d.className = "lamp" + (unsup || s == null || off ? "" : major ? " rd" : minor ? " am" : "");   // nominal stays dark, like a real caution panel
     d.classList.toggle("flash", !!s && s.endsWith("FLASHING"));
     const word = unsup ? "n/a" : s == null ? "—" : off ? "OFF" : major ? "MAJOR" : minor ? "MINOR" : "NOMINAL";
-    t.textContent = word === "NOMINAL" ? "" : word;          // a dark lamp says it
+    t.textContent = unsup || s == null ? word : "";          // the lamp says the rest: dark, amber (minor) or red (major)
     d.setAttribute("aria-label", `${name} ${word}`);
   });
-  S.cw.hidden = !ok;
-  S.cw.textContent = warn ? String(warn) : "CLEAR";
-  S.cw.setAttribute("aria-label", warn ? `${warn} caution${warn > 1 ? "s" : ""} active` : "All clear");
-  S.cw.style.color = warn ? "var(--amber)" : "var(--green)";
   paintHold(S.hold);
   paintMission(S.mission);
 }

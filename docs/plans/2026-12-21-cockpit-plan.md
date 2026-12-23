@@ -966,3 +966,24 @@ small projector built into the panel would show it.
 - A hit (same rule as WP32) lights the face's cells white, then they fade in 0.6 s.
 - The shell does not turn, so front, rear, left and right stay in place while the ship sways inside. It is redrawn only
   when a level changes or a hit fades.
+
+## WP35 — real gauges and real screens (prototype)
+
+The page reads as hardware (user, 2026-12-23): what never moves is metal, what is drawn is a screen.
+
+- **Gauges** (hull, hydrogen, quantum, boost; health, oxygen, hunger, thirst on foot): `gauge()` replaces the rings with
+  the same inputs. A screwed flange, a 270 degree scale behind glass, a lit band that fills with the level and takes its
+  colour, and the exact figure in the middle. No needle (user, 2026-12-23). No data: an empty band and "—" or "n/a".
+- **Next quantum leg:** hatched at the end of the level, as on the rings before; all of it red when the leg needs more
+  than what is aboard, with "next leg nn% · refuel" under the gauge.
+- **No SHIP STATUS or OPERATOR MODE title** (user, 2026-12-23): the panel and its keys speak for themselves.
+- **Screens** (`screen`): FLIGHT DATA, QUANTUM DRIVE, HAUL, MISSION, ENVIRONMENT, JURISDICTION, DETAILS, and the holo view with its
+  shield figures. A thick screwed frame, the panel sunk behind glass with a reflection and fine scan lines.
+- **Keys on a screen are flat light**, not metal. The quantum key is hardware, so it sits under its screen.
+- Switches, gauges, caution lamps and SEM lamps are mounted on brushed metal plates.
+- **Caution lamps** (user, 2026-12-23: they must look like lights coming on): smoked glass, black at rest, lit from behind,
+  amber for minor and red for major: a deep tint in the glass and a bright legend. A fully lit lens was too bright (user). Flashing turns the
+  bulb off and on. No CLEAR pill or count, and no MINOR / MAJOR / OFF word on a lamp; "n/a" and "—" stay.
+- **Power** (user, 2026-12-23): the power plant switch, named POWER, stands beside the boost gauge as the main switch, with
+  the same guard and lamp; the eight other systems are in a 4 x 2 grid. A gauge with the ship's maximum, the available and
+  the used power is set aside: the telemetry only has on/off per group and the PWR annunciator, no power quantity.
