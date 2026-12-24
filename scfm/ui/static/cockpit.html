@@ -31,9 +31,10 @@
   #screen { position:absolute; inset:18px 20px; background:#03070B; padding:8px; display:flex; flex-direction:column; gap:8px; box-shadow:inset 0 0 0 1px #000, inset 0 0 30px #000;
             clip-path:polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 18px), 0 18px); }
   .view { display:flex; gap:8px; flex:1; min-height:0; }
-  /* in a ship the top bar covers the three middle columns only: the holo panel and HAUL take the whole height */
-  #screen:has(> #view-ship:not([hidden])) > #rail { position:absolute; left:516px; top:8px; width:1106px; }
-  #view-ship > :is(.col, .mod:nth-child(3)) { margin-top:66px; }
+  /* in a ship the top bar covers the three middle columns only: the holo panel and HAUL take the whole height.
+     Its own height puts the tops of the holo, middle and HAUL screens on one line */
+  #screen:has(> #view-ship:not([hidden])) > #rail { position:absolute; left:516px; top:8px; width:1106px; height:73px; }
+  #view-ship > :is(.col, .mod:nth-child(3)) { margin-top:81px; } #view-ship .holoscr { margin-top:2px; }
   #stage.dim .view .mod, #stage.dim #rail .scr > :not(.lamp-link) { filter:grayscale(1) brightness(.5); }
   #stage.dim .view .mod .mod { filter:none; }                              /* a screen set in a plate is dimmed with it, once */
   #stage.dim .view button:not(.keep) { pointer-events:none; }
@@ -1621,11 +1622,11 @@ const S = {};
   const m4 = mfd(root, "330px", "FLIGHT DATA", "screen"); S.m4 = m4;
   const air = el("div", "fdview"); S.fdAir = air;
   const tile = (parent, label, w, h, color) => { const t = el("div", "tile"), v = el("span", "num"); t.append(el("span", "lbl", label), v); parent.append(t); return { v, trend: spark(t, w, h, color) }; };
-  S.flight = { speed: tile(air, "SPEED", 262, 68, COL.cyan) };
+  S.flight = { speed: tile(air, "SPEED", 262, 60, COL.cyan) };
   S.flight.speed.v.style.fontSize = "38px";
   const pairs = el("div", "grid"); pairs.style.cssText = "grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"; air.append(pairs);
-  S.flight.altitude = tile(pairs, "ALTITUDE", 112, 60, COL.cyan); S.flight.radar_altitude = tile(pairs, "RADAR ALT", 112, 60, COL.cyan);
-  S.flight.vertical_speed = tile(pairs, "VERT SPEED", 112, 60, COL.amber); S.flight.g_meter = tile(pairs, "G-FORCE", 112, 60, COL.cyan);
+  S.flight.altitude = tile(pairs, "ALTITUDE", 112, 52, COL.cyan); S.flight.radar_altitude = tile(pairs, "RADAR ALT", 112, 52, COL.cyan);
+  S.flight.vertical_speed = tile(pairs, "VERT SPEED", 112, 52, COL.amber); S.flight.g_meter = tile(pairs, "G-FORCE", 112, 52, COL.cyan);
   const hw = el("div"); hw.style.marginTop = "auto";
   S.tape = sv("svg", { width: 286, height: 54, viewBox: "0 0 286 54", role: "img" }); S.tape.style.display = "block";
   hw.append(el("div", "lbl", "HEADING"), S.tape); air.append(hw);
