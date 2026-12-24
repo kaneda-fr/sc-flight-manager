@@ -322,7 +322,8 @@ def test_brake_when_something_is_near_and_the_stop_is_long():
     f = Station(80)
     f.fly(1)
     assert f.fly(1, zone=True)["path"] is None              # no distance yet: no path to be on
-    assert f.fly(1, zone=True, prox="MINOR_ON")["path"] == "fast"
+    out = f.fly(1, zone=True, prox="MINOR_ON")
+    assert (out["path"], out["now"]) == ("fast", "fast")
     f.speed = 10
     assert f.fly(1, zone=True, prox="MINOR_ON")["path"] is None
 
@@ -363,6 +364,7 @@ def test_the_first_visit_has_no_distance_and_the_second_has_a_path():
     assert out["distance_m"] == pytest.approx(4000, abs=60) and out["estimated"] is True
     assert out["target_ms"] == pytest.approx(target_speed(out["distance_m"], DEFAULT_BRAKE), abs=.2)
     assert out["path"] == "fast" and len(out["curve"]) > 5
+    assert out["ahead"][0] == [out["distance_m"], 200] and out["ahead"][-1] == [0, 200]
     f.fly(5)
     assert f.fly(5, zone=True)["distance_m"] == pytest.approx(2000, abs=60)
     out = f.fly(9.5, zone=True)                              # the estimate is worth nothing at the end
@@ -506,8 +508,8 @@ def test_high_above_a_planet_the_guide_follows_total_speed_and_altitude():
     assert out["speed_ms"] == 400 and out["angle_deg"] == 30 and out["above_pad"] is False
     assert out["height_m"] == pytest.approx(29_600, abs=1)
     assert out["target_ms"] == pytest.approx(target_speed(29_600, DEFAULT_BRAKE), abs=.2) and out["path"] == "on"
-    assert Descent(30_000, 540).fly(2)["path"] == "fast"
-    assert Descent(30_000, 900).fly(2)["path"] == "over"
+    assert Descent(30_000, 540).fly(2)["now"] == "fast"
+    assert Descent(30_000, 900).fly(2)["now"] == Descent(30_000, 900).fly(2)["path"] == "over"
     assert Descent(30_000, 200).fly(2)["path"] == "slow"
     json.dumps(out)
 
@@ -628,27 +630,80 @@ def test_the_descent_says_how_fast_to_sink():
         return guide.observe(ShipState(), view, DEFAULT_BRAKE, 0, 2.0)
     target = target_speed(8000, DEFAULT_BRAKE)
     out = at(target, target * DESCENT_SINK)
-    assert (out["path"], out["sink_path"]) == ("on", "on")
+    assert (out["now"], out["sink_now"]) == ("on", "on")
     assert out["sink_target_ms"] == pytest.approx(target * DESCENT_SINK, abs=0.1)
-    assert (at(target, target)["path"], at(target, target)["sink_path"]) == ("on", "over")    # straight down
+    assert (at(target, target)["now"], at(target, target)["sink_now"]) == ("on", "over")      # straight down
     shallow = at(target, target * 0.2)
-    assert (shallow["path"], shallow["sink_path"]) == ("on", "slow")
+    assert (shallow["now"], shallow["sink_now"]) == ("on", "slow")
 
 
-def test_the_way_back_brakes_when_fast_and_holds_when_slow():
-    from scfm.landing import _way_back
-    target = target_speed(8000, DEFAULT_BRAKE)
-    fast = _way_back(8000, 1.1 * target, DEFAULT_BRAKE)
-    assert fast[0] == [8000, pytest.approx(1.1 * target, abs=.1)]
-    assert all(a[0] > b[0] and a[1] > b[1] for a, b in zip(fast, fast[1:]))
-    assert 0 < fast[-1][0] < 8000 and fast[-1][1] <= target_speed(fast[-1][0], DEFAULT_BRAKE) + .1
-    slow = _way_back(8000, 0.4 * target, DEFAULT_BRAKE)
-    assert {v for _, v in slow} == {round(0.4 * target, 1)}         # the same speed, until it is the right one
-    assert slow[-1][1] >= target_speed(slow[-1][0], DEFAULT_BRAKE) - .1 and slow[-1][0] > 0
-    lost = _way_back(8000, 3 * target, DEFAULT_BRAKE)               # braking alone is not enough: it says so
-    assert lost[-1][0] == 0 and lost[-1][1] > 0
+def test_the_path_ahead_goes_on_as_the_ship_flies_now():
+    steady = Flight(500, 30).fly(3)[-1]                             # same rate: straight down to the ground
+    assert steady["ahead"][0] == [steady["height_m"], 30]
+    assert steady["ahead"][-1] == [0, pytest.approx(30, abs=.2)]
+    braking = Flight(500, 40).fly(3, brake=4)[-1]                   # 28 m/s left, lost at 4 m/s2: 98 m to a stop
+    height, rate = braking["height_m"], braking["descent_ms"]
+    assert braking["ahead"][-1] == [pytest.approx(height - rate ** 2 / 8, abs=3), 0]
+    speeds = [v for _, v in braking["ahead"]]
+    assert speeds == sorted(speeds, reverse=True)
+    falling = Flight(500, 20).fly(3, brake=-4)[-1]                  # not braking at all, and gaining speed
+    assert falling["ahead"][-1][0] == 0
+    assert falling["ahead"][-1][1] == pytest.approx((falling["descent_ms"] ** 2 + 8 * falling["height_m"]) ** .5, abs=2)
 
 
-def test_every_curve_comes_with_the_way_back_to_it():
-    out = Descent(30_000, 540).fly(2)
-    assert out["way_back"][0] == [out["height_m"], pytest.approx(540, abs=1)] and len(out["way_back"]) > 2
+def test_the_path_ahead_of_a_descent_counts_its_angle():
+    """The speed is the total one, and only the descent rate uses up the height."""
+    from scfm.landing import _ahead
+    straight, slanted = _ahead(8000, 300, -10), _ahead(8000, 300, -10, share=.5)
+    assert straight[-1] == [3500, 0] and slanted[-1] == [5750, 0]
+    assert _ahead(8000, 300, 0)[-1] == [0, 300]
+    assert _ahead(100, 0, 0) == [] and _ahead(100, 5, -1, share=0) == []
+
+
+def test_the_target_curve_is_flown_with_a_steady_braking():
+    """So a pilot on the green line who brakes as planned sees the path ahead lie on it.
+
+    Lower down the target is slower than that: it keeps 2 s to react."""
+    from scfm.landing import MARGIN, _ahead
+    start = target_speed(8000, DEFAULT_BRAKE)
+    for h, v in _ahead(8000, start, -MARGIN * DEFAULT_BRAKE):
+        if h > 2000:
+            assert v == pytest.approx(target_speed(h, DEFAULT_BRAKE), rel=.08)
+
+
+def test_a_small_wobble_of_the_speed_does_not_bend_the_path_ahead():
+    f, out = Flight(1500, 60), None
+    f.fly(2)
+    for i in range(20):
+        f.descent = 60 + (.2 if i % 2 else -.2)
+        out = f.fly(DT)[-1]
+    assert out["ahead"][-1] == [0, pytest.approx(out["descent_ms"], abs=.3)]
+
+
+def test_every_curve_comes_with_the_path_ahead():
+    down = Descent(30_000, 540).fly(2)
+    assert down["ahead"][0] == [down["height_m"], pytest.approx(540, abs=1)] and down["ahead"][-1][0] == 0
+    assert "way_back" not in down
+
+
+def test_the_word_says_where_the_path_ahead_leads_not_where_the_ship_is():
+    target = target_speed(400, DEFAULT_BRAKE)
+    def at_400(share, brake):
+        f = Flight(400 + share * target * 2.5, share * target)     # about 400 m left at the end
+        f.descent += 2.5 * brake
+        f.height += 1.25 * 2.5 * brake
+        return f.fly(2.5, brake=brake)[-1]
+    coasting = at_400(1.0, 0)                                       # right now, but not braking
+    assert (coasting["now"], coasting["path"]) == ("on", "fast")
+    planned = at_400(1.0, 4)
+    assert (planned["now"], planned["path"]) == ("on", "on")
+    late = at_400(1.2, 9)                                           # too fast still, and coming back to the line
+    assert (late["now"], late["path"]) == ("fast", "on")
+    early = at_400(1.0, 14)                                         # braking so hard that it stops far too high
+    assert (early["now"], early["path"]) == ("on", "slow")
+
+
+def test_a_descent_grades_both_path_words_ahead():
+    target = target_speed(20_000, DEFAULT_BRAKE)
+    out = Descent(20_000 + target * 1.4, target).fly(2)
+    assert out["now"] == "on" and out["path"] in ("fast", "over") and out["sink_path"] in ("fast", "over")

@@ -1713,15 +1713,18 @@ function sinkTape(d) {
   let ticks = "";
   for (let q = Math.max(0, Math.ceil((d.descent_ms - 80) / 40) * 40); y(q) < bottom - 8; q += 40)
     if (y(q) > top + 10) ticks += `<path d="M${x} ${y(q)}h9" stroke="#8FC7D4" stroke-width="2"/>${Math.abs(y(q) - mid) > 26 ? `<text x="${x + 17}" y="${y(q) + 6}" class="q">${q}</text>` : ""}`;
-  return `<rect x="${x}" y="${top}" width="${w}" height="${bottom - top}" rx="5" fill="#04090C" stroke="#2C4A57"/><rect x="${x + 1}" y="${from}" width="${w - 2}" height="${to - from}" fill="#3A7561"/>${ticks}
-    <rect x="${x - 3}" y="${mid - 18}" width="${w + 11}" height="36" rx="5" fill="${SINK_TINT[d.sink_path] || "#04090C"}" stroke="#B9CDD5" stroke-width="2"/>
+  // the corner towards the curves is cut along them, so that the frame never lies on the red band
+  const cut = [38, 46], r = x + w, frame = `M${x + 5} ${top}H${r - cut[0]}L${r} ${top + cut[1]}V${bottom - 5}q0 5 -5 5H${x + 5}q-5 0 -5 -5V${top + 5}q0 -5 5 -5z`;
+  const edge = r - Math.max(0, cut[0] * (1 - (mark - top) / cut[1]));       // the white mark follows the cut
+  return `<clipPath id="sinkframe"><path d="${frame}"/></clipPath><path d="${frame}" fill="#04090C" stroke="#2C4A57"/><g clip-path="url(#sinkframe)"><rect x="${x + 1}" y="${from}" width="${w - 2}" height="${to - from}" fill="#3A7561"/>${ticks}</g>
+    <rect x="${x - 3}" y="${mid - 18}" width="${w + 11}" height="36" rx="5" fill="${SINK_TINT[d.sink_now] || "#04090C"}" stroke="#B9CDD5" stroke-width="2"/>
     <text x="${x + w / 2 + 2}" y="${mid + 8}" class="v">${Math.round(d.descent_ms)}<tspan class="u"> m/s</tspan></text>
-    <path d="M${x + w + 1} ${mark}l13 -8v16z" fill="#E6FBFF" stroke="#04090C"/>`;
+    <path d="M${edge + 1} ${mark}l13 -8v16z" fill="#E6FBFF" stroke="#04090C"/>`;
 }
 function paintLanding() {
   const L = S.ld, d = isLanding() ? snap.landing : null;
   S.m4.sec.classList.toggle("alarm", !!d && d.pull_up); const word = !d ? null : d.pull_up ? "pullup" : d.path;
-  const pair = !!d && d.phase === "descent"; L.two.hidden = !pair;
+  const pair = !!d && d.phase === "descent"; L.two.hidden = !pair;       // the words judge the path ahead (`path`), the colours where the ship is (`now`)
   if (pair) for (const [x, path] of [[L.cSpeed, d.path], [L.cSink, d.sink_path]]) { x.c.className = path; x.w.textContent = path === "on" ? "ON PATH" : path === "slow" ? "SLOW" : "FAST"; }
   L.pull.hidden = !word || pair; L.pull.className = "ldpath " + (word || ""); L.pull.textContent = LD_WORD[word] || "";
   if (!d) { L.trail = []; L.range = 0; L.sig = ""; return; }
@@ -1731,7 +1734,7 @@ function paintLanding() {
   const metres = (n, m, about) => valueUnit(n, (about ? "~" : "") + (m >= 10000 ? (m / 1000).toFixed(1) : Math.round(m).toLocaleString("en-US")), false, m >= 10000 ? "km" : "m");
   L.rate.l.textContent = station || high ? "SPEED" : "DESCENT"; L.goal.l.textContent = lane ? "STOPS IN" : "TARGET"; L.height.l.textContent = station ? "DISTANCE" : !high ? "RADAR ALT" : d.above_pad ? "ABOVE PAD" : "ALTITUDE";
   L.goal.t.className = "tile" + (lane ? "" : " goal"); L.height.t.hidden = lane; L.bot.classList.toggle("solo", lane);
-  L.rate.t.className = "tile" + (d.pull_up || d.path === "over" ? " crit" : d.path === "fast" ? " fast" : "");
+  L.rate.t.className = "tile" + (d.pull_up || d.now === "over" ? " crit" : d.now === "fast" ? " fast" : "");
   unit(L.rate.v, v);
   if (lane) metres(L.goal.v, d.stop_m); else { unit(L.goal.v, d.target_ms); metres(L.height.v, left, d.estimated); }
   paintGear(L, d.gear, station ? v < 30 : left < 200, !station && left < 200, left < Math.max(50, v * 6));
@@ -1747,9 +1750,9 @@ function paintLanding() {
   const hs = [...Array(29).keys()].map(i => (LD_H - 10) / k * i / 28), line = (i, part = 1) => hs.map(h => `${edge(at(i, h) * part).toFixed(1)},${y(h).toFixed(1)}`);
   const goal = line(1), limit = line(2), low = line(1, .6), least = line(1, .35), most = line(2, 1.25), band = (a, b, fill) => `<polygon points="${a.join(" ")} ${b.slice().reverse().join(" ")}" fill="${fill}"/>`, X = x(v), Y = y(Math.min(left, top)), name = m => m >= 1000 ? m / 1000 + "k" : m;
   const trail = L.trail.filter(p => p[0] <= top).map(p => `${x(p[1]).toFixed(1)},${y(p[0]).toFixed(1)}`).join(" ");
-  const c = d.pull_up || d.path === "over" ? COL.red : d.path === "fast" ? COL.amber : d.path === "on" ? COL.green : "#8FE9F5";
-  const back = (d.way_back || []).map(p => `${x(p[1]).toFixed(1)},${y(Math.min(p[0], top)).toFixed(1)}`).join(" ");     // how to come back to the green line
-  const here = v > at(2, left) ? "over" : d.path, tone = b => LD_BAND[b][b === here ? 1 : 0];      // pastel, vivid where the ship is
+  const c = d.pull_up || d.now === "over" ? COL.red : d.now === "fast" ? COL.amber : d.now === "on" ? COL.green : "#8FE9F5";
+  const ahead = (d.ahead || []).map(p => `${x(p[1]).toFixed(1)},${y(Math.min(p[0], top)).toFixed(1)}`).join(" ");     // where the ship goes if nothing changes: to lay on the green line
+  const here = d.now, tone = b => LD_BAND[b][b === here ? 1 : 0];      // pastel, vivid where the ship is
   // the corridor to fly in, between 60 % and all of the target speed
   L.svg.innerHTML = `<rect width="${LD_W}" height="${LD_H}" fill="#06131B"/>
     ${band(least, low, tone("slow"))}${band(low, goal, tone("on"))}${band(goal, limit, tone("fast"))}${band(limit, most, tone("over"))}
@@ -1757,8 +1760,8 @@ function paintLanding() {
     <polyline points="${low.join(" ")}" fill="none" stroke="${COL.green}" stroke-opacity=".5" stroke-width="1.5"/>
     <path d="M0 ${y(top / 2)}H${LD_W}" stroke="#FFFFFF1F" stroke-dasharray="3 6"/><text x="${LD_W - 6}" y="${y(top / 2) - 5}" text-anchor="end">${name(top / 2)}</text><text x="${LD_W - 6}" y="${y(top) + 14}" text-anchor="end">${name(top)}</text>
     <rect y="${LD_H - 10}" width="${LD_W}" height="10" fill="#6B747A"/>
-    <polyline points="${trail}" fill="none" stroke="#E6FBFF" stroke-opacity=".7" stroke-width="2"/>${word === "on" ? "" : `
-    <polyline points="${back}" fill="none" stroke="#04090C" stroke-width="7"/><polyline points="${back}" fill="none" stroke="#FFF" stroke-width="3.5" stroke-dasharray="8 5"/>`}
+    <polyline points="${trail}" fill="none" stroke="#E6FBFF" stroke-opacity=".75" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 7"/>
+    <polyline points="${ahead}" fill="none" stroke="#04090C" stroke-width="7"/><polyline points="${ahead}" fill="none" stroke="#FFF" stroke-width="3.5" stroke-dasharray="8 5"/>
     <circle cx="${X}" cy="${Y}" r="13" fill="${c}" fill-opacity=".3"/><circle cx="${X}" cy="${Y}" r="7" fill="${c}" stroke="#04090C" stroke-width="2"/>${high ? sinkTape(d) : ""}`;
   L.svg.setAttribute("aria-label", high ? `${Math.round(left)} m left` : `${Math.round(left)} m left, ${(LD_WORD[word] || "").toLowerCase()}`);
 }

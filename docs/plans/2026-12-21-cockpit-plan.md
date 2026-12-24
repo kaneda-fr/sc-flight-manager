@@ -1183,9 +1183,13 @@ speed and altitude tapes, a side profile and an angle display)
   flashes and turns the screen's frame red.
 - **Curve** (user, 2026-12-23; all three approaches): the way down runs left to right, fast and high on the left, the ground
   on the right. Bands along the corridor, dark beyond: blue too slow, green, orange too fast, red past the limit; pastel,
-  except the band the ship is in, which is vivid. Off the
-  path, a white dashed line (`way_back`) shows how to come back to it: full braking when too fast, the same speed held when
-  slow. When it reaches the ground still moving, braking alone is not enough.
+  except the band the ship is in, which is vivid. Two
+  dotted lines meet at the ship (user, 2026-12-24): fine dots behind it, the way flown; white dashes before it (`ahead`), where it
+  goes if nothing changes. The aim is to lay the dashes on the green line. They carry on the change of speed of the last 2 s, at
+  the present angle, to the ground or to a standstill. A line that reaches the ground still moving says: brake more.
+  The words (SLOW, ON PATH, FAST or BRAKE) judge that line, a quarter of the remaining way ahead (user, 2026-12-24): still too
+  fast but braking well is ON PATH; at the right speed without braking is FAST. In the last 10 m they judge the speed itself.
+  The colours of the bands, of the ship's mark and of the numbers say where the ship is now. PULL UP does not depend on it.
 - **Limits**: vertical only, no terrain ahead, no pad position. Every constant
   is a placeholder until tuned on dev-mode recordings of real descents.
 - The mock flight comes down from 15 km, too fast then on the path, forgets to brake (PULL UP), then lands on target; `--mock trade` flies a

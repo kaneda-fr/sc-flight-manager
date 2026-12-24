@@ -38,8 +38,11 @@ CLIMB, CLIMB_S = 3.0, 3.0       # m/s for so long: a go-around
 GLITCH_S = 0.5                  # a jump of the radar altitude must last this long to count
 GAP_S = 1.0                     # a longer silence between two frames starts over
 WINDOW_S = 1.0                  # braking is measured over this long
+TREND_S, TREND_LEAST = 2.0, 0.2     # the path ahead: how the speed changed over this long; m/s2, less is steady
 ALARM_ON_S, ALARM_KEEP_S = 0.2, 1.0
 LEARN_DROP, LEARN_FLOOR_M = 10.0, 5.0   # m/s lost in one window; not in the last metres (touchdown)
+LOOK_AHEAD, LOOK_LEAST_M = 0.25, 10.0   # SLOW, ON PATH, FAST: said of the path ahead, once this share of the way
+                                        # is flown; in the last metres, of the speed now
 CURVE_M = (0, 5, 10, 20, 35, 50, 75, 100, 150, 200, 300, 400, 500, 700, 900, 1200, 1600, 2000)
 
 
@@ -94,19 +97,25 @@ def _curve(heights, brake: float) -> list[list[float]]:
     return [[h, round(target_speed(h, brake), 1), round(safe_speed(h, brake), 1)] for h in heights]
 
 
-def _way_back(height: float, speed: float, brake: float, steps: int = 24) -> list[list[float]]:
-    """From here to the target curve: full braking when too fast, the same speed held when slow.
+def _ahead(left: float, speed: float, rate: float, share: float = 1.0, steps: int = 24) -> list[list[float]]:
+    """Where the ship goes if nothing changes: [metres left, speed], to the ground or to a standstill.
 
-    Ends on the ground, still moving, when braking alone is not enough.
+    `rate` is how the speed changes now, m/s2; `share` is the part of the speed that uses up the metres.
     """
-    fast, way = speed > target_speed(height, brake), []
-    for i in range(steps + 1):
-        h = height * (1 - i / steps)
-        v = math.sqrt(max(0.0, speed * speed - 2 * brake * (height - h))) if fast else speed
-        way.append([round(h, 1), round(v, 1)])
-        if i and (v <= target_speed(h, brake)) == fast:
-            break
-    return way
+    if left <= 0 or speed <= 0 or share <= 0:
+        return []
+    way = min(left, share * speed * speed / (-2 * rate)) if rate < 0 else left
+    return [[round(left - way * i / steps, 1),
+             round(math.sqrt(max(0.0, speed * speed + 2 * rate * way * i / steps / share)), 1)]
+            for i in range(steps + 1)]
+
+
+def _later(left: float, speed: float, rate: float, share: float = 1.0) -> tuple[float, float]:
+    """(metres left, speed) a little further on that path: what the words are said of."""
+    if left <= LOOK_LEAST_M or speed <= 0 or share <= 0:
+        return left, speed
+    way = LOOK_AHEAD * left
+    return left - way, math.sqrt(max(0.0, speed * speed + 2 * rate * way / share))
 
 
 def _value(tri):
@@ -173,12 +182,33 @@ class _Meter:
         return braking
 
 
+class _Trend:
+    """How a speed changes, m/s2: the slope over the last seconds. Too small to tell is no change."""
+    def __init__(self) -> None:
+        self._window: deque[tuple[float, float]] = deque()      # (time, speed)
+
+    def reset(self) -> None:
+        self._window.clear()
+
+    def feed(self, speed: float, now: float) -> float:
+        window = self._window
+        window.append((now, speed))
+        while now - window[0][0] > TREND_S + 1e-6:
+            window.popleft()
+        if now - window[0][0] < TREND_S / 4:
+            return 0.0
+        t0, v0 = (sum(x) / len(window) for x in zip(*window))
+        rate = sum((t - t0) * (v - v0) for t, v in window) / sum((t - t0) ** 2 for t, _ in window)
+        return rate if abs(rate) >= TREND_LEAST else 0.0
+
+
 class _Station:
     """The approach of a station: armistice zone entered from outside, or gear lowered in flight."""
     def __init__(self) -> None:
         self.brakes = _Brakes(STATION_MAX_BRAKE)
         self.ways: dict[str, dict[str, float]] = {}         # place -> {mark: metres to the pad}
         self._meter = _Meter(STATION_MAX_BRAKE)
+        self._trend = _Trend()
         self.landed()
 
     def landed(self) -> None:
@@ -188,6 +218,7 @@ class _Station:
         self._at: float | None = None
         self._bound_for: str | None = None                  # quantum destination
         self._place: str | None = None
+        self._trend.reset()
         self.pause()
 
     def pause(self) -> None:
@@ -232,6 +263,7 @@ class _Station:
         self._gear_was_up |= gear == "RETRACTED"
         self._follow(view, speed, zone, now)
         distance, estimated = self._distance(state) if speed is not None else (None, True)
+        rate = self._trend.feed(speed, now) if speed is not None else self._trend.reset()
         lowered = self._gear_was_up and gear in ("DEPLOYED", "DEPLOYING")
         if speed is None or not (
                 lowered or zone is True and self._came_from_outside
@@ -244,14 +276,17 @@ class _Station:
         brake, samples = self.brakes.get(ship)
         stop = speed * WARNING_S + speed * speed / (2 * brake)
         near = str(_value(state.prox)).startswith(("MINOR", "MAJOR"))
+        warn = "fast" if near and stop > NEAR_STOP_M else None
         out = {"active": True, "mode": "station", "speed_ms": round(speed, 1), "stop_m": round(stop),
-               "path": "fast" if near and stop > NEAR_STOP_M else None, "pull_up": False, "gear": gear,
+               "now": warn, "path": warn, "pull_up": False, "gear": gear,
                "descents": samples}
         if distance is not None:
             target = target_speed(distance, brake)
+            then, flown = _later(distance, speed, rate)
             out.update(distance_m=round(distance), estimated=estimated, target_ms=round(target, 1),
-                       path=out["path"] or _path(speed, target), curve=_curve(STATION_CURVE_M, brake),
-                       way_back=_way_back(distance, speed, brake))
+                       path=out["path"] or _path(flown, target_speed(then, brake)),
+                       now=_grade(speed, target, safe_speed(distance, brake)), curve=_curve(STATION_CURVE_M, brake),
+                       ahead=_ahead(round(distance), speed, rate))
         return out, False
 
     def learn(self, ship: str | None) -> bool:
@@ -280,10 +315,12 @@ class _Descent:
     def __init__(self) -> None:
         self.pads: dict[str, float] = {}                    # place -> altitude of its pads above sea level
         self.bound_for: str | None = None                   # last quantum destination
+        self._trend = _Trend()
         self.reset()
 
     def reset(self) -> None:
         self.active = False
+        self._trend.reset()
         self._sinking_since: float | None = None
         self._level_since: float | None = None
 
@@ -296,7 +333,7 @@ class _Descent:
         if speed is None or climb is None or altitude is None:
             self.reset()
             return None
-        pad, sink = self._pad(view), -climb
+        pad, sink, rate = self._pad(view), -climb, self._trend.feed(speed, now)
         height = altitude - (pad or 0.0)
         sinking = sink >= DESCENT_MIN and height <= DESCENT_S * sink
         self._sinking_since = (now if self._sinking_since is None else self._sinking_since) if sinking else None
@@ -310,14 +347,18 @@ class _Descent:
         if not self.active:
             return None
         target, limit = target_speed(height, brake), safe_speed(height, brake)
+        share = min(1.0, sink / max(speed, 0.1))
+        then, flown = _later(height, speed, rate, share)
+        goal, most = target_speed(then, brake), safe_speed(then, brake)
         return {"active": True, "mode": "ground", "phase": "descent", "height_m": round(height),
                 "above_pad": pad is not None, "speed_ms": round(speed, 1), "descent_ms": round(sink, 1),
                 "angle_deg": round(math.degrees(math.asin(max(-1.0, min(1.0, sink / max(speed, 0.1)))))),
-                "target_ms": round(target, 1), "path": _grade(speed, target, limit),
+                "target_ms": round(target, 1), "now": _grade(speed, target, limit), "path": _grade(flown, goal, most),
                 "sink_target_ms": round(target * DESCENT_SINK, 1),
-                "sink_path": _grade(sink, target * DESCENT_SINK, limit * DESCENT_SINK), "pull_up": False,
+                "sink_now": _grade(sink, target * DESCENT_SINK, limit * DESCENT_SINK),
+                "sink_path": _grade(flown * share, goal * DESCENT_SINK, most * DESCENT_SINK), "pull_up": False,
                 "gear": _value(state.gear), "descents": samples, "curve": _curve(DESCENT_CURVE_M, brake),
-                "way_back": _way_back(round(height), speed, brake)}
+                "ahead": _ahead(round(height), speed, rate, share)}
 
     def learn_pad(self, view) -> bool:
         """Just landed. Only in an armistice zone: elsewhere the place may be the whole planet."""
@@ -339,6 +380,7 @@ class LandingGuide:
         self._descent = _Descent()
         self._brakes = _Brakes(MAX_BRAKE)
         self._meter = _Meter(MAX_BRAKE)
+        self._trend = _Trend()
         self._station = _Station()
         self._ship: str | None = None
         self.abandon()
@@ -355,6 +397,7 @@ class LandingGuide:
         self._height: float | None = None
         self._odd_since: float | None = None        # radar altitude missing or jumping since
         self._meter.reset()
+        self._trend.reset()
         self._active = False
         self._climb_since: float | None = None
         self._danger_since: float | None = None
@@ -403,6 +446,7 @@ class LandingGuide:
             self._forget()
             return False
         descent = -climb
+        rate = self._trend.feed(descent, now)
         self._track(_value(state.radar_altitude), descent, now)
         self._at = now
         if self._height is None:
@@ -414,7 +458,7 @@ class LandingGuide:
         self._follow(descent, gear, now)
         alarm = self._alarm(descent, braking, gear, now)
         learned = self._learn() if self._climb_since is not None else False
-        self._status = self._describe(descent, gear, alarm) if self._active or alarm else high
+        self._status = self._describe(descent, rate, gear, alarm) if self._active or alarm else high
         return learned
 
     # ---- one frame ----
@@ -467,14 +511,16 @@ class LandingGuide:
             self._alarm_until = now + ALARM_KEEP_S
         return self._alarm_until is not None and now < self._alarm_until
 
-    def _describe(self, descent: float, gear: str | None, alarm: bool) -> dict:
+    def _describe(self, descent: float, rate: float, gear: str | None, alarm: bool) -> dict:
         brake, samples = self.brake()
         target = target_speed(self._height, brake)
+        then, flown = _later(self._height, descent, rate)
         return {"active": True, "mode": "ground", "phase": "final", "height_m": round(self._height, 1),
                 "descent_ms": round(descent, 1),
-                "target_ms": round(target, 1), "path": _path(descent, target),
+                "target_ms": round(target, 1), "now": _grade(descent, target, safe_speed(self._height, brake)),
+                "path": _path(flown, target_speed(then, brake)),
                 "pull_up": alarm, "gear": gear, "descents": samples,
-                "curve": _curve(CURVE_M, brake), "way_back": _way_back(self._height, max(0.0, descent), brake)}
+                "curve": _curve(CURVE_M, brake), "ahead": _ahead(self._height, descent, rate)}
 
     def _learn(self) -> bool:
         best, self._meter.best = self._meter.best, 0.0
