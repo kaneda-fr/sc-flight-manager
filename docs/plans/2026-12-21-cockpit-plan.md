@@ -1101,6 +1101,9 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 - It also runs with no game connected. The keys send nothing meanwhile, because what they show is not their state; a touch
   ends the test. Skipped when the system asks for reduced motion.
 - On the page only: the LEDs of the VKB devices do not take part.
+- **Full-height side panels** (user, 2026-12-24): in a ship the top bar covers only the three middle columns (power, flight,
+  quantum); the holo panel and HAUL take the whole height. The seven operator mode keys use it: all the same size, four then
+  three. In the shorter bar, the first places of the location are cut first, so ARMISTICE always shows. On foot: no change.
 - **Start-up text** (user, 2026-12-23, "BOOTING UP" at first): while the app has no live telemetry, the screens show only their
   start-up text, the keys and gauges stay dimmed, and the link lamp says WAITING FOR GAME. This includes a game that quits.
   - It reads like a video terminal of the seventies (user, 2026-12-24: a VT100, the Nostromo's screens): 5 x 7 dot-matrix

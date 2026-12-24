@@ -31,6 +31,9 @@
   #screen { position:absolute; inset:18px 20px; background:#03070B; padding:8px; display:flex; flex-direction:column; gap:8px; box-shadow:inset 0 0 0 1px #000, inset 0 0 30px #000;
             clip-path:polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 18px), 0 18px); }
   .view { display:flex; gap:8px; flex:1; min-height:0; }
+  /* in a ship the top bar covers the three middle columns only: the holo panel and HAUL take the whole height */
+  #screen:has(> #view-ship:not([hidden])) > #rail { position:absolute; left:516px; top:8px; width:1106px; }
+  #view-ship > :is(.col, .mod:nth-child(3)) { margin-top:66px; }
   #stage.dim .view .mod, #stage.dim #rail .scr > :not(.lamp-link) { filter:grayscale(1) brightness(.5); }
   #stage.dim .view .mod .mod { filter:none; }                              /* a screen set in a plate is dimmed with it, once */
   #stage.dim .view button:not(.keep) { pointer-events:none; }
@@ -172,6 +175,7 @@
   #rail h1 { margin:0; font-size:20px; font-weight:600; letter-spacing:.2em; color:var(--cyan); white-space:nowrap; max-width:720px; overflow:hidden; text-overflow:ellipsis; }
   #rail .div { width:1px; height:28px; background:var(--line); flex:none; }
   .crumbs { flex:1; min-width:0; display:flex; align-items:center; gap:10px; font-size:18px; color:#A9CFD8; white-space:nowrap; overflow:hidden; }
+  .crumbs > * { flex:none; } .crumbs > :is(.up, b) { overflow:hidden; text-overflow:ellipsis; } .crumbs > .up { flex:0 1 auto; min-width:28px; } .crumbs > b { max-width:300px; }      /* short of room: the places above give way first, ARMISTICE never */
   .crumbs b { color:var(--hi); font-weight:700; } .crumbs .sep { color:var(--dim); }
   .crumbs .svcs { flex:none; margin:0 8px; padding:6px 0; }          /* room for the "?" badge */
   .crumbs .arm { color:var(--green); font-weight:600; letter-spacing:.1em; }
@@ -210,7 +214,6 @@
   .shieldcol .num.tot-l { font-size:30px; color:var(--cyan); }
   .rings3 { display:flex; justify-content:space-between; align-items:flex-start; }
   .rings3 > div { display:flex; flex-direction:column; align-items:center; gap:2px; width:150px; }
-  .oper .btn { font-size:13px; letter-spacing:0; padding:0; }
 
   /* ---------- column 2: power core, role ---------- */
   /* pulled up into the header: the gauge's title is on the panel title's line, each half is centred over two switches */
@@ -236,6 +239,7 @@
   .core .btn.sw { flex:none; width:108px; min-height:92px; } .core .sw .cap { height:70px; gap:12px; } #view-ship .core .sw .cap b { font-size:18px; } .core .sw .bar { height:9px; }
   .sw:active:not(:disabled) .cap, .sw[aria-pressed="true"]:not(.gk) .cap { transform:translateY(1px); background:linear-gradient(170deg, #252B2F, #30383D); box-shadow:inset 0 3px 5px #000B, 0 0 0 2px #0B0D0F; }
   .sw .cap b { font-size:14px; line-height:15px; font-weight:600; color:#DDE4E7; text-shadow:0 1px 1px #000C; } .sw[aria-pressed="true"] .cap b { color:#FFF; }
+  .oper .btn.sw { min-height:62px; } .oper .sw .cap { height:40px; } .oper .sw .cap b { font-size:16px; line-height:16px; }
   #view-ship .sw.big .cap b { font-size:16px; line-height:16px; }
   .sw .bar { width:min(56%, 60px); height:7px; border-radius:2px; background:linear-gradient(180deg, #121618, #262C30); box-shadow:inset 0 1px 2px #000D, 0 1px 0 #FFFFFF26; }
   .sw[aria-pressed="true"] .bar { background:var(--lit); box-shadow:inset 0 1px 1px #FFFFFF99, 0 0 8px var(--lit), 0 0 16px var(--lit); }
@@ -1538,7 +1542,7 @@ function paintRail(v, ship, ok, linkTitle) {
   }
   else show(R.state, "locomotion", v.locomotion == null ? null : String(v.locomotion).replaceAll("_", " "));
   const loc = v.location_hierarchy || [], nodes = [], sep = t => el("span", "sep", t);
-  loc.forEach((p, i) => { if (i) nodes.push(sep("›")); nodes.push(el(i === loc.length - 1 ? "b" : "span", null, p)); });
+  loc.forEach((p, i) => { if (i) nodes.push(sep("›")); nodes.push(i === loc.length - 1 ? el("b", null, p) : el("span", "up", p)); });
   if (!loc.length) { const n = el("span"); show(n, "location_hierarchy", null); nodes.push(n); }
   // services of the station the player is at (published by the server from the UEX catalog); absent elsewhere
   const here = snap.location_services;
@@ -1580,7 +1584,7 @@ const S = {};
     .map(([l, k, col, name]) => { const w = el("div"); w.append(el("span", "lbl", l)); const g = gauge(w, 140, 32, name); rings.append(w); return { k, col, g, w }; });
   S.route = miniLcd(S.gauges[2].w);
   const opw = el("div"); opw.style.marginTop = "auto";
-  S.oper = el("div", "grid oper"); S.oper.style.cssText = "grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:4px";
+  S.oper = el("div", "grid oper"); S.oper.style.cssText = "grid-template-columns:repeat(4,minmax(0,1fr));gap:6px";
   const opl = el("div", "kv"); S.opLabel = el("span", "num"); S.opLabel.style.fontSize = "16px"; opl.append(S.opLabel); S.oper.setAttribute("role", "group"); S.oper.setAttribute("aria-label", "Operator mode");
   S.operBtns = OPERATOR.map(([l, , a]) => { const b = sw(l, a); S.oper.append(b); return b; });
   opw.append(opl, S.oper);
