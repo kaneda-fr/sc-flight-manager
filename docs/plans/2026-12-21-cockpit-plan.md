@@ -1044,7 +1044,7 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
   than what is aboard. The need then lights a small display set in the metal under the gauge (user, 2026-12-23), "NEXT LEG nn%
   · REFUEL" in red: dark glass at rest. A text too long for it waits on its start, then runs through.
 - **No SHIP STATUS or OPERATOR MODE title** (user, 2026-12-23): the panel and its keys speak for themselves.
-- **Screens** (`screen`): FLIGHT DATA, QUANTUM DRIVE, HAUL, MISSION, ENVIRONMENT, JURISDICTION, DETAILS, and the holo view with its
+- **Screens** (`screen`): FLIGHT DATA, QUANTUM TRAVEL, HAUL, MISSION, ENVIRONMENT, JURISDICTION, DETAILS, and the holo view with its
   shield figures. A thick screwed frame, the panel sunk behind glass with a reflection and fine scan lines.
 - **Keys on a screen are flat light**, not metal. The quantum key is hardware, so it sits under its screen.
 - Switches, gauges, caution lamps and SEM lamps are mounted on brushed metal plates.
@@ -1077,11 +1077,11 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 
 ## WP36 — screens that go dark with their system (prototype)
 
-- Only two screens follow the ship's power (user, 2026-12-23): the holo view with the shield figures, and QUANTUM DRIVE.
+- Only two screens follow the ship's power (user, 2026-12-23): the holo view with the shield figures, and QUANTUM TRAVEL.
   All the others, the gauges and the lamps stay as they are.
-- The holo view is dark only when the power plant is off (user, 2026-12-24); QUANTUM DRIVE when the power plant is off or
+- The holo view is dark only when the power plant is off (user, 2026-12-24); QUANTUM TRAVEL when the power plant is off or
   the drive reports OFF. The frame and the keys stay lit. Coming back, the screen flickers on in 0.7 s.
-- QUANTUM DRIVE is also dark in SCM and lit in NAV (user, 2026-12-23), since jumps are made in NAV. In NAV a drive that
+- QUANTUM TRAVEL is also dark in SCM and lit in NAV (user, 2026-12-23), since jumps are made in NAV. In NAV a drive that
   reports OFF keeps it lit: OFF may only mean idle (not verified in game); only the power plant turns it off there. A drive that is still
   ALIGNING or TRAVELING keeps it lit in SCM; a cooldown does not. It switches off like an old tube, in 0.6 s: the picture
   falls into a bright line that shrinks to a dot. It comes back with the same flicker as the holo view,
@@ -1101,8 +1101,10 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 - It also runs with no game connected. The keys send nothing meanwhile, because what they show is not their state; a touch
   ends the test. Skipped when the system asks for reduced motion.
 - On the page only: the LEDs of the VKB devices do not take part.
-- **Travelling is green** (user, 2026-12-24): the TRAVELING pill and the travel bar are green while the jump runs;
-  aligning stays amber, the rest of the QUANTUM DRIVE screen stays violet.
+- **Quantum pill** (user, 2026-12-24): ALIGNING flashes amber; once calibrated (100 %) and until the jump it says LOCK,
+  flashing green, while ENGAGE is available; TRAVELING is steady green. The travel bar is violet like the
+  rest of the screen, and turns green just before arrival: the last 5 s, or the last 5 % without an ETA. The screen is
+  titled QUANTUM TRAVEL (QUANTUM DRIVE before).
 - **Full-height side panels** (user, 2026-12-24): in a ship the top bar covers only the three middle columns (power, flight,
   quantum); the holo panel and HAUL take the whole height. The seven operator mode keys use it: all the same size, four then
   three. In the shorter bar, the first places of the location are cut first, so ARMISTICE always shows. On foot: no change.
@@ -1112,7 +1114,7 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
     letters of our own, as small as the panel titles, typed line by line, then a blinking block cursor. One dim blue phosphor
     on every screen, QT included.
   - Every screen runs "SCFM ROM V5.0 / BOOT SEQUENCE OK", clears, then runs its own lines (`BOOT` in the page): the holo view
-    the app's own checks, FLIGHT DATA a long, quick list of flight systems that fills it, QUANTUM DRIVE its own two,
+    the app's own checks, FLIGHT DATA a long, quick list of flight systems that fills it, QUANTUM TRAVEL its own two,
     HAUL and MISSION the ship's computer. The other screens on foot only wait for the link. A screen that will be dark (QT in SCM) starts up too.
   - On the holo view the states are real: telemetry schema, Game.log, VKB devices found, live link. The other OK are decor.
 - **DISCONNECTED** (the page lost the app) is only the link lamp in the top bar, in red (user, 2026-12-23). The panels keep

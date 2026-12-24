@@ -275,7 +275,7 @@
   .qtrav .num.eta { font-size:38px; line-height:38px; }
   .qtrav .left { margin-left:auto; }
   .qtrav .qbar, .qtrav .qbar > div { height:16px; border-radius:4px; }
-  .qtrav .qbar > div { transition:width .4s linear; background:var(--green); box-shadow:0 0 5px #3BE07F88; }   /* green: under way */
+  .qtrav .qbar > div { transition:width .4s linear, background .4s; } .qtrav .qbar.near > div { background:var(--green); box-shadow:0 0 5px #3BE07F88; }   /* near: about to arrive */
   .qbars { display:flex; gap:14px; } .qbars > div { flex:1; min-width:0; }
   .qbar { height:6px; border-radius:3px; background:#1D1736; }
   .qbar > div { height:6px; width:0; border-radius:3px; background:var(--violet); box-shadow:0 0 5px #C8A6FF88; }
@@ -912,7 +912,7 @@ function mfd(parent, width, title, cls = "") {             // module: metal rim 
   if (width === "flex") s.style.flex = "1"; else if (width) s.style.width = width;
   const h = el("div", "mh"), t = el("h2", null, title), r = el("span", "sub");
   h.append(t, r); body.append(h); s.append(body); parent.append(s);
-  if (cls.startsWith("screen")) { s.append(el("i", "screws")); if (parent.id !== "details") body.append(bootMsg({ "FLIGHT DATA": "flight", "QUANTUM DRIVE": "quantum", "MISSION": "haul", "": "haul" }[title]), el("i", "crtline")); }
+  if (cls.startsWith("screen")) { s.append(el("i", "screws")); if (parent.id !== "details") body.append(bootMsg({ "FLIGHT DATA": "flight", "QUANTUM TRAVEL": "quantum", "MISSION": "haul", "": "haul" }[title]), el("i", "crtline")); }
   return { sec: s, body, head: h, sub: r, title: t };
 }
 function btn(label, action, extra) {
@@ -1623,7 +1623,7 @@ const S = {};
   hw.append(el("div", "lbl", "HEADING"), S.tape); air.append(hw);
   m4.body.append(air); buildGround(m4.body); buildLanding(m4.body);
 
-  // MFD-04 QUANTUM DRIVE, then CAUTION
+  // MFD-04 QUANTUM TRAVEL, then CAUTION
   const col4 = el("div", "col"); root.append(col4);
   S.q = mkQuantum(col4);
   S.q.sec.style.flex = "1";
@@ -1830,7 +1830,7 @@ function maintState(key, v) {
 }
 function paintMaint(v) {
   const Q = S.q, on = isLanded();
-  Q.sec.classList.toggle("landed", on); Q.title.textContent = on ? "MAINTENANCE" : "QUANTUM DRIVE";
+  Q.sec.classList.toggle("landed", on); Q.title.textContent = on ? "MAINTENANCE" : "QUANTUM TRAVEL";
   if (!on) return;
   const here = snap.location_services;
   const services = here && (v.location_hierarchy || []).includes(here.place) ? here : {};
@@ -1872,7 +1872,7 @@ function semLeds() {
   return { box, nodes };
 }
 function mkQuantum(parent) {                        // QT fuel is not here: it is the QUANTUM gauge in module 1
-  const m = mfd(parent, "", "QUANTUM DRIVE", "screen v qt"), pill = el("span", "pill"); m.head.append(pill);
+  const m = mfd(parent, "", "QUANTUM TRAVEL", "screen v qt"), pill = el("span", "pill"); m.head.append(pill);
   const dest = el("div", "qdest"), dv = el("span"); dest.append(qtIco(24), dv); dest.title = "Destination";
   const st = el("div", "qtrav"), row = el("div", "kv"), eta = el("span", "num eta"), dist = el("span", "num left");
   const tb = el("div", "qbar"), pc = el("div"); tb.append(pc); tb.setAttribute("role", "progressbar"); tb.setAttribute("aria-label", "Quantum travel");
@@ -3385,8 +3385,10 @@ function renderQuantum(q, ok) {
   // In NAV it stays lit even when the drive says OFF: that may only mean that it is idle
   const nav = !isNA("master_mode") && vals().master_mode === "NAVIGATION";
   screenPower(Q.sec, ok && !isLanded() && (st === "OFF" && !nav || scm || isOff("power_powerplants")));
-  Q.pill.textContent = q.status === "unsupported" ? "n/a" : states[st] || "—";
-  Q.pill.style.color = { ALIGNING: COL.amber, TRAVELING: COL.green }[st] || "var(--dim)";
+  // aligned on the target and calibrated (100 %), the drive is locked: ready to jump
+  const pct = ok ? q.calibration_percent : null, locked = st === "ALIGNING" && num(pct) && pct >= 99.5;
+  Q.pill.textContent = q.status === "unsupported" ? "n/a" : locked ? "LOCK" : states[st] || "—";
+  Q.pill.style.color = locked ? COL.green : { ALIGNING: COL.amber, TRAVELING: COL.green }[st] || "var(--dim)";
   Q.pill.classList.toggle("flash", st === "ALIGNING");
   const get = k => ok ? q[k] : null;
   const set = (node, k, text) => { node.classList.toggle("na", na(k)); node.textContent = na(k) ? "n/a" : text == null ? "—" : text; };
@@ -3399,6 +3401,9 @@ function renderQuantum(q, ok) {
   set(Q.dist, "remaining_distance_m", get("distance_remaining"));
   Q.pc.style.width = (na("progress") || !num(p) ? 0 : Math.max(0, Math.min(100, p))) + "%";
   Q.tb.setAttribute("aria-valuenow", num(p) ? p : 0);
+  // about to arrive: the last 5 s, or the last 5 % when the game gives no ETA
+  const eta = get("eta_seconds");
+  Q.tb.classList.toggle("near", st === "TRAVELING" && (num(eta) ? eta <= 5 : num(p) && p >= 95));
   const md = snap.missions && snap.missions.status === "ok" ? snap.missions.destination : null;
   Q.unl.hidden = !md || !num(md.scu) || haulActive();   // with a cargo contract the HAUL panel shows it
   if (md && num(md.scu)) {   // unload icon + amount, no unit text
@@ -3407,9 +3412,8 @@ function renderQuantum(q, ok) {
   }
   const abort = st === "TRAVELING";                  // DISENGAGE only once in quantum (the same toggle)
   const can = canPress("v_toggle_qdrive_engagement");
-  // ENGAGE only once aligned on a target and calibrated (100 %); greyed in every other state
-  const cal = get("calibration_percent"), calibrated = st === "ALIGNING" && num(cal) && cal >= 99.5;
-  Q.engage.disabled = !can || !(abort || calibrated);
+  // ENGAGE only once locked; greyed in every other state
+  Q.engage.disabled = !can || !(abort || locked);
   Q.engage.classList.toggle("abort", abort);
   Q.guard.classList.toggle("abort", abort && !Q.engage.disabled); Q.guard.classList.toggle("off", Q.engage.disabled);
   // the pill and the bars above already say why it is greyed

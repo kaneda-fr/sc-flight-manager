@@ -210,7 +210,7 @@ def _quantum(t: float) -> dict:
         out["spool_ratio"] = _curve(t, (NAV[0], 0), (NAV[0] + 9, 1))
     if 60 <= t < start:
         out.update(state="ALIGNING", destination=target,
-                   calibration_ratio=_curve(t, (60, 0), (69, 1)))
+                   calibration_ratio=_curve(t, (60, 0), (66, 1)))
     elif start <= t < end:
         out.update(state="TRAVELING", destination=target, spool_ratio=1, calibration_ratio=1,
                    eta_seconds=end - t,

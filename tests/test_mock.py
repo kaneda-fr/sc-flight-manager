@@ -136,6 +136,14 @@ def test_the_quantum_drive_spools_as_soon_as_the_ship_is_in_nav(events):
     assert next(x for t, x in nav if t >= start + 2) > 0.1         # well before there is a target
 
 
+def test_the_quantum_drive_holds_its_lock_before_the_jump(events):
+    """Calibrated but not gone yet, for a few seconds: long enough to see LOCK on the page."""
+    held = [t for t, kind, msg in events if kind == "frame"
+            for v in [translate(msg, set())]
+            if v.quantum_state.value == "ALIGNING" and v.quantum_calibration_ratio.value == 1]
+    assert held and scenario.TRAVEL[0] - held[0] >= 3
+
+
 def test_the_mock_ship_is_in_the_cargo_table(events):
     view = translate_cockpit(events[0][2] if events[0][1] == "frame" else
                              next(p for _, k, p in events if k == "frame"), set())
