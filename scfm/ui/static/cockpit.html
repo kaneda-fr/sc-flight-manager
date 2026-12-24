@@ -700,6 +700,14 @@
   #stage.test .view :is(.mod.screen > .scr, .holoscr > .shields) { background:#030506; transition:none; }      /* the screens come on after it */
   #stage.test .view :is(.mod.screen > .scr, .holoscr > .shields) > * { visibility:hidden; opacity:0; animation:none; transition:none; }
   #stage.wake .view :is(.mod.screen > .scr, .holoscr > .shields) > :not(.bootmsg, .crtline) { animation:boot .7s linear; }
+  /* before and after the lamps are lit, all of them are dark, whatever the real state under them */
+  #stage.test:not(.lamps) .sw .bar { background:linear-gradient(180deg, #121618, #262C30); box-shadow:inset 0 1px 2px #000D, 0 1px 0 #FFFFFF26; animation:none; }
+  #stage.test:not(.lamps) .ann .lamp::before { opacity:0; animation:none; }
+  #stage.test:not(.lamps) .ann .lamp b { color:#66727A; text-shadow:none; animation:none; }
+  #stage.test:not(.lamps) .leds i { background:#1B252B; box-shadow:inset 0 1px 3px #000, 0 1px 0 #3A444C; animation:none; }
+  #stage.test:not(.lamps) .minilcd { color:#0000; background:#07090A; } #stage.test:not(.lamps) .minilcd > * { visibility:hidden; }
+  #stage.test:not(.lamps) .diallamp { fill:#2B343A; filter:none; }
+  #stage.test:not(.lamps) .lamp.airlamp { background:none; color:#66727A; box-shadow:inset 0 0 0 1px #66727A66; }
   #stage.lamps .sw .bar { background:var(--lit); box-shadow:inset 0 1px 1px #FFFFFF99, 0 0 8px var(--lit), 0 0 16px var(--lit); }
   #stage.lamps .sw .cap { filter:none; } #stage.lamps .sw .cap b { color:#FFF; }
   #stage.lamps .ann .lamp::before { opacity:1; transition-duration:.08s; animation:none; }
@@ -3429,17 +3437,17 @@ function fit() {   // scale the fixed design into the window, centred
 addEventListener("resize", fit); fit();
 setInterval(() => { if (!document.hidden) { paintCountdown(S.mission); paintCountdown(F.mission); paintGround(); } }, 1000);
 
-/* ---------- power-on self-test, once when the page opens: every lamp lights, the gauges run to their maximum, back to
+/* ---------- power-on self-test, once when the page opens: the lamps start dark, all light, go dark again, then show the real state; the gauges run to their maximum, back to
    zero, then settle on the real level. The screens are dark meanwhile; they come on after it, with a short start-up text.
    A touch ends it. Readings and alarms are never held back longer than that. ---------- */
-const TEST = { up: 200, top: 1100, fall: 1350, zero: 2150, end: 2950, lampsOff: 2350, boot: 4400 };   // ms
+const TEST = { lampsOn: 600, up: 600, top: 1500, fall: 1750, zero: 2550, lampsOff: 2750, end: 3350, boot: 4400 };   // ms
 const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 function testLevel(ms, level) {                       // what a gauge shows at `ms`, given its real level
   const { up, top, fall, zero, end } = TEST;
   return ms < fall ? ease((ms - up) / (top - up)) : ms < zero ? 1 - ease((ms - fall) / (zero - fall)) : level * ease((ms - zero) / (end - zero));
 }
 function showSelfTest(ms) {
-  const lamps = ms < TEST.lampsOff;
+  const lamps = ms >= TEST.lampsOn && ms < TEST.lampsOff;
   selfTest.on = ms < TEST.end; selfTest.lamps = lamps;
   $("stage").classList.toggle("test", selfTest.on); $("stage").classList.toggle("lamps", lamps);
   if (selfTest.on) return GAUGES.forEach(g => g.sweep(ms));

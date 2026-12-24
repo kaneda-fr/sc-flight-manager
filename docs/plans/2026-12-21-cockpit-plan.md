@@ -1096,7 +1096,8 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 ## WP37 — power-on self-test (prototype)
 
 - When the cockpit page opens (user, 2026-12-23: like a car's dashboard), every key, caution lamp and SEM lamp lights, and
-  the gauges run to 100 %, back to 0, then settle on the real level. About 3 s, once. The screens are dark meanwhile; after
+  the gauges run to 100 %, back to 0, then settle on the real level. The lamps start dark, light for the test, go dark, then
+  show the real state (user, 2026-12-24). About 3.4 s, once. The screens are dark meanwhile; after
   it they come on, run their start-up text for 4.4 s (a touch skips it), then flicker into their content (user, 2026-12-23).
 - It also runs with no game connected. The keys send nothing meanwhile, because what they show is not their state; a touch
   ends the test. Skipped when the system asks for reduced motion.
