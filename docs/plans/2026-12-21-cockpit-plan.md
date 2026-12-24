@@ -919,7 +919,7 @@ route, and in CONTRACTS and DETAILS, it stays what is on board now.
 While the live telemetry says `is_landed` (the WP29 test; unknown: normal view), the QUANTUM DRIVE
 screen lists what the ship needs, under the header "MAINTENANCE"; the drive's figures return at
 take-off. The screen stays lit while landed, whatever the drive, the master mode or the main power
-(WP36 would turn it off in SCM). The QT key is hardware and stays below it, greyed NOT READY.
+(WP36 would turn it off in SCM). The QT key is hardware and stays below it, unlit.
 
 One line per item: icon, name, status in words and colour. Lines sort NEEDED, RECOMMENDED, OK, then
 those without a status. Levels are on the gauges and the station's services in the top bar, so neither
@@ -1020,8 +1020,10 @@ small projector built into the panel would show it.
 - **Read-only systems** (coolers, life support, gravity, sensors, shield emitters) use the same switch, with grey tape,
   so POWER CORE is a 3 x 3 block (user, 2026-12-23). They show their state but cannot be pressed: the known action list
   has no on/off command for them, only `v_cooler_throttle_up` / `_down`.
-- **Quantum key:** same striped frame, in the panel's violet. It says ENGAGE, DISENGAGE (in quantum only) or
-  NOT READY; the pill and the bars say why. The IDLE pill reads NO TARGET.
+- **Quantum key** (user, 2026-12-24): a grey key like the others, in a plate with slanted slots cut around it. DISENGAGE is
+  engraved on it for good. A light behind shows through the letters and the slots, and only the light changes: off when the
+  key does nothing; green when ready to jump, with DIS left dark so that it reads ENGAGE; red, the whole word, in quantum.
+  The pill and the bars say why it is off. The IDLE pill reads NO TARGET.
 
 ## WP34 — shield as a holo bubble (prototype)
 

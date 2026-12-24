@@ -100,27 +100,29 @@
   .btn:disabled { cursor:default; }
   .btn:disabled:not([aria-pressed="true"]) { background:#12171B; color:#6F7D85; box-shadow:inset 0 0 0 1px #262E34; text-shadow:none; }   /* flat: not a key now */
   .btn.pending { opacity:.7; }
-  /* QUANTUM: a guarded launch key. The guard is a striped frame around it; red and pulsing while it can abort a jump. */
-  .qguard .tape { inset:6px; background:repeating-linear-gradient(-45deg, var(--tape) 0 6px, #16181A 6px 13px);
+  /* QUANTUM: a grey key like the others, in a plate with slots cut around it. A light behind shows through the slots and the
+     letters: off, green when ready to jump, red in quantum. Only the light changes, never the metal. */
+  .qguard .tape { inset:6px; background:repeating-linear-gradient(-45deg, #08090A 0 1px, var(--slot) 1.5px, var(--core) 4px, var(--slot) 6.5px, #08090A 7px 8px, #7A848A 8px 9px, #454D53 9px 14px);
          -webkit-mask:linear-gradient(#000 0 0) 50% 0/calc(100% - 34px) 8px no-repeat, linear-gradient(#000 0 0) 50% 100%/calc(100% - 34px) 8px no-repeat, linear-gradient(#000 0 0) 0 50%/8px calc(100% - 34px) no-repeat, linear-gradient(#000 0 0) 100% 50%/8px calc(100% - 34px) no-repeat;
                  mask:linear-gradient(#000 0 0) 50% 0/calc(100% - 34px) 8px no-repeat, linear-gradient(#000 0 0) 50% 100%/calc(100% - 34px) 8px no-repeat, linear-gradient(#000 0 0) 0 50%/8px calc(100% - 34px) no-repeat, linear-gradient(#000 0 0) 100% 50%/8px calc(100% - 34px) no-repeat; }
   .qguard .screws { --d:12px; inset:5px; }
   .qguard { flex:none; padding:21px 22px 24px; border-radius:10px; box-shadow:inset 0 1px 0 #6B747A, inset 0 0 0 1px var(--edge), 0 0 0 1px #000, 0 5px 10px #000C; }
   .mod.v .qguard { background:linear-gradient(168deg, #4C555B, #333A3F 38%, #262C30 80%, #30373C);      /* a raised plate, lighter than the frame it is screwed to */
          box-shadow:inset 0 1px 0 #98A2A8, inset 0 0 0 1px var(--edge), inset 0 -2px 1px #0008, 0 0 0 1px #0A0C0D, 0 4px 7px 1px #000C; }
-  .mod.v .qguard { --tape:#8E74C4; } .mod.v .qguard.abort { --tape:#F0673F; --edge:#FF7A55; } .mod.v .qguard.off { --tape:#54497A; --edge:#4E575D; }
+  .qguard { --slot:#0D1012; --core:#15191C; --ink:#566067; --halo:#0000; }
+  .qguard.ready, #stage.lamps .qguard { --slot:#1C8F4F; --core:#8CFFBC; --ink:#7DFFB2; --halo:#3BE07F99; }
+  .qguard.abort, #stage.lamps .qguard.abort { --slot:#B0241C; --core:#FF8A7C; --ink:#FF7466; --halo:#FF4D4D99; }
+  #stage.test:not(.lamps) .qguard { --slot:#0D1012; --core:#15191C; --ink:#566067; --halo:#0000; }
+  .qguard .btn.engage, .qguard .btn.engage:disabled { width:100%; min-height:66px; border-radius:7px; font-size:22px; font-weight:700; letter-spacing:.22em; color:var(--ink); text-shadow:0 0 9px var(--halo), 0 1px 1px #000C;
+             background:linear-gradient(170deg, #4B545A 0%, #333A3F 40%, #22272B 100%); box-shadow:inset 0 1px 0 #A2ACB2, inset 0 -2px 2px #0008, 0 0 0 2px #0B0D0F, 0 4px 6px 1px #000B, 0 0 16px var(--halo); }
+  .engage i { font-style:normal; } .qguard:not(.abort) .engage i { color:#566067; text-shadow:0 1px 1px #000C; } #stage.lamps .qguard .engage i { color:var(--ink); text-shadow:inherit; }
+  .qguard .btn.engage:active:not(:disabled) { transform:translateY(2px); background:linear-gradient(170deg, #252B2F, #30383D); box-shadow:inset 0 3px 5px #000B, 0 0 0 2px #0B0D0F, 0 0 12px var(--halo); }
   .btn.qtb { width:100%; min-height:66px; font-size:22px; border-radius:9px; color:#F4EDFF; font-weight:700; letter-spacing:.22em;
              background:linear-gradient(180deg, #4A3676 0%, #2A1D48 60%, #1D1433 100%);
              box-shadow:inset 0 1px 0 #C9B6F5, inset 0 -3px 0 #0D0819, inset 0 0 0 2px #C8A6FF, 0 6px 0 #0B0716, 0 10px 16px #000B, 0 0 22px #C8A6FF55; }
   .btn.qtb:active:not(:disabled) { transform:translateY(5px); box-shadow:inset 0 3px 8px #000C, inset 0 0 0 2px #C8A6FF, 0 1px 0 #0B0716, 0 0 14px #C8A6FF44; }
   .btn.qtb:disabled { background:#1A1230; color:#7C6A9E; font-size:18px; letter-spacing:.18em; text-shadow:none; box-shadow:inset 0 0 0 1px #3B2A5C; }
-  .btn.qtb.abort { color:#FFECEC; background:linear-gradient(180deg, #7A2430 0%, #4A141C 60%, #320B11 100%);
-             box-shadow:inset 0 1px 0 #F09AA4, inset 0 -3px 0 #1A0508, inset 0 0 0 2px #FF4D4D, 0 6px 0 #160406, 0 10px 16px #000B, 0 0 22px #FF4D4D66;
-             animation:qabort 1.6s ease-in-out infinite; }
-  .btn.qtb.abort:active:not(:disabled) { animation:none; box-shadow:inset 0 3px 8px #000C, inset 0 0 0 2px #FF4D4D, 0 1px 0 #160406; }
-  .btn.qtb.abort:disabled { animation:none; background:#2A1216; color:#8A5A60; box-shadow:inset 0 0 0 1px #5C2A30; }
-  @keyframes qabort { 50% { box-shadow:inset 0 1px 0 #F09AA4, inset 0 -3px 0 #1A0508, inset 0 0 0 2px #FF8080, 0 6px 0 #160406, 0 10px 16px #000B, 0 0 36px #FF4D4DCC; } }
-  @media (prefers-reduced-motion: reduce) { .btn { transition:none; } .btn.qtb.abort { animation:none; } }
+  @media (prefers-reduced-motion: reduce) { .btn { transition:none; } }
   .btn.chip { flex-direction:column; gap:0; padding:0 18px; font-size:14px; letter-spacing:.12em; margin-left:auto; }
   .btn.chip small { font-size:14px; color:var(--dim); }
   .pill { margin-left:auto; flex:none; padding:3px 12px; border:1px solid currentColor; border-radius:12px; font-size:14px; font-weight:600; letter-spacing:.1em; color:var(--dim); white-space:nowrap; }
@@ -715,7 +717,6 @@
   #stage.lamps .ann .lamp b { color:#FFF8E8; text-shadow:0 0 4px var(--h), 0 0 10px var(--c), 0 1px 1px #0008; animation:none; }
   #stage.lamps .leds i { background:var(--green); box-shadow:0 0 10px var(--green); animation:none; }
   #stage.lamps .lamp.airlamp { background:#3BE07F24; color:#8CF2B6; box-shadow:inset 0 0 0 1px var(--green); }
-  #stage.lamps .btn.qtb:disabled { color:#F4EDFF; background:linear-gradient(180deg, #4A3676 0%, #2A1D48 60%, #1D1433 100%); box-shadow:inset 0 1px 0 #C9B6F5, inset 0 0 0 2px #C8A6FF, 0 0 22px #C8A6FF55; }
   @media (prefers-reduced-motion:reduce) { .pullup, .boot > * > *, .crt > .scr > *, .minilcd .run, .flash, .ldbot .lamp, .ann .lamp.flash::before, .ann .lamp.flash b, .leds i, .valert.crit { animation:none !important; } }
 </style>
 </head>
@@ -1890,7 +1891,7 @@ function mkQuantum(parent) {                        // QT fuel is not here: it i
   const bar = l => { const w = el("div"), r = el("div", "kv"), v = el("span", "num"), b = el("div", "qbar"), f = el("div"); v.style.color = "#E6DAFF"; r.append(el("span", "lbl", l), v); b.append(f); w.append(r, b); bars.append(w); return { v, f }; };
   const spool = bar("SPOOL"), cal = bar("CALIBRATION");
   const unl = el("div", "qunl"); unl.hidden = true;
-  const engage = btn("ENGAGE", null, "qtb engage"); engage.onclick = () => trigger(engage, "v_toggle_qdrive_engagement");
+  const engage = btn("", null, "qtb engage"), word = el("span"); word.append(el("i", null, "DIS"), "ENGAGE"); engage.replaceChildren(word); engage.onclick = () => trigger(engage, "v_toggle_qdrive_engagement");
   const guard = el("div", "qguard"); guard.append(el("i", "tape"), el("i", "screws"), engage);
   const maint = el("div", "maint");
   m.body.append(dest, st, bars, unl, maint); m.sec.append(guard);              // the key is hardware: under the screen, not on it
@@ -3423,10 +3424,8 @@ function renderQuantum(q, ok) {
   const can = canPress("v_toggle_qdrive_engagement");
   // ENGAGE only once locked; greyed in every other state
   Q.engage.disabled = !can || !(abort || locked);
-  Q.engage.classList.toggle("abort", abort);
-  Q.guard.classList.toggle("abort", abort && !Q.engage.disabled); Q.guard.classList.toggle("off", Q.engage.disabled);
-  // the pill and the bars above already say why it is greyed
-  Q.engage.textContent = Q.engage.disabled ? "NOT READY" : abort ? "DISENGAGE" : "ENGAGE";
+  // DISENGAGE is engraved on the key. The light behind it and the slots is off when the key does nothing; DIS lights in quantum only
+  Q.guard.classList.toggle("abort", abort && !Q.engage.disabled); Q.guard.classList.toggle("ready", locked && !Q.engage.disabled);
   Q.engage.setAttribute("aria-label", (abort ? "Disengage the quantum drive" : "Engage quantum travel") +
     (Q.engage.disabled ? `, not available${st ? " (" + (states[st] || st).toLowerCase() + ")" : ""}` : ""));
 }
