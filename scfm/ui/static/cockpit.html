@@ -275,7 +275,7 @@
   .qtrav .num.eta { font-size:38px; line-height:38px; }
   .qtrav .left { margin-left:auto; }
   .qtrav .qbar, .qtrav .qbar > div { height:16px; border-radius:4px; }
-  .qtrav .qbar > div { transition:width .4s linear; }
+  .qtrav .qbar > div { transition:width .4s linear; background:var(--green); box-shadow:0 0 5px #3BE07F88; }   /* green: under way */
   .qbars { display:flex; gap:14px; } .qbars > div { flex:1; min-width:0; }
   .qbar { height:6px; border-radius:3px; background:#1D1736; }
   .qbar > div { height:6px; width:0; border-radius:3px; background:var(--violet); box-shadow:0 0 5px #C8A6FF88; }
@@ -3386,7 +3386,7 @@ function renderQuantum(q, ok) {
   const nav = !isNA("master_mode") && vals().master_mode === "NAVIGATION";
   screenPower(Q.sec, ok && !isLanded() && (st === "OFF" && !nav || scm || isOff("power_powerplants")));
   Q.pill.textContent = q.status === "unsupported" ? "n/a" : states[st] || "—";
-  Q.pill.style.color = { ALIGNING: COL.amber, TRAVELING: COL.violet }[st] || "var(--dim)";
+  Q.pill.style.color = { ALIGNING: COL.amber, TRAVELING: COL.green }[st] || "var(--dim)";
   Q.pill.classList.toggle("flash", st === "ALIGNING");
   const get = k => ok ? q[k] : null;
   const set = (node, k, text) => { node.classList.toggle("na", na(k)); node.textContent = na(k) ? "n/a" : text == null ? "—" : text; };

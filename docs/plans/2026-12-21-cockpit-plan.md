@@ -1101,6 +1101,8 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 - It also runs with no game connected. The keys send nothing meanwhile, because what they show is not their state; a touch
   ends the test. Skipped when the system asks for reduced motion.
 - On the page only: the LEDs of the VKB devices do not take part.
+- **Travelling is green** (user, 2026-12-24): the TRAVELING pill and the travel bar are green while the jump runs;
+  aligning stays amber, the rest of the QUANTUM DRIVE screen stays violet.
 - **Full-height side panels** (user, 2026-12-24): in a ship the top bar covers only the three middle columns (power, flight,
   quantum); the holo panel and HAUL take the whole height. The seven operator mode keys use it: all the same size, four then
   three. In the shorter bar, the first places of the location are cut first, so ARMISTICE always shows. On foot: no change.
