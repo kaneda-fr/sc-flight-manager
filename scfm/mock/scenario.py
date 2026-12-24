@@ -26,6 +26,7 @@ PAD_M = 240.0                            # the ground's altitude above sea level
 HZ = 5
 SHIP_CLASS = "CRUS_Starlifter_C2"
 DISTANCE_M = 22e9                        # quantum leg Hurston -> ArcCorp, roughly
+POWER = (8.0, 146.0)                     # seconds of the loop with the ship powered
 NAV = (52.0, 106.0)                      # seconds of the loop spent in the NAV master mode
 TRAVEL = (70.0, 100.0)                   # seconds of the loop spent in quantum travel
 
@@ -253,13 +254,13 @@ def _tracked(t: float, ends_at_ms: int, hauls: tuple) -> dict:
 
 def _frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
     landed = t < 18 or t >= 135
-    engines = 8 <= t < 146
+    engines = POWER[0] <= t < POWER[1]
     spooled = 58 <= t < TRAVEL[1]
     nav = NAV[0] <= t < NAV[1]
     hit = 39.5 <= t < 43
     door = ("OPENED", "UNLOCKED") if t < 14 or t >= 139 else ("CLOSED", "LOCKED")
-    # the master mode: NAV takes the shields down, SCM charges them again
-    charge = _curve(t, (52, 1), (58, 0), (106, 0), (116, 1))
+    # the shields are empty without power and charge from 0 when it comes on; NAV takes them down, SCM charges them again
+    charge = _curve(t, (POWER[0], 0), (POWER[0] + 10, 1), (52, 1), (58, 0), (106, 0), (116, 1)) if engines else 0
     # the light hit: separate shots at the front, one on the right; once the front is empty the hull takes the last two
     front = _curve(t, (39.5, 1), (39.6, 0.7), (40.3, 0.7), (40.4, 0.35), (41.1, 0.35), (41.2, 0), (44, 0), (51, 1))
     right = _curve(t, (40.7, 1), (40.8, 0.8), (44, 0.8), (51, 1))

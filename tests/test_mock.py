@@ -100,12 +100,21 @@ def test_frames_cover_takeoff_quantum_and_landing(events):
 def test_shields_drain_in_nav_and_charge_again_in_scm(events):
     seen = [(t, translate_cockpit(msg, set())) for t, kind, msg in events if kind == "frame"]
     nav = [(t, v) for t, v in seen if "NAV" in str(v.master_mode.value)]
-    after = [(t, v) for t, v in seen if t > nav[-1][0]]
+    after = [(t, v) for t, v in seen if t > nav[-1][0] and v.power_shield_generators.value]
     levels = [v.shield_level.value for _, v in nav]
     assert levels[0] > 0.95 and levels == sorted(levels, reverse=True)
     assert all(v.shield_level.value == 0 and not any(v.shield_faces.value)
                for t, v in nav if t > nav[0][0] + 8)              # empty before the quantum jump
     levels = [v.shield_level.value for _, v in after]
+    assert levels[0] < 0.05 and levels == sorted(levels) and levels[-1] == 1
+
+
+def test_shields_start_empty_and_charge_when_the_ship_powers_up(events):
+    seen = [(t, translate_cockpit(msg, set())) for t, kind, msg in events if kind == "frame"]
+    assert all(v.shield_level.value == 0 and not any(v.shield_faces.value)
+               for _, v in seen if not v.power_shield_generators.value)
+    on = next(t for t, v in seen if v.power_shield_generators.value)
+    levels = [v.shield_level.value for t, v in seen if on <= t < on + 11]
     assert levels[0] < 0.05 and levels == sorted(levels) and levels[-1] == 1
 
 
