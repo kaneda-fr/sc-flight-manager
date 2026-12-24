@@ -1086,7 +1086,7 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
   ALIGNING or TRAVELING keeps it lit in SCM; a cooldown does not. It switches off like an old tube, in 0.6 s: the picture
   falls into a bright line that shrinks to a dot. It comes back with the same flicker as the holo view,
   which switches off the same way (user, 2026-12-23).
-- When the game goes, every lit screen switches off like that with its last picture, then shows BOOTING UP. When the middle
+- When the game goes, every lit screen switches off like that with its last picture, then shows the start-up text. When the middle
   screen changes page (FLIGHT DATA, DESCENT, LANDING, ...) it flickers for 0.3 s, never in front of PULL UP. None of this
   with reduced motion.
 - The holo view stays lit in NAV (user, 2026-12-24, replaces "dark in NAV" of 2026-12-23): the shields drain to 0, the
@@ -1097,14 +1097,19 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 
 - When the cockpit page opens (user, 2026-12-23: like a car's dashboard), every key, caution lamp and SEM lamp lights, and
   the gauges run to 100 %, back to 0, then settle on the real level. About 3 s, once. The screens are dark meanwhile; after
-  it they come on, show BOOTING UP for 1.7 s, then flicker into their content (user, 2026-12-23).
+  it they come on, run their start-up text for 4.4 s (a touch skips it), then flicker into their content (user, 2026-12-23).
 - It also runs with no game connected. The keys send nothing meanwhile, because what they show is not their state; a touch
   ends the test. Skipped when the system asks for reduced motion.
 - On the page only: the LEDs of the VKB devices do not take part.
-- **BOOTING UP** (user, 2026-12-23): while the app has no live telemetry, every screen shows only "BOOTING UP...", the
-  keys and gauges stay dimmed, and the link lamp says WAITING FOR GAME. This includes a game that quits.
-  Drawn like a video terminal of the seventies (user, 2026-12-24: a VT100, the Nostromo's screens): 5 x 7 dot-matrix letters of
-  our own, typed one by one from the top left, then a blinking block cursor. One dim blue phosphor on every screen, QT included.
+- **Start-up text** (user, 2026-12-23, "BOOTING UP" at first): while the app has no live telemetry, the screens show only their
+  start-up text, the keys and gauges stay dimmed, and the link lamp says WAITING FOR GAME. This includes a game that quits.
+  - It reads like a video terminal of the seventies (user, 2026-12-24: a VT100, the Nostromo's screens): 5 x 7 dot-matrix
+    letters of our own, as small as the panel titles, typed line by line, then a blinking block cursor. One dim blue phosphor
+    on every screen, QT included.
+  - Every screen runs "SCFM ROM V5.0 / BOOT SEQUENCE OK", clears, then runs its own lines (`BOOT` in the page): the holo view
+    the app's own checks, FLIGHT DATA a long, quick list of flight systems that fills it, QUANTUM DRIVE its own two,
+    HAUL and MISSION the ship's computer. The other screens on foot only wait for the link. A screen that will be dark (QT in SCM) starts up too.
+  - On the holo view the states are real: telemetry schema, Game.log, VKB devices found, live link. The other OK are decor.
 - **DISCONNECTED** (the page lost the app) is only the link lamp in the top bar, in red (user, 2026-12-23). The panels keep
   their last content, dimmed. "Passphrase required" keeps the banner in the middle, because it asks for an action.
 

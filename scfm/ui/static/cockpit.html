@@ -682,14 +682,11 @@
   .minilcd.on { color:#FF6A5E; text-shadow:0 0 8px #FF4D4DAA; background:linear-gradient(112deg, #FFFFFF1A 0, #FFFFFF08 34%, #0000 34.5%), radial-gradient(ellipse at 50% 50%, #3A0D0C, #140506); }
   #stage.lamps .minilcd { color:#FF6A5E; background:linear-gradient(112deg, #FFFFFF1A 0, #FFFFFF08 34%, #0000 34.5%), radial-gradient(ellipse at 50% 50%, #3A0D0C, #140506); }
   /* no telemetry yet: the screens wait for the game, their panels are hidden; the metal around them stays dimmed */
-  /* a video terminal of the seventies: dot-matrix letters typed one by one, a block cursor, one dim phosphor */
-  .bootmsg { position:absolute; inset:0; z-index:4; display:none; align-items:flex-start; padding:26px 24px; pointer-events:none; background:radial-gradient(ellipse at 40% 35%, #5FF3FF0F, #5FF3FF00 70%); }
-  .bootmsg svg { display:block; flex:none; fill:#48AFC2; filter:drop-shadow(0 0 1px #48AFC2) drop-shadow(0 0 7px #5FF3FF55); }
-  .bootmsg g { animation:typed 1ms step-end backwards; } .bootmsg .cur { transform:translateX(234px); animation:curmove 1.3s, curblink 1s step-end 1.3s infinite; }
-  @keyframes typed { from { visibility:hidden; } }
-  @keyframes curmove { 0% { transform:none; animation-timing-function:steps(10); } 42% { transform:translateX(180px); animation-timing-function:step-end; } 61% { transform:translateX(198px); animation-timing-function:step-end; } 80% { transform:translateX(216px); animation-timing-function:step-end; } 100% { transform:translateX(234px); } }
-  @keyframes curblink { 0% { opacity:1; } 50% { opacity:0; } }
+  /* a video terminal of the seventies: dot-matrix letters typed line by line, a block cursor, one dim phosphor (see drawTerm) */
+  .bootmsg { position:absolute; inset:0; z-index:4; display:none; align-items:flex-start; padding:14px 10px; pointer-events:none; background:radial-gradient(ellipse at 40% 35%, #5FF3FF0F, #5FF3FF00 70%); }
+  .bootmsg canvas { display:block; flex:none; filter:drop-shadow(0 0 5px #5FF3FF55); }
   #stage.booting .view .bootmsg { display:flex; }
+  #stage.booting .view .off > :is(.scr, .shields) > .bootmsg { opacity:1; visibility:visible; transition:none; }      /* a screen that will be dark starts up too */
   #stage.booting :is(#view-ship, #view-foot) :is(.mod.screen > .scr, .holoscr > .shields) > :not(.bootmsg) { visibility:hidden; opacity:0; animation:none; }
   #stage.booting .view .mod.screen, #stage.booting .view .mod:is(:has(.holoscr), .hp) { filter:none; }
   #stage.booting.dim:not(.test) .mod:is(:has(.holoscr), .hp) > .scr > :not(.holoscr, .mod) { filter:grayscale(1) brightness(.5); }
@@ -706,7 +703,7 @@
   #stage.lamps .leds i { background:var(--green); box-shadow:0 0 10px var(--green); animation:none; }
   #stage.lamps .lamp.airlamp { background:#3BE07F24; color:#8CF2B6; box-shadow:inset 0 0 0 1px var(--green); }
   #stage.lamps .btn.qtb:disabled { color:#F4EDFF; background:linear-gradient(180deg, #4A3676 0%, #2A1D48 60%, #1D1433 100%); box-shadow:inset 0 1px 0 #C9B6F5, inset 0 0 0 2px #C8A6FF, 0 0 22px #C8A6FF55; }
-  @media (prefers-reduced-motion:reduce) { .pullup, .boot > * > *, .crt > .scr > *, .bootmsg *, .minilcd .run, .flash, .ldbot .lamp, .ann .lamp.flash::before, .ann .lamp.flash b, .leds i, .valert.crit { animation:none !important; } }
+  @media (prefers-reduced-motion:reduce) { .pullup, .boot > * > *, .crt > .scr > *, .minilcd .run, .flash, .ldbot .lamp, .ann .lamp.flash::before, .ann .lamp.flash b, .leds i, .valert.crit { animation:none !important; } }
 </style>
 </head>
 <body>
@@ -842,25 +839,76 @@ function miniLcd(parent) {
   } };
 }
 const LCD_GAP = 36, LCD_SPEED = 45;          // px between two passes, px/s
-// The letters of the start-up screens, 5 x 7 dots, one number per line of dots (the left dot is 16).
-const DOTS = { B: [30, 17, 17, 30, 17, 17, 30], O: [14, 17, 17, 17, 17, 17, 14], T: [31, 4, 4, 4, 4, 4, 4], I: [14, 4, 4, 4, 4, 4, 14], N: [17, 25, 25, 21, 19, 19, 17],
-  G: [14, 17, 16, 23, 17, 17, 14], U: [17, 17, 17, 17, 17, 17, 14], P: [30, 17, 17, 30, 16, 16, 16], " ": [], ".": [0, 0, 0, 0, 0, 12, 12] };
-function bootMsg() {                          // shown on every screen until the game's telemetry is live
-  const n = el("div", "bootmsg"), w = 3, h = 5, text = "BOOTING UP..."; n.setAttribute("aria-hidden", "true");
-  const letter = (c, i) => {                  // each line of dots is a stroke of the beam: dots run together sideways, with a dark line between two rows
-    let d = "";
-    DOTS[c].forEach((bits, y) => { for (let x = 0; x < 5; x++) if (bits >> 4 - x & 1) d += `M${(i * 6 + x) * w} ${y * h}h${w + 1}v${h - 1}h${-w - 1}z`; });
-    return `<g style="animation-delay:${i < 10 ? (i + 1) * 55 : 550 + (i - 9) * 250}ms"><path d="${d}"/></g>`;
-  };
-  n.innerHTML = `<svg width="${14 * 6 * w}" height="${7 * h}">${[...text].map(letter).join("")}<rect class="cur" width="${5 * w}" height="${7 * h - 1}"/></svg>`;
-  return n;                                  // the link lamp says "waiting for game" to a screen reader
+// ---------- start-up text of the screens, shown until the game's telemetry is live ----------
+// Letters of our own, 5 x 7 dots, one number per line of dots (the left dot is 16).
+const DOTS = {
+  A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [30, 17, 17, 17, 17, 17, 30], E: [31, 16, 16, 30, 16, 16, 31],
+  F: [31, 16, 16, 30, 16, 16, 16], G: [14, 17, 16, 23, 17, 17, 14], H: [17, 17, 17, 31, 17, 17, 17], I: [14, 4, 4, 4, 4, 4, 14], J: [7, 2, 2, 2, 2, 18, 12],
+  K: [17, 18, 20, 24, 20, 18, 17], L: [16, 16, 16, 16, 16, 16, 31], M: [17, 27, 21, 21, 17, 17, 17], N: [17, 25, 25, 21, 19, 19, 17], O: [14, 17, 17, 17, 17, 17, 14],
+  P: [30, 17, 17, 30, 16, 16, 16], Q: [14, 17, 17, 17, 21, 18, 13], R: [30, 17, 17, 30, 20, 18, 17], S: [14, 17, 16, 14, 1, 17, 14], T: [31, 4, 4, 4, 4, 4, 4],
+  U: [17, 17, 17, 17, 17, 17, 14], V: [17, 17, 17, 17, 17, 10, 4], W: [17, 17, 17, 21, 21, 27, 17], X: [17, 17, 10, 4, 10, 17, 17], Y: [17, 17, 10, 4, 4, 4, 4],
+  Z: [31, 1, 2, 4, 8, 16, 31], "0": [14, 17, 19, 21, 25, 17, 14], "2": [14, 17, 1, 6, 8, 16, 31], "4": [2, 6, 10, 18, 31, 2, 2], "5": [31, 16, 30, 1, 1, 17, 14],
+  "9": [14, 17, 17, 15, 1, 17, 14], ".": [0, 0, 0, 0, 0, 12, 12], " ": [] };
+// Every screen runs ROM, clears, then runs its own sequence. A line: [text, state]. State: a word, a function for a real
+// state, or none for a plain line. The last line waits for the game, with the cursor.
+const yes = (x, no = "WAIT") => x ? "OK" : no;
+const ROM = [["SCFM ROM V5.0"], ["BOOT SEQUENCE", "OK"]];
+const BOOT = {
+  holo: [["SCFM FLIGHT SYSTEM"], ["TELEMETRY SCHEMA", () => yes(snap.schema && snap.schema.telemetry_ok, snap.schema ? "FAIL" : "WAIT")], ["GAME LOG", () => yes(snap.missions && snap.missions.status === "ok")],
+    ["VKB PANELS", () => yes((snap.hardware || []).length, "NONE")], ["SHIP DATA LINK", () => yes(live())], ["AWAITING UPLINK"]],
+  flight: [["FLIGHT CONTROL SYSTEM"], ...["IFCS CORE", "GYRO ALIGNMENT", "ACCELEROMETERS", "AIR DATA", "RADAR ALTIMETER", "VERTICAL SPEED", "HEADING REFERENCE", "G METER", "THRUSTER BUS", "MAIN ENGINES",
+    "BOOST RESERVE", "VTOL ACTUATORS", "LANDING GEAR", "PROXIMITY SENSORS", "FUEL SENSORS", "NAV COMPUTER", "ROUTE COMPUTER", "DRIVE INTERFACE"].map(x => [x, "OK"]), ["AWAITING TELEMETRY"]],
+  quantum: [["DRIVE INTERFACE", "OK"], ["NAV COMPUTER", "OK"], ["AWAITING TARGET"]],
+  haul: [["INTERFACE 2942"], ["SHIPBOARD COMPUTER ONLINE"], ["ALL STATIONS STANDING BY"], ["READY FOR UPLINK"]],
+  other: [["AWAITING UPLINK"]],
+};
+const TERM = { cols: 26, wide: 23, dot: 2, line: 24, char: 13, state: 160, hold: 500, blank: 140 }, TERMS = [];     // px, and ms per letter, before a state, before and during the clearing
+function bootMsg(program = "other") {
+  const n = el("div", "bootmsg"), cv = el("canvas"); n.setAttribute("aria-hidden", "true"); n.append(cv);      // the link lamp says "waiting for game" to a screen reader
+  TERMS.push({ n, cv, program: BOOT[program], key: "" });
+  return n;
+}
+// What a program shows after `ms`: its lines, the place of the cursor, the time it takes in all.
+function runLines(program, ms) {
+  const quick = program.length > 10 ? .3 : 1;            // a long list runs by
+  let at = 0, cur = [0, 0]; const out = [];
+  program.forEach(([text, state], y) => {
+    const word = typeof state === "function" ? state() : state, full = word ? `${text} ${".".repeat(TERM.wide - text.length - word.length - 2)} ` : text;
+    if (ms >= at) { out.push(full.slice(0, Math.floor((ms - at) / TERM.char / quick))); cur = [out[y].length, y]; }
+    at += full.length * TERM.char * quick;
+    if (word) { at += TERM.state * quick; if (ms >= at) { out[y] += word; cur = [out[y].length, y]; } }
+  });
+  return { out, cur, total: at };
+}
+function drawTerm(t, ms) {
+  const rom = runLines(ROM, ms), clear = rom.total + TERM.hold, own = ms - clear - TERM.blank;
+  const now = ms < clear ? rom : own < 0 ? { out: [], cur: [0, 0] } : runLines(t.program, own);
+  const cursor = own < 0 || own < now.total || STILL.matches || Math.floor(own / 500) % 2 === 0, { dot: d, line } = TERM, k = Math.min(2, Math.max(1, devicePixelRatio)), w = TERM.cols * 6 * d, h = Math.max(ROM.length, t.program.length) * line;
+  const key = now.out.join("|") + now.cur + cursor + k;
+  if (key === t.key) return;
+  t.key = key;
+  if (t.cv.width !== w * k) { t.cv.width = w * k; t.cv.height = h * k; t.cv.style.width = w + "px"; t.cv.style.height = h + "px"; }
+  const g = t.cv.getContext("2d"); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.fillStyle = "#48AFC2";
+  now.out.forEach((text, y) => [...text].forEach((c, x) => (DOTS[c] || []).forEach((bits, r) => {       // a darker line between two rows of dots
+    for (let i = 0; i < 5; i++) if (bits >> 4 - i & 1) g.fillRect((x * 6 + i) * d, y * line + r * d, d, d - .4);
+  })));
+  if (cursor) for (let r = 0; r < 7; r++) g.fillRect(now.cur[0] * 6 * d, now.cur[1] * line + r * d, 5 * d, d - .4);
+}
+const term = { t0: 0, timer: 0 };
+function runTerms(restart) {                   // draws every visible screen while the message is up
+  if (restart) term.t0 = performance.now();
+  clearTimeout(term.timer);
+  if (!$("stage").matches(".booting")) return;
+  const ms = STILL.matches ? 1e6 : performance.now() - term.t0;
+  for (const t of TERMS) if (t.n.offsetWidth) drawTerm(t, ms);
+  term.timer = setTimeout(runTerms, ms < 6000 ? 33 : 250);
 }
 function mfd(parent, width, title, cls = "") {             // module: metal rim > screen with a header
   const s = el("section", "mod" + (cls ? " " + cls : "")), body = el("div", "scr");
   if (width === "flex") s.style.flex = "1"; else if (width) s.style.width = width;
   const h = el("div", "mh"), t = el("h2", null, title), r = el("span", "sub");
   h.append(t, r); body.append(h); s.append(body); parent.append(s);
-  if (cls.startsWith("screen")) { s.append(el("i", "screws")); if (parent.id !== "details") body.append(bootMsg(), el("i", "crtline")); }
+  if (cls.startsWith("screen")) { s.append(el("i", "screws")); if (parent.id !== "details") body.append(bootMsg({ "FLIGHT DATA": "flight", "QUANTUM DRIVE": "quantum", "MISSION": "haul", "": "haul" }[title]), el("i", "crtline")); }
   return { sec: s, body, head: h, sub: r, title: t };
 }
 function btn(label, action, extra) {
@@ -1537,7 +1585,7 @@ const S = {};
   S.operBtns = OPERATOR.map(([l, , a]) => { const b = sw(l, a); S.oper.append(b); return b; });
   opw.append(opl, S.oper);
   m1.head.remove(); m1.sec.setAttribute("aria-label", "Ship status");
-  const holoscr = S.holoscr = el("div", "holoscr"); holoscr.append(radar, el("i", "screws")); radar.append(bootMsg(), el("i", "crtline"));
+  const holoscr = S.holoscr = el("div", "holoscr"); holoscr.append(radar, el("i", "screws")); radar.append(bootMsg("holo"), el("i", "crtline"));
   m1.body.append(S.master, holoscr, rings, opw); m1.body.style.gap = "6px";
 
   // MFD-02 POWER CORE, then ROLE
@@ -3129,7 +3177,9 @@ function render() {
   const booting = !ok && (connected ? link !== "auth_required" : !everConnected);
   const stage = $("stage").classList, message = booting || selfTest.boot;     // also shortly after the self-test, as the screens come on
   if (stage.contains("booting") && !message) { stage.add("wake"); setTimeout(() => stage.remove("wake"), 800); }
+  const starts = message && !stage.contains("booting");
   stage.toggle("booting", message);
+  if (starts) runTerms(true);
   $("banner").hidden = ok || link !== "auth_required";
   $("devmark").hidden = !snap.dev;
   const [bt, bs] = booting ? BANNERS.waiting : BANNERS[link] || BANNERS.down;
@@ -3304,7 +3354,7 @@ function tubeOff(node) {                      // like an old tube: the picture f
   for (const n of scr.children) if (!n.matches(".bootmsg, .crtline")) n.style.transformOrigin = `50% ${mid - n.offsetTop}px`;
   node.classList.add("crt"); clearTimeout(node.crtEnd); node.crtEnd = setTimeout(() => node.classList.remove("crt"), 620);
 }
-// The game has gone: every lit screen switches off first, with its last picture, then BOOTING UP shows.
+// The game has gone: every lit screen switches off first, with its last picture, then the start-up text shows.
 let wasLive = false, falling = false;
 function allScreensOff() {
   const lit = [...document.querySelectorAll(".view .mod.screen, .view .holoscr")].filter(n => !n.classList.contains("off") && screenSeen(n));
@@ -3372,9 +3422,9 @@ addEventListener("resize", fit); fit();
 setInterval(() => { if (!document.hidden) { paintCountdown(S.mission); paintCountdown(F.mission); paintGround(); } }, 1000);
 
 /* ---------- power-on self-test, once when the page opens: every lamp lights, the gauges run to their maximum, back to
-   zero, then settle on the real level. The screens are dark meanwhile; they come on after it, with a short BOOTING UP.
+   zero, then settle on the real level. The screens are dark meanwhile; they come on after it, with a short start-up text.
    A touch ends it. Readings and alarms are never held back longer than that. ---------- */
-const TEST = { up: 200, top: 1100, fall: 1350, zero: 2150, end: 2950, lampsOff: 2350, boot: 1700 };   // ms
+const TEST = { up: 200, top: 1100, fall: 1350, zero: 2150, end: 2950, lampsOff: 2350, boot: 4400 };   // ms
 const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 function testLevel(ms, level) {                       // what a gauge shows at `ms`, given its real level
   const { up, top, fall, zero, end } = TEST;
@@ -3385,15 +3435,16 @@ function showSelfTest(ms) {
   selfTest.on = ms < TEST.end; selfTest.lamps = lamps;
   $("stage").classList.toggle("test", selfTest.on); $("stage").classList.toggle("lamps", lamps);
   if (selfTest.on) return GAUGES.forEach(g => g.sweep(ms));
-  selfTest.boot = true; render();
-  setTimeout(() => { selfTest.boot = false; render(); }, TEST.boot);
+  selfTest.boot = true; render(); runTerms(true);
+  setTimeout(endBoot, TEST.boot);
 }
+const endBoot = () => { if (selfTest.boot) { selfTest.boot = false; render(); } };
 function runSelfTest() {
   if (STILL.matches) return;
   let t0 = null;
   showSelfTest(0);
   const step = t => { if (!selfTest.on) return; t0 ??= t; showSelfTest(t - t0); if (selfTest.on) requestAnimationFrame(step); };
-  document.addEventListener("pointerdown", () => { if (selfTest.on) showSelfTest(TEST.end); }, { capture: true, once: true });
+  document.addEventListener("pointerdown", () => { if (selfTest.on) showSelfTest(TEST.end); else endBoot(); }, { capture: true });
   requestAnimationFrame(step);
   setTimeout(() => { if (selfTest.on) showSelfTest(TEST.end); }, TEST.end + 1000);   // slow or no frames: the keys come back all the same
 }
