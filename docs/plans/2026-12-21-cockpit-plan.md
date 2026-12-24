@@ -996,7 +996,7 @@ small projector built into the panel would show it.
   the pilot sees where the fire comes from. At most three flashes a second per face; between them it keeps a glow. Generators off, NAV
   mode (it takes the shields down; user, 2026-12-23), another ship, or shield moved between faces is not a hit.
 - **Hull hits:** hull damage has no direction, so the ship itself lights up orange, then fades in 0.9 s (user, 2026-12-23).
-  Not visible while the holo screen is dark.
+  Seen in NAV too; not while the ship's power is off, when the screen is dark.
 - **Fallback:** no model, or an unreadable one: the outline, then the hull type, as before.
 - **Cost:** drawn on a 2D canvas 12 times a second, not at all while hidden. No library.
 - The 98 ships the app knows have a model (at most 1,160 triangles), from the branch `codex/c2-hercules-glb`. That branch
@@ -1071,13 +1071,14 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
   shields shot down to 0 may look the same as a destroyed generator. In NAV the holo view and its figures lose their amber
   and red too, and the shell goes out once empty, because nothing is wrong. Once every face and the total
   are at 0 % in NAV, the labels and figures fade to barely visible (user, 2026-12-23). Outside NAV a figure at 0 % is red.
+  Shields switched off by the pilot read like NAV: no amber, no red, faded once empty.
 
 ## WP36 — screens that go dark with their system (prototype)
 
 - Only two screens follow the ship's power (user, 2026-12-23): the holo view with the shield figures, and QUANTUM DRIVE.
   All the others, the gauges and the lamps stay as they are.
-- The holo view is dark when the shield generators are off, QUANTUM DRIVE when the drive reports OFF, and both when the
-  power plant is off. The frame and the keys stay lit. Coming back, the screen flickers on in 0.7 s.
+- The holo view is dark only when the power plant is off (user, 2026-12-24); QUANTUM DRIVE when the power plant is off or
+  the drive reports OFF. The frame and the keys stay lit. Coming back, the screen flickers on in 0.7 s.
 - QUANTUM DRIVE is also dark in SCM and lit in NAV (user, 2026-12-23), since jumps are made in NAV. In NAV a drive that
   reports OFF keeps it lit: OFF may only mean idle (not verified in game); only the power plant turns it off there. A drive that is still
   ALIGNING or TRAVELING keeps it lit in SCM; a cooldown does not. It switches off like an old tube, in 0.6 s: the picture
@@ -1086,9 +1087,8 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 - When the game goes, every lit screen switches off like that with its last picture, then shows BOOTING UP. When the middle
   screen changes page (FLIGHT DATA, DESCENT, LANDING, ...) it flickers for 0.3 s, never in front of PULL UP. None of this
   with reduced motion.
-- The holo view is dark in NAV (user, 2026-12-23), the mirror of QUANTUM DRIVE in SCM: it shows the shields drain to 0,
-  then switches off, after 10 s at most if the ship keeps some charge. Back in SCM it comes on and shows them charge.
-  Hull hits are therefore not seen in NAV.
+- The holo view stays lit in NAV (user, 2026-12-24, replaces "dark in NAV" of 2026-12-23): the shields drain to 0, the
+  shell and the circle of the faces go out, the ship stays alone and the shield figures fade to barely visible. Back in SCM they light up and charge.
 - Unknown, unsupported or disconnected is not off: the screen stays on.
 
 ## WP37 — power-on self-test (prototype)
