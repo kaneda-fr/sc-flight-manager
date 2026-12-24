@@ -109,6 +109,24 @@ def test_shields_drain_in_nav_and_charge_again_in_scm(events):
     assert levels[0] < 0.05 and levels == sorted(levels) and levels[-1] == 1
 
 
+def test_the_quantum_drive_spools_as_soon_as_the_ship_is_in_nav(events):
+    store, nav = StateStore(), []
+    for t, kind, msg in events:
+        if kind != "frame":
+            continue
+        view = translate_cockpit(msg, set())
+        store.update(translate(msg, set()), t, view)
+        ratio = store.snapshot(t).quantum_spool_ratio
+        if "NAV" in str(view.master_mode.value):
+            nav.append((t, ratio.value))
+        elif not nav:
+            assert ratio.value == 0                                  # never in SCM
+    start = nav[0][0]
+    before = [x for t, x in nav if t < scenario.TRAVEL[0]]
+    assert before == sorted(before) and before[-1] == 1
+    assert next(x for t, x in nav if t >= start + 2) > 0.1         # well before there is a target
+
+
 def test_the_mock_ship_is_in_the_cargo_table(events):
     view = translate_cockpit(events[0][2] if events[0][1] == "frame" else
                              next(p for _, k, p in events if k == "frame"), set())

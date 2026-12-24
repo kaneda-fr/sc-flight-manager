@@ -26,6 +26,7 @@ PAD_M = 240.0                            # the ground's altitude above sea level
 HZ = 5
 SHIP_CLASS = "CRUS_Starlifter_C2"
 DISTANCE_M = 22e9                        # quantum leg Hurston -> ArcCorp, roughly
+NAV = (52.0, 106.0)                      # seconds of the loop spent in the NAV master mode
 TRAVEL = (70.0, 100.0)                   # seconds of the loop spent in quantum travel
 
 _M = tuple(f"{n}0000000-mock-4000-8000-00000000000{n}" for n in (1, 2, 3))
@@ -204,8 +205,8 @@ def _quantum(t: float) -> dict:
     start, end = TRAVEL
     out = {"state": "OFF" if t < 22 or t >= 112 else "IDLE", "spool_ratio": 0,
            "calibration_ratio": 0}
-    if 58 <= t < start:
-        out["spool_ratio"] = _curve(t, (58, 0), (67, 1))
+    if NAV[0] <= t < start:                          # the drive spools as soon as the ship is in NAV, target or not
+        out["spool_ratio"] = _curve(t, (NAV[0], 0), (NAV[0] + 9, 1))
     if 60 <= t < start:
         out.update(state="ALIGNING", destination=target,
                    calibration_ratio=_curve(t, (60, 0), (69, 1)))
@@ -254,7 +255,7 @@ def _frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
     landed = t < 18 or t >= 135
     engines = 8 <= t < 146
     spooled = 58 <= t < TRAVEL[1]
-    nav = 52 <= t < 106
+    nav = NAV[0] <= t < NAV[1]
     hit = 39.5 <= t < 43
     door = ("OPENED", "UNLOCKED") if t < 14 or t >= 139 else ("CLOSED", "LOCKED")
     # the master mode: NAV takes the shields down, SCM charges them again
