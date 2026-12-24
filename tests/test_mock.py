@@ -275,7 +275,9 @@ def test_the_mock_descent_shows_the_guide_an_alarm_then_a_landing_on_speed(event
         shown = [(t, x) for t, x in seen if x]
         high = [(t, x) for t, x in shown if x["phase"] == "descent"]
         assert high[0][1]["height_m"] > 10_000 and high[0][1]["above_pad"] is (lap > 0)      # taught by the first landing
-        assert {x["path"] for _, x in high} >= ({"fast", "on"} if lap == 0 else {"on"})
+        assert {"fast", "on"} <= {x["path"] for _, x in high}
+        steady = [x["path"] for t, x in high if 130 < t < 170]          # the same on every lap: on the green line
+        assert steady and set(steady) == {"on"}
         assert all(b - a < 0.3 for (a, _), (b, _) in zip(shown, shown[1:]))      # one approach, down to the pad
         assert shown and all(t > 104 for t, _ in shown)              # not at take-off, not in cruise
         alarms.append([t for t, x in shown if x["pull_up"]])
@@ -284,7 +286,7 @@ def test_the_mock_descent_shows_the_guide_an_alarm_then_a_landing_on_speed(event
         assert seen[-1][1] is None
         core.replay_loop()
     assert len(alarms[-1]) / scenario.HZ >= 1
-    assert core.landing.brake()[1] == 3
+    assert core.landing.brake()[1] == 0                          # a made-up pilot teaches no braking
 
 
 def test_the_light_hit_is_separate_shots_then_hull_damage(events):

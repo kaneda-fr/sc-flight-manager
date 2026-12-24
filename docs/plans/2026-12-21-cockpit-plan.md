@@ -1190,12 +1190,14 @@ speed and altitude tapes, a side profile and an angle display)
   goes if nothing changes. The aim is to lay the dashes on the green line. They carry on the change of speed of the last 2 s, at
   the present angle, to the ground or to a standstill. A line that reaches the ground still moving says: brake more.
   The words (SLOW, ON PATH, FAST or BRAKE) judge that line, a quarter of the remaining way ahead (user, 2026-12-24): still too
-  fast but braking well is ON PATH; at the right speed without braking is FAST. In the last 10 m they judge the speed itself.
+  fast but braking well is ON PATH; at the right speed without braking is FAST. ON PATH is said only when that point is on the
+  green line itself, within 5 % of the target speed; elsewhere in the corridor it is SLOW (user, 2026-12-24). In the last 10 m they judge the speed itself.
   The colours of the bands, of the ship's mark and of the numbers say where the ship is now. PULL UP does not depend on it.
 - **Limits**: vertical only, no terrain ahead, no pad position. Every constant
   is a placeholder until tuned on dev-mode recordings of real descents.
-- The mock flight comes down from 15 km, too fast then on the path, forgets to brake (PULL UP), then lands on target; `--mock trade` flies a
+- The mock flight comes down from 17 km, too fast then on the path, forgets to brake (PULL UP), then lands on target; `--mock trade` flies a
   station approach wherever the UEX place is a station.
+  The simulated pilot flies on the green line, so in mock mode the guide keeps its default braking: it learns and loads none.
 
 ## WP39 — HAUL panel: keys on metal, screen under them (prototype)
 

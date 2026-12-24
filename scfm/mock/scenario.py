@@ -123,7 +123,7 @@ def _descent() -> list[float]:
     heights, height, rate = [0.0], 0.0, 0.0
     for i in range(1, round((_DOWN - _HOLD) / _STEP) + 1):
         if i * _STEP <= _DOWN - _FINAL:
-            rate = 0.9 * target_speed(height, DEFAULT_BRAKE)
+            rate = target_speed(height, DEFAULT_BRAKE)
         else:
             rate = min(150.0, rate + 40 * _STEP)
         height += rate * _STEP
@@ -141,7 +141,7 @@ def _from_high() -> list[tuple[float, float, float]]:
     out = []
     for i in range(round(HIGH_S / _STEP) + 1):
         back = i * _STEP
-        on_path = target_speed(height, DEFAULT_BRAKE) * _curve(back, (0, .85), (HIGH_S - 22, .85), (HIGH_S - 12, 1.3))
+        on_path = target_speed(height, DEFAULT_BRAKE) * _curve(back, (0, 1), (HIGH_S - 22, 1), (HIGH_S - 12, 1.3))
         speed, sink = _curve(back, (0, 175), (8, on_path)), _curve(back, (0, .857), (8, .7))
         out.append((height, speed, speed * sink))
         height += speed * sink * _STEP
@@ -178,7 +178,7 @@ def _dock_speeds() -> list[float]:
     """Speeds every _STEP seconds, backwards from the pad: on the guide's path, after a late hard braking."""
     speeds, way = [0.0], 0.0
     for i in range(1, round((_DOWN - TRAVEL[1]) / _STEP) + 1):
-        on_path = 0.85 * target_speed(way, 14)
+        on_path = target_speed(way, DEFAULT_BRAKE)
         speed = on_path if i * _STEP <= 26 else min(420.0, speeds[-1] + 22 * _STEP)
         speeds.append(speed)
         way += speed * _STEP

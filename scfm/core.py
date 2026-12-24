@@ -238,7 +238,7 @@ class Core:
         self._cargo_lock = asyncio.Lock()
         self.qt_fuel = QtFuelMeter()
         self._qt_fuel_path = qt_fuel_path
-        self.landing = LandingGuide()       # WP38: approach speed and PULL UP
+        self.landing = LandingGuide(fixed_brakes=mock)       # WP38: approach speed and PULL UP
         self._landing_path = landing_path
         self._landing_published: object = _NEVER
         self._slow_alarms = SlowAlarms()    # caution lamps that turn red after a while

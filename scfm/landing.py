@@ -80,16 +80,17 @@ def safe_speed(height: float, brake: float) -> float:
     return max(MIN_DESCENT, _speed(height, brake, WARNING_S))
 
 
-def _path(speed: float, target: float) -> str:
-    """Where the ship is against the corridor: on it from 60 % of the target speed up."""
+def _path(speed: float, target: float, line: bool = False) -> str:
+    """Where the ship is against the corridor, 60 % of the target speed and up; with `line`, against the target itself."""
     if speed > 1.05 * target + 0.5:
         return "fast"
-    return "slow" if target > 5 and speed < 0.6 * target else "on"
+    least = 0.95 * target - 0.5 if line else 0.6 * target
+    return "slow" if target > 5 and speed < least else "on"
 
 
-def _grade(speed: float, target: float, limit: float) -> str:
+def _grade(speed: float, target: float, limit: float, line: bool = False) -> str:
     """The same, with "over" once past what the ship can still stop from."""
-    path = _path(speed, target)
+    path = _path(speed, target, line)
     return "over" if path == "fast" and speed > limit else path
 
 
@@ -124,15 +125,15 @@ def _value(tri):
 
 class _Brakes:
     """What each ship class was measured to do."""
-    def __init__(self, most: float) -> None:
-        self._most = most
+    def __init__(self, most: float, fixed: bool = False) -> None:
+        self._most, self._fixed = most, fixed
         self._known: dict[str, tuple[float, int]] = {}      # ship class -> (m/s2, samples)
 
     def get(self, ship: str | None) -> tuple[float, int]:
         return self._known.get(ship, (DEFAULT_BRAKE, 0))
 
     def learn(self, ship: str | None, best: float) -> bool:
-        if ship is None or not MIN_BRAKE <= best <= self._most:
+        if self._fixed or ship is None or not MIN_BRAKE <= best <= self._most:
             return False
         brake, samples = self.get(ship)
         if best < brake and samples == 0:
@@ -146,6 +147,8 @@ class _Brakes:
                 for name, (brake, samples) in self._known.items()}
 
     def merge_json(self, ships) -> None:
+        if self._fixed:
+            return
         for name, raw in (ships.items() if isinstance(ships, dict) else ()):
             if not isinstance(raw, dict):
                 continue
@@ -204,8 +207,8 @@ class _Trend:
 
 class _Station:
     """The approach of a station: armistice zone entered from outside, or gear lowered in flight."""
-    def __init__(self) -> None:
-        self.brakes = _Brakes(STATION_MAX_BRAKE)
+    def __init__(self, fixed_brakes: bool = False) -> None:
+        self.brakes = _Brakes(STATION_MAX_BRAKE, fixed_brakes)
         self.ways: dict[str, dict[str, float]] = {}         # place -> {mark: metres to the pad}
         self._meter = _Meter(STATION_MAX_BRAKE)
         self._trend = _Trend()
@@ -284,7 +287,7 @@ class _Station:
             target = target_speed(distance, brake)
             then, flown = _later(distance, speed, rate)
             out.update(distance_m=round(distance), estimated=estimated, target_ms=round(target, 1),
-                       path=out["path"] or _path(flown, target_speed(then, brake)),
+                       path=out["path"] or _path(flown, target_speed(then, brake), line=True),
                        now=_grade(speed, target, safe_speed(distance, brake)), curve=_curve(STATION_CURVE_M, brake),
                        ahead=_ahead(round(distance), speed, rate))
         return out, False
@@ -353,10 +356,11 @@ class _Descent:
         return {"active": True, "mode": "ground", "phase": "descent", "height_m": round(height),
                 "above_pad": pad is not None, "speed_ms": round(speed, 1), "descent_ms": round(sink, 1),
                 "angle_deg": round(math.degrees(math.asin(max(-1.0, min(1.0, sink / max(speed, 0.1)))))),
-                "target_ms": round(target, 1), "now": _grade(speed, target, limit), "path": _grade(flown, goal, most),
+                "target_ms": round(target, 1), "now": _grade(speed, target, limit),
+                "path": _grade(flown, goal, most, line=True),
                 "sink_target_ms": round(target * DESCENT_SINK, 1),
                 "sink_now": _grade(sink, target * DESCENT_SINK, limit * DESCENT_SINK),
-                "sink_path": _grade(flown * share, goal * DESCENT_SINK, most * DESCENT_SINK), "pull_up": False,
+                "sink_path": _grade(flown * share, goal * DESCENT_SINK, most * DESCENT_SINK, line=True), "pull_up": False,
                 "gear": _value(state.gear), "descents": samples, "curve": _curve(DESCENT_CURVE_M, brake),
                 "ahead": _ahead(round(height), speed, rate, share)}
 
@@ -376,12 +380,13 @@ class _Descent:
 
 
 class LandingGuide:
-    def __init__(self) -> None:
+    def __init__(self, fixed_brakes: bool = False) -> None:
+        """`fixed_brakes`: the default braking for good, for a mock pilot who flies by it."""
         self._descent = _Descent()
-        self._brakes = _Brakes(MAX_BRAKE)
+        self._brakes = _Brakes(MAX_BRAKE, fixed_brakes)
         self._meter = _Meter(MAX_BRAKE)
         self._trend = _Trend()
-        self._station = _Station()
+        self._station = _Station(fixed_brakes)
         self._ship: str | None = None
         self.abandon()
 
@@ -518,7 +523,7 @@ class LandingGuide:
         return {"active": True, "mode": "ground", "phase": "final", "height_m": round(self._height, 1),
                 "descent_ms": round(descent, 1),
                 "target_ms": round(target, 1), "now": _grade(descent, target, safe_speed(self._height, brake)),
-                "path": _path(flown, target_speed(then, brake)),
+                "path": _path(flown, target_speed(then, brake), line=True),
                 "pull_up": alarm, "gear": gear, "descents": samples,
                 "curve": _curve(CURVE_M, brake), "ahead": _ahead(self._height, descent, rate)}
 

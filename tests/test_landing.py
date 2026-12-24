@@ -84,7 +84,7 @@ def test_the_guide_ends_at_once(end):
 def test_too_fast_then_on_speed():
     f = Flight(600, 80)
     assert f.fly(0.5)[-1]["path"] == "fast"
-    on = Flight(600, 45)
+    on = Flight(600, 52)
     out = on.fly(0.5)[-1]
     assert out["path"] == "on" and out["pull_up"] is False and out["target_ms"] > 30
     assert Flight(600, 25).fly(0.5)[-1]["path"] == "slow"
@@ -507,7 +507,7 @@ def test_high_above_a_planet_the_guide_follows_total_speed_and_altitude():
     assert (out["mode"], out["phase"], out["pull_up"]) == ("ground", "descent", False)
     assert out["speed_ms"] == 400 and out["angle_deg"] == 30 and out["above_pad"] is False
     assert out["height_m"] == pytest.approx(29_600, abs=1)
-    assert out["target_ms"] == pytest.approx(target_speed(29_600, DEFAULT_BRAKE), abs=.2) and out["path"] == "on"
+    assert out["target_ms"] == pytest.approx(target_speed(29_600, DEFAULT_BRAKE), abs=.2) and out["now"] == "on"
     assert Descent(30_000, 540).fly(2)["now"] == "fast"
     assert Descent(30_000, 900).fly(2)["now"] == Descent(30_000, 900).fly(2)["path"] == "over"
     assert Descent(30_000, 200).fly(2)["path"] == "slow"
@@ -703,7 +703,40 @@ def test_the_word_says_where_the_path_ahead_leads_not_where_the_ship_is():
     assert (early["now"], early["path"]) == ("on", "slow")
 
 
+@pytest.mark.parametrize("share, word", [(0.7, "slow"), (0.9, "slow"), (0.97, "on"), (1.0, "on"), (1.04, "on"),
+                                         (1.1, "fast")])
+def test_on_path_is_said_only_when_the_path_ahead_meets_the_green_line(share, word):
+    """In the corridor is not enough: the point ahead must be on the line itself (user, 2026-12-24)."""
+    from scfm.landing import LOOK_AHEAD
+    height, target = 400, target_speed(400 * (1 - LOOK_AHEAD), DEFAULT_BRAKE)
+    speed = share * target
+    out = Flight(height + 2.5 * speed, speed).fly(2.5)[-1]          # coasting: the same speed at the point ahead
+    assert out["height_m"] == pytest.approx(height, abs=1)
+    assert out["path"] == word
+    assert out["now"] == "on" or share < 0.75                       # the colours still say the corridor
+
+
+def test_a_descent_says_on_path_only_on_the_line_too():
+    from scfm.landing import LOOK_AHEAD
+    target = target_speed(20_000 * (1 - LOOK_AHEAD), DEFAULT_BRAKE)
+    def at(share):
+        v = share * target
+        out = Descent(20_000 + v * 1.4, v).fly(2)
+        return out["path"], out["sink_path"]
+    assert at(1.0) == ("on", "on")
+    assert at(0.85) == ("slow", "slow")
+
+
 def test_a_descent_grades_both_path_words_ahead():
     target = target_speed(20_000, DEFAULT_BRAKE)
     out = Descent(20_000 + target * 1.4, target).fly(2)
     assert out["now"] == "on" and out["path"] in ("fast", "over") and out["sink_path"] in ("fast", "over")
+
+
+def test_a_guide_with_fixed_brakes_neither_learns_nor_loads_them():
+    guide = LandingGuide(fixed_brakes=True)
+    guide.merge_json({"ships": {SHIP: {"brake_ms2": 20.0, "samples": 3}}, "pads_m": {"Area18": 240.0}})
+    f = Flight(1500, 150)
+    f.guide = guide
+    brake_and_land(f, 20)
+    assert guide.brake() == (DEFAULT_BRAKE, 0) and guide.to_json()["pads_m"] == {"Area18": 240.0}
