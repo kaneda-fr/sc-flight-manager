@@ -1057,8 +1057,10 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
   Also (user, 2026-12-24): PROX at once above 50 m/s; PWR and THR in flight, and SHLD with the shields all empty outside NAV,
   once that has lasted 3 s. A lamp the game leaves dark or OFF stays dark. COOL, WPN, RADR and QDRV keep the game's level.
   50 m/s and 3 s are placeholders to tune in game.
-- **Boost** (user, 2026-12-23: no live text on the metal): BOOST RESERVE is above its gauge like the other titles, and READY /
-  ENGAGED is inside the dial, in the gap at the bottom of the scale. The title sits on the POWER CORE line, so POWER and the
+- **Boost** (user, 2026-12-23: no live text on the metal): BOOST RESERVE is above its gauge like the other titles, and READY
+  is an indicator built into the dial, in the gap at the bottom of the scale (user, 2026-12-24). Only its letters light, green,
+  with no frame or background: lit while there is boost to use (reserve above 0, power plant and engines not off), dark
+  letters otherwise. No ENGAGED: the arc shows it. The title sits on the POWER CORE line, so POWER and the
   gauge are high in the panel, each centred over two of the switches below.
 - **DOORS lamp** (user, 2026-12-23), in the CAUTION header: dark = closed, amber = open, red = open while not landed. The
   telemetry has one state for the whole ship; whether a ramp counts, or "open" means any door, is not verified in game.
