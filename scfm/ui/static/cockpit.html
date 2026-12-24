@@ -682,11 +682,13 @@
   .minilcd.on { color:#FF6A5E; text-shadow:0 0 8px #FF4D4DAA; background:linear-gradient(112deg, #FFFFFF1A 0, #FFFFFF08 34%, #0000 34.5%), radial-gradient(ellipse at 50% 50%, #3A0D0C, #140506); }
   #stage.lamps .minilcd { color:#FF6A5E; background:linear-gradient(112deg, #FFFFFF1A 0, #FFFFFF08 34%, #0000 34.5%), radial-gradient(ellipse at 50% 50%, #3A0D0C, #140506); }
   /* no telemetry yet: the screens wait for the game, their panels are hidden; the metal around them stays dimmed */
-  .bootmsg { position:absolute; inset:0; z-index:4; display:none; align-items:center; justify-content:center; font-size:26px; font-weight:600; letter-spacing:.16em; white-space:nowrap;
-             color:var(--cyan); text-shadow:0 0 12px #5FF3FF88; pointer-events:none; }
-  .mod.v .bootmsg { color:#C8A6FF; text-shadow:0 0 12px #C8A6FF88; }
-  .bootmsg i { font-style:normal; margin-left:.35em; animation:bootdots 1.5s steps(1) infinite; }
-  @keyframes bootdots { 0% { clip-path:inset(0 100% 0 0); } 16% { clip-path:inset(0 80% 0 0); } 32% { clip-path:inset(0 60% 0 0); } 48% { clip-path:inset(0 40% 0 0); } 64% { clip-path:inset(0 20% 0 0); } 80% { clip-path:inset(0); } }
+  /* a video terminal of the seventies: dot-matrix letters typed one by one, a block cursor, one dim phosphor */
+  .bootmsg { position:absolute; inset:0; z-index:4; display:none; align-items:flex-start; padding:26px 24px; pointer-events:none; background:radial-gradient(ellipse at 40% 35%, #5FF3FF0F, #5FF3FF00 70%); }
+  .bootmsg svg { display:block; flex:none; fill:#48AFC2; filter:drop-shadow(0 0 1px #48AFC2) drop-shadow(0 0 7px #5FF3FF55); }
+  .bootmsg g { animation:typed 1ms step-end backwards; } .bootmsg .cur { transform:translateX(234px); animation:curmove 1.3s, curblink 1s step-end 1.3s infinite; }
+  @keyframes typed { from { visibility:hidden; } }
+  @keyframes curmove { 0% { transform:none; animation-timing-function:steps(10); } 42% { transform:translateX(180px); animation-timing-function:step-end; } 61% { transform:translateX(198px); animation-timing-function:step-end; } 80% { transform:translateX(216px); animation-timing-function:step-end; } 100% { transform:translateX(234px); } }
+  @keyframes curblink { 0% { opacity:1; } 50% { opacity:0; } }
   #stage.booting .view .bootmsg { display:flex; }
   #stage.booting :is(#view-ship, #view-foot) :is(.mod.screen > .scr, .holoscr > .shields) > :not(.bootmsg) { visibility:hidden; opacity:0; animation:none; }
   #stage.booting .view .mod.screen, #stage.booting .view .mod:is(:has(.holoscr), .hp) { filter:none; }
@@ -704,7 +706,7 @@
   #stage.lamps .leds i { background:var(--green); box-shadow:0 0 10px var(--green); animation:none; }
   #stage.lamps .lamp.airlamp { background:#3BE07F24; color:#8CF2B6; box-shadow:inset 0 0 0 1px var(--green); }
   #stage.lamps .btn.qtb:disabled { color:#F4EDFF; background:linear-gradient(180deg, #4A3676 0%, #2A1D48 60%, #1D1433 100%); box-shadow:inset 0 1px 0 #C9B6F5, inset 0 0 0 2px #C8A6FF, 0 0 22px #C8A6FF55; }
-  @media (prefers-reduced-motion:reduce) { .pullup, .boot > * > *, .crt > .scr > *, .bootmsg i, .minilcd .run, .flash, .ldbot .lamp, .ann .lamp.flash::before, .ann .lamp.flash b, .leds i, .valert.crit { animation:none !important; } }
+  @media (prefers-reduced-motion:reduce) { .pullup, .boot > * > *, .crt > .scr > *, .bootmsg *, .minilcd .run, .flash, .ldbot .lamp, .ann .lamp.flash::before, .ann .lamp.flash b, .leds i, .valert.crit { animation:none !important; } }
 </style>
 </head>
 <body>
@@ -840,8 +842,17 @@ function miniLcd(parent) {
   } };
 }
 const LCD_GAP = 36, LCD_SPEED = 45;          // px between two passes, px/s
+// The letters of the start-up screens, 5 x 7 dots, one number per line of dots (the left dot is 16).
+const DOTS = { B: [30, 17, 17, 30, 17, 17, 30], O: [14, 17, 17, 17, 17, 17, 14], T: [31, 4, 4, 4, 4, 4, 4], I: [14, 4, 4, 4, 4, 4, 14], N: [17, 25, 25, 21, 19, 19, 17],
+  G: [14, 17, 16, 23, 17, 17, 14], U: [17, 17, 17, 17, 17, 17, 14], P: [30, 17, 17, 30, 16, 16, 16], " ": [], ".": [0, 0, 0, 0, 0, 12, 12] };
 function bootMsg() {                          // shown on every screen until the game's telemetry is live
-  const n = el("div", "bootmsg", "BOOTING UP"); n.setAttribute("aria-hidden", "true"); n.append(el("i", null, "....."));
+  const n = el("div", "bootmsg"), w = 3, h = 5, text = "BOOTING UP..."; n.setAttribute("aria-hidden", "true");
+  const letter = (c, i) => {                  // each line of dots is a stroke of the beam: dots run together sideways, with a dark line between two rows
+    let d = "";
+    DOTS[c].forEach((bits, y) => { for (let x = 0; x < 5; x++) if (bits >> 4 - x & 1) d += `M${(i * 6 + x) * w} ${y * h}h${w + 1}v${h - 1}h${-w - 1}z`; });
+    return `<g style="animation-delay:${i < 10 ? (i + 1) * 55 : 550 + (i - 9) * 250}ms"><path d="${d}"/></g>`;
+  };
+  n.innerHTML = `<svg width="${14 * 6 * w}" height="${7 * h}">${[...text].map(letter).join("")}<rect class="cur" width="${5 * w}" height="${7 * h - 1}"/></svg>`;
   return n;                                  // the link lamp says "waiting for game" to a screen reader
 }
 function mfd(parent, width, title, cls = "") {             // module: metal rim > screen with a header

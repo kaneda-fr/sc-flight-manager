@@ -1101,8 +1101,10 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 - It also runs with no game connected. The keys send nothing meanwhile, because what they show is not their state; a touch
   ends the test. Skipped when the system asks for reduced motion.
 - On the page only: the LEDs of the VKB devices do not take part.
-- **BOOTING UP** (user, 2026-12-23): while the app has no live telemetry, every screen shows only "BOOTING UP ....." with
-  running dots, the keys and gauges stay dimmed, and the link lamp says WAITING FOR GAME. This includes a game that quits.
+- **BOOTING UP** (user, 2026-12-23): while the app has no live telemetry, every screen shows only "BOOTING UP...", the
+  keys and gauges stay dimmed, and the link lamp says WAITING FOR GAME. This includes a game that quits.
+  Drawn like a video terminal of the seventies (user, 2026-12-24: a VT100, the Nostromo's screens): 5 x 7 dot-matrix letters of
+  our own, typed one by one from the top left, then a blinking block cursor. One dim blue phosphor on every screen, QT included.
 - **DISCONNECTED** (the page lost the app) is only the link lamp in the top bar, in red (user, 2026-12-23). The panels keep
   their last content, dimmed. "Passphrase required" keeps the banner in the middle, because it asks for an action.
 
