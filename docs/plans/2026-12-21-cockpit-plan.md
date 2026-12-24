@@ -1045,7 +1045,8 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 - **Next quantum leg:** hatched at the end of the level, as on the rings before; all of it red when the leg needs more
   than what is aboard. The need then lights a small display set in the metal under the gauge (user, 2026-12-23), "NEXT LEG nn%
   · REFUEL" in red: dark glass at rest. A text too long for it waits on its start, then runs through.
-- **No SHIP STATUS or OPERATOR MODE title** (user, 2026-12-23): the panel and its keys speak for themselves.
+- **No SHIP STATUS title** (user, 2026-12-23): the panel speaks for itself. OPERATOR MODE is back above its keys (user,
+  2026-12-24), on one line with the small display under the quantum gauge and with the ROLE title.
 - **Screens** (`screen`): FLIGHT DATA, QUANTUM TRAVEL, HAUL, MISSION, ENVIRONMENT, JURISDICTION, DETAILS, and the holo view with its
   shield figures. A thick screwed frame, the panel sunk behind glass with a reflection and fine scan lines.
 - **Keys on a screen are flat light**, not metal. The quantum key is hardware, so it sits under its screen.
@@ -1064,7 +1065,7 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
   with no frame or background: lit while there is boost to use (reserve above 0, power plant and engines not off), dark
   letters otherwise. No ENGAGED: the arc shows it. The title sits on the POWER CORE line, so POWER and the
   gauge are high in the panel, each centred over two of the switches below.
-- **DOORS lamp** (user, 2026-12-23), in the CAUTION header: dark = closed, amber = open, red = open while not landed. The
+- **DOORS lamp** (user, 2026-12-23), in the ALARMS header (the panel was called CAUTION until 2026-12-24): dark = closed, amber = open, red = open while not landed. The
   telemetry has one state for the whole ship; whether a ramp counts, or "open" means any door, is not verified in game.
 - **Power** (user, 2026-12-23): the power plant switch, named POWER, stands beside the boost gauge as the main switch, with
   the same guard and lamp; the eight other systems are in a 4 x 2 grid. A gauge with the ship's maximum, the available and
@@ -1098,8 +1099,8 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 ## WP37 — power-on self-test (prototype)
 
 - When the cockpit page opens (user, 2026-12-23: like a car's dashboard), every key, caution lamp and SEM lamp lights, and
-  the gauges run to 100 %, back to 0, then settle on the real level. The lamps start dark, light for the test, go dark, then
-  show the real state (user, 2026-12-24). About 3.4 s, once. The screens are dark meanwhile; after
+  the gauges run to 100 %, back to 0, then settle on the real level. The lamps start dark, light for the second the gauges
+  stand at 100 %, go out as these fall, then show the real state (user, 2026-12-24). About 3.8 s, once. The screens are dark meanwhile; after
   it they come on, run their start-up text for 4.4 s (a touch skips it), then flicker into their content (user, 2026-12-23).
 - It also runs with no game connected. The keys send nothing meanwhile, because what they show is not their state; a touch
   ends the test. Skipped when the system asks for reduced motion.
@@ -1121,7 +1122,8 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
     the app's own checks, FLIGHT DATA a long, quick list of flight systems that fills it, QUANTUM TRAVEL its own two,
     HAUL and MISSION the ship's computer. The other screens on foot only wait for the link. A screen that will be dark (QT in SCM) starts up too.
   - On the holo view the states are real: telemetry schema, Game.log, VKB devices found, live link. The other OK are decor.
-- **DISCONNECTED** (the page lost the app) is only the link lamp in the top bar, in red (user, 2026-12-23). The panels keep
+- **LIVE lamp** in the top bar (user, 2026-12-24), lit like the alarm lamps, its name never changes: green = live; amber,
+  flashing = waiting for the game or starting up; red = offline, the page lost the app. The panels then keep
   their last content, dimmed. "Passphrase required" keeps the banner in the middle, because it asks for an action.
 
 ## WP38 — landing guide and PULL UP (prototype)

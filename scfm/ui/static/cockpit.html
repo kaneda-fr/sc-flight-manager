@@ -183,7 +183,7 @@
   .crumbs .svcs { flex:none; margin:0 8px; padding:6px 0; }          /* room for the "?" badge */
   .crumbs .arm { color:var(--green); font-weight:600; letter-spacing:.1em; }
   #rail .pill.state { margin-left:0; font-size:16px; color:var(--cyan); }
-  #rail .lamp-link { color:var(--amber); } #rail .lamp-link.ok { color:var(--green); } #rail .lamp-link.lost { color:var(--red); }
+  .lamp-link { margin:0 4px 0 auto; flex:none; } .lamp-link .lamp { width:92px; height:34px; }
 
   /* ---------- module 1: shields, hull, fuel ---------- */
   /* the holo view and its figures are one screen, set in the metal plate */
@@ -242,6 +242,8 @@
   .core .btn.sw { flex:none; width:108px; min-height:92px; } .core .sw .cap { height:70px; gap:12px; } #view-ship .core .sw .cap b { font-size:18px; } .core .sw .bar { height:9px; }
   .sw:active:not(:disabled) .cap, .sw[aria-pressed="true"]:not(.gk) .cap { transform:translateY(1px); background:linear-gradient(170deg, #252B2F, #30383D); box-shadow:inset 0 3px 5px #000B, 0 0 0 2px #0B0D0F; }
   .sw .cap b { font-size:14px; line-height:15px; font-weight:600; color:#DDE4E7; text-shadow:0 1px 1px #000C; } .sw[aria-pressed="true"] .cap b { color:#FFF; }
+  /* the title shares one line with the small display under the quantum gauge and with ROLE in the next panel */
+  .opw { position:relative; margin-top:auto; } .opw > .mh { position:absolute; left:0; top:-30px; width:300px; height:21px; min-height:0; padding:0; border:0; } .opw > .mh h2 { color:#C9D3D8; text-shadow:0 -1px 0 #000; } .rings3 .minilcd { position:relative; top:3px; }
   .oper .btn.sw { min-height:62px; } .oper .sw .cap { height:40px; } .oper .sw .cap b { font-size:16px; line-height:16px; }
   #view-ship .sw.big .cap b { font-size:16px; line-height:16px; }
   .sw .bar { width:min(56%, 60px); height:7px; border-radius:2px; background:linear-gradient(180deg, #121618, #262C30); box-shadow:inset 0 1px 2px #000D, 0 1px 0 #FFFFFF26; }
@@ -289,15 +291,15 @@
      Quick to light, slower to fade, like a filament. */
   .ann .lamp { --c:#FFB23F; --h:#FFF1CE; position:relative; isolation:isolate; min-height:0; font-size:17px; letter-spacing:.08em; border-radius:5px; color:#66727A;
          background:linear-gradient(165deg, #20272B, #0D1113 60%, #14191C); box-shadow:inset 0 0 0 1px #000, inset 0 2px 5px #000C, 0 0 0 2px #0A0C0E, 0 0 0 3px #4C555B, 0 2px 4px 3px #0008; }
-  .ann .lamp.rd { --c:#FF3B30; --h:#FFD9CF; }
+  .ann .lamp.rd { --c:#FF3B30; --h:#FFD9CF; } .ann .lamp.gn { --c:#3BE07F; --h:#D9FFE8; }
   .mh > .ann { margin:0 3px 0 auto; } .mh .lamp { flex-direction:row; gap:6px; min-width:92px; height:30px; padding:0 8px; }
   .ann .lamp b { font-weight:700; transition:color .3s; } .ann .lamp i { color:#66727A; }
   .ann .lamp::before, .ann .lamp::after { content:""; position:absolute; inset:1px; border-radius:4px; pointer-events:none; }
   .ann .lamp::before { z-index:-1; opacity:0; transition:opacity .35s ease-out; background:radial-gradient(ellipse 78% 72% at 50% 48%, color-mix(in srgb, var(--c) 58%, #000), color-mix(in srgb, var(--c) 23%, #000) 105%);
          box-shadow:0 0 9px color-mix(in srgb, var(--c) 40%, transparent), inset 0 0 8px #0006; }
   .ann .lamp::after { background:linear-gradient(168deg, #FFFFFF2B 0, #FFFFFF0A 32%, #0000 33%); }
-  .ann .lamp.am::before, .ann .lamp.rd::before { opacity:1; transition-duration:.08s; }
-  .ann .lamp.am, .ann .lamp.rd { z-index:1; } .ann .lamp.am b, .ann .lamp.rd b { color:#FFF8E8; text-shadow:0 0 4px var(--h), 0 0 10px var(--c), 0 1px 1px #0008; }
+  .ann .lamp:is(.am, .rd, .gn)::before { opacity:1; transition-duration:.08s; }
+  .ann .lamp:is(.am, .rd, .gn) { z-index:1; } .ann .lamp:is(.am, .rd, .gn) b { color:#FFF8E8; text-shadow:0 0 4px var(--h), 0 0 10px var(--c), 0 1px 1px #0008; }
   /* the indicator inside a gauge: only its letters light, from behind the dial; dark letters at rest */
   .diallamp { fill:#2B343A; transition:fill .35s ease-out; }
   .diallamp.on, #stage.lamps .diallamp { fill:#7DFFB2; transition-duration:.08s; filter:drop-shadow(0 0 1.5px #3BE07F66); }
@@ -1541,10 +1543,11 @@ function paintBubble(faces) {
 const R = {};
 (function buildRail() {
   R.ship = el("h1"); R.state = el("span", "pill state");
-  R.crumbs = el("div", "crumbs"); R.link = el("span", "pill lamp-link"); R.link.setAttribute("role", "status");
+  R.crumbs = el("div", "crumbs"); R.link = el("div", "ann lamp-link"); R.live = el("div", "lamp"); R.live.append(el("b", null, "LIVE")); R.link.append(R.live); R.link.setAttribute("role", "status");
   $("rail").firstElementChild.append(R.ship, R.state, el("span", "div"), R.crumbs, R.link);
 })();
-function paintRail(v, ship, ok, linkTitle) {
+function paintRail(v, ship, link, linkTitle) {       // link: live, wait or lost
+  const ok = link === "live";
   R.ship.hidden = !ship; R.state.hidden = ship;
   if (ship) {                                        // the ship's name only; the manufacturer is in the title
     const full = [v.vehicle_manufacturer, v.vehicle_name].filter(Boolean).join(" ");
@@ -1562,7 +1565,7 @@ function paintRail(v, ship, ok, linkTitle) {
     if (v.armistice_zone) nodes.push(sep("·"), el("span", "arm", "ARMISTICE"));
   }
   R.crumbs.replaceChildren(...nodes);
-  R.link.textContent = ok ? "LIVE" : linkTitle.toUpperCase(); R.link.classList.toggle("ok", ok); R.link.classList.toggle("lost", !ok && linkTitle === BANNERS.down[0]);
+  R.live.className = "lamp " + { live: "gn", wait: "am flash", lost: "rd" }[link]; R.link.title = ok ? "Live" : linkTitle; R.link.setAttribute("aria-label", "Telemetry: " + (ok ? "live" : linkTitle.toLowerCase()));
 }
 
 /* ---------- SHIP view ---------- */
@@ -1593,11 +1596,11 @@ const S = {};
   S.gauges = [["HULL", "health", COL.green, "Hull"], ["HYDROGEN", "hydrogen_fuel", COL.cyan, "Hydrogen fuel"], ["QUANTUM", "quantum_fuel", COL.violet, "Quantum fuel"]]
     .map(([l, k, col, name]) => { const w = el("div"); w.append(el("span", "lbl", l)); const g = gauge(w, 140, 32, name); rings.append(w); return { k, col, g, w }; });
   S.route = miniLcd(S.gauges[2].w);
-  const opw = el("div"); opw.style.marginTop = "auto";
+  const opw = el("div", "opw"), oph = el("div", "mh"); oph.append(el("h2", null, "OPERATOR MODE"));
   S.oper = el("div", "grid oper"); S.oper.style.cssText = "grid-template-columns:repeat(4,minmax(0,1fr));gap:6px";
-  const opl = el("div", "kv"); S.opLabel = el("span", "num"); S.opLabel.style.fontSize = "16px"; opl.append(S.opLabel); S.oper.setAttribute("role", "group"); S.oper.setAttribute("aria-label", "Operator mode");
+  S.opLabel = el("span", "num"); S.opLabel.style.fontSize = "16px"; oph.append(S.opLabel); S.oper.setAttribute("role", "group"); S.oper.setAttribute("aria-label", "Operator mode");
   S.operBtns = OPERATOR.map(([l, , a]) => { const b = sw(l, a); S.oper.append(b); return b; });
-  opw.append(opl, S.oper);
+  opw.append(oph, S.oper);
   m1.head.remove(); m1.sec.setAttribute("aria-label", "Ship status");
   const holoscr = S.holoscr = el("div", "holoscr"); holoscr.append(radar, el("i", "screws")); radar.append(bootMsg("holo"), el("i", "crtline"));
   m1.body.append(S.master, holoscr, rings, opw); m1.body.style.gap = "6px";
@@ -1637,7 +1640,7 @@ const S = {};
   const col4 = el("div", "col"); root.append(col4);
   S.q = mkQuantum(col4);
   S.q.sec.style.flex = "1";
-  const m5 = mfd(col4, "", "CAUTION"); m5.sec.style.flex = "none";
+  const m5 = mfd(col4, "", "ALARMS"); m5.sec.style.flex = "none";
   const doorBox = el("div", "ann"); S.doors = el("div", "lamp"); S.doorsText = el("i");
   S.doors.append(el("b", null, "DOORS"), S.doorsText); S.doors.setAttribute("role", "img"); doorBox.append(S.doors); m5.head.append(doorBox);
   S.ann = el("div", "grid ann");
@@ -3202,7 +3205,7 @@ function render() {
   const [bt, bs] = booting ? BANNERS.waiting : BANNERS[link] || BANNERS.down;
   if (!$("banner").hidden) $("banner").replaceChildren(bt, ...(bs ? [el("small", null, bs)] : []));
   $("view-ship").hidden = view !== "ship"; $("view-foot").hidden = view !== "on_foot";
-  paintRail(v, view === "ship", ok, bt);
+  paintRail(v, view === "ship", message || link === "auth_required" ? "wait" : ok ? "live" : "lost", message ? BANNERS.waiting[0] : bt);
   if (view === "ship") renderShip(v, a, q, ok); else renderFoot(v);
   if (!tradeAvailable()) { tradeOpen = false; tradeRow = null; tradeTab = null; loopPreview = null; loopFocus = null; cargoEdit = null; }   // taken off: back to what contracts alone show
   const hp = view === "ship" ? S : F, mp = view === "ship" ? S.m5 : F.m4, on = haulActive() || tradeAvailable();
@@ -3440,17 +3443,17 @@ function fit() {   // scale the fixed design into the window, centred
 addEventListener("resize", fit); fit();
 setInterval(() => { if (!document.hidden) { paintCountdown(S.mission); paintCountdown(F.mission); paintGround(); } }, 1000);
 
-/* ---------- power-on self-test, once when the page opens: the lamps start dark, all light, go dark again, then show the real state; the gauges run to their maximum, back to
-   zero, then settle on the real level. The screens are dark meanwhile; they come on after it, with a short start-up text.
+/* ---------- power-on self-test, once when the page opens: everything starts dark; the gauges run to their maximum; while they stand there all the lamps light; the lamps go
+   out as the gauges fall to zero; then both show the real state. The screens are dark meanwhile; they come on after it, with a short start-up text.
    A touch ends it. Readings and alarms are never held back longer than that. ---------- */
-const TEST = { lampsOn: 600, up: 600, top: 1500, fall: 1750, zero: 2550, lampsOff: 2750, end: 3350, boot: 4400 };   // ms
+const TEST = { up: 400, top: 1300, fall: 2300, zero: 3100, end: 3800, boot: 4400 };   // ms
 const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 function testLevel(ms, level) {                       // what a gauge shows at `ms`, given its real level
   const { up, top, fall, zero, end } = TEST;
   return ms < fall ? ease((ms - up) / (top - up)) : ms < zero ? 1 - ease((ms - fall) / (zero - fall)) : level * ease((ms - zero) / (end - zero));
 }
 function showSelfTest(ms) {
-  const lamps = ms >= TEST.lampsOn && ms < TEST.lampsOff;
+  const lamps = ms >= TEST.top && ms < TEST.fall;
   selfTest.on = ms < TEST.end; selfTest.lamps = lamps;
   $("stage").classList.toggle("test", selfTest.on); $("stage").classList.toggle("lamps", lamps);
   if (selfTest.on) return GAUGES.forEach(g => g.sweep(ms));
