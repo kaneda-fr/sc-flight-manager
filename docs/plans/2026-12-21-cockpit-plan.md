@@ -1187,8 +1187,10 @@ speed and altitude tapes, a side profile and an angle display)
   on the right. Bands along the corridor, dark beyond: blue too slow, green, orange too fast, red past the limit; pastel,
   except the band the ship is in, which is vivid. Two
   dotted lines meet at the ship (user, 2026-12-24): fine dots behind it, the way flown; white dashes before it (`ahead`), where it
-  goes if nothing changes. The aim is to lay the dashes on the green line. They carry on the change of speed of the last 2 s, at
-  the present angle, to the ground or to a standstill. A line that reaches the ground still moving says: brake more.
+  goes if nothing changes. The aim is to lay the dashes on the green line. They carry on the change of speed of the last 2 s, or of
+  the last 0.6 s once the braking has clearly changed, at the present angle, to the ground or to a standstill. A braking is taken to
+  ease off as the ship slows, as it does on the green line: a ship that flies the line sees the dashes lie on it down to the ground,
+  the last metres at 2 m/s (user, 2026-12-24). A line that reaches the ground still moving says: brake more.
   The words (SLOW, ON PATH, FAST or BRAKE) judge that line, a quarter of the remaining way ahead (user, 2026-12-24): still too
   fast but braking well is ON PATH; at the right speed without braking is FAST. ON PATH is said only when that point is on the
   green line itself, within 5 % of the target speed; elsewhere in the corridor it is SLOW (user, 2026-12-24). In the last 10 m they judge the speed itself.

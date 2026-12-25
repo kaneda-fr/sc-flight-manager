@@ -641,9 +641,10 @@ def test_the_path_ahead_goes_on_as_the_ship_flies_now():
     steady = Flight(500, 30).fly(3)[-1]                             # same rate: straight down to the ground
     assert steady["ahead"][0] == [steady["height_m"], 30]
     assert steady["ahead"][-1] == [0, pytest.approx(30, abs=.2)]
-    braking = Flight(500, 40).fly(3, brake=4)[-1]                   # 28 m/s left, lost at 4 m/s2: 98 m to a stop
-    height, rate = braking["height_m"], braking["descent_ms"]
-    assert braking["ahead"][-1] == [pytest.approx(height - rate ** 2 / 8, abs=3), 0]
+    braking = Flight(500, 40).fly(3, brake=6)[-1]                   # 22 m/s left, lost at 6 m/s2: 40 m to a stop,
+    height, rate = braking["height_m"], braking["descent_ms"]       # more when the braking eases off as it slows
+    end = braking["ahead"][-1]
+    assert end[1] == 0 and height - 2 * rate ** 2 / 12 < end[0] < height - rate ** 2 / 12
     speeds = [v for _, v in braking["ahead"]]
     assert speeds == sorted(speeds, reverse=True)
     falling = Flight(500, 20).fly(3, brake=-4)[-1]                  # not braking at all, and gaining speed
@@ -654,21 +655,64 @@ def test_the_path_ahead_goes_on_as_the_ship_flies_now():
 def test_the_path_ahead_of_a_descent_counts_its_angle():
     """The speed is the total one, and only the descent rate uses up the height."""
     from scfm.landing import _ahead
-    straight, slanted = _ahead(8000, 300, -10), _ahead(8000, 300, -10, share=.5)
-    assert straight[-1] == [3500, 0] and slanted[-1] == [5750, 0]
-    assert _ahead(8000, 300, 0)[-1] == [0, 300]
-    assert _ahead(100, 0, 0) == [] and _ahead(100, 5, -1, share=0) == []
+    straight, slanted = _ahead(8000, 300, -10, 6), _ahead(8000, 300, -10, 6, share=.5)
+    assert straight[-1][1] == slanted[-1][1] == 0
+    assert 8000 - slanted[-1][0] == pytest.approx((8000 - straight[-1][0]) / 2, abs=1)
+    assert _ahead(8000, 300, 0, 6)[-1] == [0, 300]
+    assert _ahead(100, 0, 0, 6) == [] and _ahead(100, 5, -1, 6, share=0) == []
 
 
-def test_the_target_curve_is_flown_with_a_steady_braking():
-    """So a pilot on the green line who brakes as planned sees the path ahead lie on it.
+@pytest.mark.parametrize("start", [8000, 400, 66, 20, 3])
+def test_a_pilot_on_the_green_line_sees_the_path_ahead_lie_on_it_down_to_the_ground(start):
+    """The line eases its braking off near the ground, so the path ahead must too (user, 2026-12-24)."""
+    f = Flight(start, target_speed(start, DEFAULT_BRAKE))
+    f.guide = LandingGuide(fixed_brakes=True)
+    if start > 2000:
+        from scfm.landing import MARGIN, REACTION_S, _ahead
+        ease = MARGIN * DEFAULT_BRAKE * REACTION_S
+        path = _ahead(start, f.descent, -MARGIN * DEFAULT_BRAKE * f.descent / (f.descent + ease), DEFAULT_BRAKE)
+        assert path[-1][0] == 0
+        assert all(v == pytest.approx(target_speed(h, DEFAULT_BRAKE), abs=.3) for h, v in path)
+        return
+    f.height = start + 80                                  # from a little higher, and down along the line
+    seen = []
+    while f.height > 1:
+        f.descent = target_speed(f.height, DEFAULT_BRAKE)
+        f.height -= f.descent * DT
+        out = f.frame()
+        if out and f.height <= start:
+            seen.append(out)
+    assert seen
+    for out in seen:
+        assert out["path"] == "on" and out["ahead"][-1][0] == 0, out
+        for h, v in out["ahead"]:
+            assert v == pytest.approx(target_speed(h, DEFAULT_BRAKE), abs=max(.8, .03 * out["descent_ms"])), (out["height_m"], h)
 
-    Lower down the target is slower than that: it keeps 2 s to react."""
-    from scfm.landing import MARGIN, _ahead
-    start = target_speed(8000, DEFAULT_BRAKE)
-    for h, v in _ahead(8000, start, -MARGIN * DEFAULT_BRAKE):
-        if h > 2000:
-            assert v == pytest.approx(target_speed(h, DEFAULT_BRAKE), rel=.08)
+
+def test_the_path_ahead_forgets_a_hard_braking_once_it_is_over():
+    f = Flight(600, 100)
+    f.fly(1)
+    f.fly(1.6, brake=40)
+    f.descent = target_speed(f.height, DEFAULT_BRAKE)               # back on the line, and flown from there
+    out = []
+    for _ in range(round(1.2 / DT)):
+        f.descent = target_speed(f.height, DEFAULT_BRAKE)
+        f.height -= f.descent * DT
+        out.append(f.frame())
+    assert out[-1]["now"] == out[-1]["path"] == "on"
+    assert out[-1]["ahead"][-1][0] < 5
+
+
+@pytest.mark.parametrize("step", [0.1, 0.2, 0.21, 0.27, 0.33])
+def test_the_change_of_braking_never_leaves_the_trend_without_an_answer(step):
+    """Frames come unevenly: too few fresh ones would read as no braking, and the path would drop straight down."""
+    from scfm.landing import _Trend
+    trend, speed, rates = _Trend(), 150.0, []
+    for i in range(round(6 / step)):
+        speed -= (40 if i * step < 3 else 3) * step
+        rates.append((i * step, trend.feed(speed, i * step, DEFAULT_BRAKE)))
+    assert all(rate < -1 for t, rate in rates if t > 1), rates
+    assert rates[-1][1] == pytest.approx(-3, abs=.5)
 
 
 def test_a_small_wobble_of_the_speed_does_not_bend_the_path_ahead():
