@@ -831,6 +831,9 @@ the fallback.
   class name to file. A class not in it is tried again with its edition or livery suffixes stripped
   (`_Collector_*`, `_Exec_*`, `_FW_25`, `_TSG`, `_BIS295x`, `_Showdown`, `_Display`,
   `_CitizenCon2018`, `_Boarded_ShatteredBlade`, `_Pirate`, `_PU_AI_*`, `_Wikelo_*`); else `null`.
+  The case of the name does not matter. Ships without a hold are in `NO_CARGO` (user, 2026-12-26), their class names
+  checked against api.star-citizen.wiki and the file names of `StarCitizenWiki/scunpacked-data` (4.10.3-LIVE); not yet
+  against a 5.0 session. 24 drawings have no known class name (concept ships mostly): listed in `tests/test_ship_art.py`.
   Without a drawing: ARGO CSV Cargo, Drake Mule, Greycat UTV, Tumbril Cyclone.
 - **Serving:** `GET /static/ships/<slug>.svg`, only for slugs in the table, behind the Host check.
 - **Cockpit:** fetched once per slug; only the paths' `d` data is inlined, filled like the generic
@@ -999,8 +1002,8 @@ small projector built into the panel would show it.
   Seen in NAV too; not while the ship's power is off, when the screen is dark.
 - **Fallback:** no model, or an unreadable one: the outline, then the hull type, as before.
 - **Cost:** drawn on a 2D canvas 12 times a second, not at all while hidden. No library.
-- All 223 drawings have a model (user, 2026-12-26), from the branch `codex/c2-hercules-glb`. The app shows the 98 ships
-  that `scfm/ship_art.py` maps to a class name; the other 125 wait for their entry there, and the server does not serve them.
+- All 223 drawings have a model (user, 2026-12-26), from the branch `codex/c2-hercules-glb`. The app shows the 199
+  that `scfm/ship_art.py` maps to a class name; the other 24 wait for their entry there, and the server does not serve them.
 - **Hull A, B and C have two shapes** (user, 2026-12-23): one file with two scenes, `Retracted` (the default) and
   `Extended`, at the same scale, so the ship visibly grows. The view follows the telemetry field `transformation`:
   extended from DEPLOYED until RETRACTED. Not verified in game: that `transformation` is what these ships report for
