@@ -139,7 +139,7 @@ class DevTap:
     def recent(self, items: list, grep: str, limit: int) -> list[dict]:
         """The last `limit` matching records of `items`, oldest first. For a worker thread."""
         found: list[dict] = []
-        for item in sorted(items, key=lambda i: i[1], reverse=True):
+        for item in reversed(sorted(items, key=lambda i: i[1])):     # equal times keep their order
             record = self.record(item)
             if self.matches(record, grep):
                 found.append(record)

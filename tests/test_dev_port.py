@@ -204,6 +204,12 @@ def test_recent_refuses_bad_parameters(tmp_path, query):
     assert serve(tmp_path, body) == 400
 
 
+def test_recent_keeps_the_order_of_items_with_the_same_time():
+    tap = DevTap(Redactor(), clock=lambda: 5.0)          # Windows' clock moves in steps of about 15 ms
+    tap.gamelog(["first", "second", "third"])
+    assert [r["gamelog"] for r in tap.recent(tap.ring("gamelog"), "", 2)] == ["second", "third"]
+
+
 def test_rings_are_bounded():
     tap = DevTap(Redactor(), frames=3, lines=4, app=2)
     for i in range(10):
@@ -420,6 +426,6 @@ def test_replayed_lines_reach_the_tap():
 
 @pytest.mark.parametrize("page, mark", [("index.html", 'id="dev"'), ("cockpit.html", 'id="devmark"')])
 def test_both_pages_show_a_dev_mark_of_readable_size(page, mark):
-    html = (Path(__file__).parent.parent / "scfm" / "ui" / "static" / page).read_text()
+    html = (Path(__file__).parent.parent / "scfm" / "ui" / "static" / page).read_text(encoding="utf-8")
     [tag] = [line for line in html.splitlines() if mark in line]
     assert ">DEV<" in tag and "14px" in tag and "hidden" in tag

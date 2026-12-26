@@ -257,7 +257,7 @@ def test_mock_actions_never_leave_the_process():
 
 
 def test_status_page_labels_mock_telemetry():
-    assert "MOCK" in Path("scfm/ui/static/index.html").read_text()
+    assert "MOCK" in Path("scfm/ui/static/index.html").read_text(encoding="utf-8")
 
 
 def test_the_mock_descent_shows_the_guide_an_alarm_then_a_landing_on_speed(events):

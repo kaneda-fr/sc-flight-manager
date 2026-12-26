@@ -324,7 +324,7 @@ def test_core_replays_v2_recording_with_frames_and_missions(tmp_path):
         await core.on_report(report)
         for _ in range(100):
             await asyncio.sleep(0.01)
-            if hub.snapshot()["missions"]["active"]:
+            if frames and hub.snapshot()["missions"]["active"]:
                 break
         snap = hub.snapshot()
         await core.shutdown()

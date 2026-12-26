@@ -226,10 +226,15 @@ def test_retry_now_cuts_the_backoff_short_and_wakes_auth_wait():
 
         client = TelemetryClient(POOL, lambda m: None, lambda s: None, "127.0.0.1:1", sleep=sleep)
         task = asyncio.create_task(client.run())
-        await asyncio.sleep(0.5)
-        assert len(stops) == 1                        # sleeping in its backoff
+
+        async def backoffs(count):                    # Windows takes about 2 s to refuse a connection
+            async with asyncio.timeout(10):
+                while len(stops) < count:
+                    await asyncio.sleep(0.01)
+
+        await backoffs(1)                             # sleeping in its backoff
         client.retry_now()
-        await asyncio.sleep(0.5)
+        await backoffs(2)
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
         return stops
