@@ -999,8 +999,8 @@ small projector built into the panel would show it.
   Seen in NAV too; not while the ship's power is off, when the screen is dark.
 - **Fallback:** no model, or an unreadable one: the outline, then the hull type, as before.
 - **Cost:** drawn on a 2D canvas 12 times a second, not at all while hidden. No library.
-- The 98 ships the app knows have a model (at most 1,160 triangles), from the branch `codex/c2-hercules-glb`. That branch
-  has 125 more for ships no class name maps to yet; add them with the ship's entry in `scfm/ship_art.py`.
+- All 223 drawings have a model (user, 2026-12-26), from the branch `codex/c2-hercules-glb`. The app shows the 98 ships
+  that `scfm/ship_art.py` maps to a class name; the other 125 wait for their entry there, and the server does not serve them.
 - **Hull A, B and C have two shapes** (user, 2026-12-23): one file with two scenes, `Retracted` (the default) and
   `Extended`, at the same scale, so the ship visibly grows. The view follows the telemetry field `transformation`:
   extended from DEPLOYED until RETRACTED. Not verified in game: that `transformation` is what these ships report for

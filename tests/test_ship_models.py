@@ -1,7 +1,8 @@
 """The holo view's 3D models: every packaged file is drawable, and the checker catches bad ones."""
 import pytest
 
-from tools.check_ship_models import MODELS, problems, read_glb, write_glb
+from scfm.ship_art import SLUGS
+from tools.check_ship_models import DRAWINGS, MODELS, problems, read_glb, write_glb
 
 CUBE = [(x, y, z) for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)]
 FACES = [(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1),
@@ -17,6 +18,16 @@ def test_a_written_model_reads_back(tmp_path):
     write_glb(path, CUBE, FACES)
     _, vertices, triangles = read_glb(path.read_bytes())
     assert vertices == CUBE and triangles == FACES and problems(path) == []
+
+
+def test_a_model_may_wait_for_its_ship_to_be_mapped(tmp_path):
+    assert "anvl-odin" not in SLUGS                      # drawn, but no class name maps to it yet
+    write_glb(tmp_path / "anvl-odin.glb", CUBE, FACES)
+    assert problems(tmp_path / "anvl-odin.glb") == []
+
+
+def test_every_drawing_has_a_model():
+    assert {p.stem for p in MODELS.glob("*.glb")} == {p.stem for p in DRAWINGS.glob("*.svg")}
 
 
 @pytest.mark.parametrize("name, vertices, faces, word", [

@@ -4,7 +4,8 @@
   uv run python tools/check_ship_models.py FILE ...   these files
 
 Rules: original low-poly models drawn for this app (nothing from the game files), named like
-the drawing in static/ships; nose towards +Z, up +Y; centred, longest side 1; geometry only.
+the drawing in static/ships (a model may wait for its ship's entry in scfm/ship_art.py);
+nose towards +Z, up +Y; centred, longest side 1; geometry only.
 A ship that extends has two scenes at one scale: `Retracted`, the default, then `Extended`.
 The nose direction and the likeness cannot be checked here: look at the result."""
 from __future__ import annotations
@@ -20,6 +21,7 @@ sys.path.insert(0, str(ROOT))
 from scfm.ship_art import SLUGS  # noqa: E402
 
 MODELS = ROOT / "scfm" / "ui" / "static" / "ships3d"
+DRAWINGS = MODELS.parent / "ships"
 MAX_BYTES, MAX_TRIANGLES, TOLERANCE = 100_000, 2_000, 0.02
 SHAPES = ("Retracted", "Extended")            # scene names, also read by cockpit.html
 _SCALARS = {5121: "B", 5123: "H", 5125: "I", 5126: "f"}
@@ -102,7 +104,7 @@ def read_glb(data: bytes, scene: str | None = None) -> tuple[dict, list[tuple], 
 
 def problems(path: Path) -> list[str]:
     data = path.read_bytes()
-    out = [] if path.suffix == ".glb" and path.stem in SLUGS else ["no ship uses this name"]
+    out = [] if path.suffix == ".glb" and (DRAWINGS / f"{path.stem}.svg").is_file() else ["no drawing has this name"]
     if len(data) > MAX_BYTES:
         out.append(f"{len(data)} bytes, at most {MAX_BYTES}")
     try:
@@ -136,7 +138,7 @@ def main(argv: list[str]) -> int:
         found = problems(path)
         bad += bool(found)
         print(f"{path.name}: {'; '.join(found) or 'ok'}")
-    print(f"{len(files) - bad} of {len(files)} ok; {len(SLUGS)} ships can have a model")
+    print(f"{len(files) - bad} of {len(files)} ok; the app can show {len(SLUGS)} ships")
     return 1 if bad else 0
 
 
