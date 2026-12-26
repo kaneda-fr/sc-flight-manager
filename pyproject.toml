@@ -3,6 +3,8 @@ name = "sc-flight-manager"
 version = "0.1.0"
 description = "Star Citizen telemetry -> VKB SEM LEDs, with job-aware controls"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "protobuf>=5.28",   # runtime schema loading (DescriptorPool, GetMessageClass)
     "hidapi>=0.14",     # VKB HID feature reports

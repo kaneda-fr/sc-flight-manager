@@ -250,3 +250,11 @@ docs/plans/    design doc (source of truth for behaviour and hardware facts)
 ## Contributing
 
 Read [AGENTS.md](AGENTS.md) first; it holds the project rules for people and coding agents.
+
+## Licence
+
+[MIT](LICENSE) for this project's own code, drawings and 3D models. The libraries shipped in the Windows
+download keep their own licences, included with it.
+
+SC Flight Manager is an unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games or VKB.
+Star Citizen, its ship names and ship designs belong to their owners; this licence gives no rights to them.
