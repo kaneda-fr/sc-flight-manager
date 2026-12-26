@@ -18,7 +18,11 @@ dependencies = [
 scfm = "scfm.app:main"
 
 [dependency-groups]
-dev = ["pytest>=8.3", "hypothesis>=6.112"]
+dev = [
+    "pytest>=8.3",
+    "hypothesis>=6.112",
+    "pyinstaller>=6.16",
+]
 
 [build-system]
 requires = ["hatchling"]

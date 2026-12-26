@@ -21,6 +21,18 @@ from collections.abc import Callable
 _CTRL_C, _CTRL_BREAK, _CTRL_CLOSE = 0, 1, 2
 _CLOSE_GRACE = 4.5          # s; Windows allows about 5 before it kills us
 _keep = []                  # the ctypes callback must outlive this module's caller
+MUTEX = "SCFlightManager"   # also AppMutex in packaging/scfm.iss
+
+
+def mark_running(platform: str = sys.platform, kernel32=None) -> None:
+    """Hold a named mutex until the process ends: the installer then asks the user to quit the
+    app before it replaces or removes files, so the LEDs are turned off properly."""
+    if platform != "win32":
+        return
+    if kernel32 is None:
+        import ctypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW(None, False, MUTEX)      # the handle is never closed on purpose
 
 
 def install(request_quit: Callable[[], None], finished: threading.Event) -> None:

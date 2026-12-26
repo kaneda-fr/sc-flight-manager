@@ -1,0 +1,57 @@
+# Tests on Windows, then two downloads: the SCFM folder (zip) and the one-file installer.
+name: Windows
+
+on:
+  push:
+    branches: [main, "feat/windows-*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: uv run pytest -q
+      - name: Build the folder
+        run: uv run pyinstaller --noconfirm packaging/scfm.spec
+      - name: Try the folder
+        run: uv run python tools/smoke_package.py
+      - name: Build the installer
+        run: |
+          $version = uv version --short
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" packaging\scfm.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Try the installer
+        run: uv run python tools/smoke_package.py --setup dist/SCFM-Setup.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SCFM-windows
+          path: dist/scfm
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/SCFM-Setup.exe
+          archive: false
+          if-no-files-found: error
+      - name: Keep the installer log of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: setup-log
+          path: dist/setup.log
+          if-no-files-found: ignore

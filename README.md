@@ -29,7 +29,17 @@ Three rules follow from that:
 
 ## Setup (Windows)
 
-Install [uv](https://docs.astral.sh/uv/), then in this folder:
+**Without Python:** each run of the [Windows workflow](https://github.com/kaneda-fr/sc-flight-manager/actions/workflows/windows.yml)
+offers two downloads (signed in to GitHub):
+
+- `SCFM-Setup.exe` installs for your account only, without administrator rights. A newer version replaces the old
+  one; quit SCFM first. Uninstalling keeps your settings, trade journal and recordings unless you say otherwise.
+- `SCFM-windows.zip` needs no installation: extract it and start `scfm.exe`. `scfm-console.exe` is the same app
+  with its messages visible, for `--headless`, `--dev` and troubleshooting.
+
+Neither is signed: SmartScreen warns the first time, and **Smart App Control, when it is on, blocks them**.
+
+**From the source:** install [uv](https://docs.astral.sh/uv/), then in this folder:
 
 ```
 uv sync

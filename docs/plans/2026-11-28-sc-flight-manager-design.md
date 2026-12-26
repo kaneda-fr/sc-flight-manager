@@ -717,6 +717,17 @@ Why WebView2 inside a native window rather than native widgets:
 - WebView2 ships with Windows 11, so the packaged `.exe` (PyInstaller) has no runtime to
   install there.
 
+**Packaging** (user, 2026-12-26). `.github/workflows/windows.yml` runs the tests on Windows, then builds:
+
+- `packaging/scfm.spec`, PyInstaller, one folder rather than one file (which unpacks at every start and draws more
+  antivirus false positives). `scfm.exe` has no console; `scfm-console.exe` shares its files and prints.
+- `packaging/scfm.iss`, Inno Setup, one-file per-user installer. Program in `%LOCALAPPDATA%\Programs\SC Flight Manager`,
+  user data in `%LOCALAPPDATA%\scfm`. "Start with Windows" is off by default. It downloads Microsoft's WebView2
+  installer only when the runtime is missing.
+- The app holds the mutex `SCFlightManager`, so the installer asks the user to quit it: killing it would leave LEDs lit.
+- `tools/smoke_package.py` tries both in mock mode, then installs, updates and uninstalls. Not covered: the game, VKB
+  devices, the Xeneon. Not signed: SmartScreen warns and Smart App Control blocks.
+
 **Threading** (verified in `pywebview`'s docs): `webview.start()` must own the **main
 thread** and blocks. The app's `asyncio` loop — telemetry, HID, policy, the page's SSE feed —
 runs on a background thread, passed in via `event_loop=`. UI calls from the loop are

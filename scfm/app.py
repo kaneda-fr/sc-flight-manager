@@ -102,6 +102,7 @@ def main(argv=None) -> None:
     p.add_argument("--record-limit-gb", type=float, default=5.0, metavar="N")
     p.add_argument("--cache", type=Path, default=default_cache_dir())
     args = p.parse_args(argv)
+    console.mark_running()
     if not args.replay_speed > 0:
         p.error("--replay-speed must be greater than 0")
     if not 0 < args.record_limit_gb < float("inf"):
