@@ -35,7 +35,7 @@
      Its own height puts the tops of the holo, middle and HAUL screens on one line */
   #screen:has(> #view-ship:not([hidden])) > #rail { position:absolute; left:516px; top:8px; width:1106px; height:73px; }
   #view-ship > :is(.col, .mod:nth-child(3)) { margin-top:81px; } #view-ship .holoscr { margin-top:2px; }
-  #stage.dim .view .mod, #stage.dim #rail .scr > :not(.lamp-link) { filter:grayscale(1) brightness(.5); }
+  #stage.dim .view .mod, #stage.dim #rail .scr > * { filter:grayscale(1) brightness(.5); }
   #stage.dim .view .mod .mod { filter:none; }                              /* a screen set in a plate is dimmed with it, once */
   #stage.dim .view button:not(.keep) { pointer-events:none; }
   #stage.dim .view input { pointer-events:none; }
@@ -49,10 +49,10 @@
          clip-path:polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px); }
   .mod.v .scr { background:linear-gradient(180deg, #171230, #0B0918); box-shadow:inset 0 0 0 1px #33285A; }
   /* what never moves is metal: switches, gauges and lamps are mounted on a brushed plate */
-  .mod:not(.screen):not(#rail) > .scr { background:repeating-linear-gradient(90deg, #FFFFFF06 0 1px, #0000 1px 3px), linear-gradient(170deg, #2B3136, #1B2024 55%, #14181B); box-shadow:inset 0 0 0 1px #0A0D0F, inset 0 2px 0 #FFFFFF12; }
-  .mod:not(.screen):not(#rail) > .scr > .mh { border-bottom-color:#0B0E10; box-shadow:0 1px 0 #FFFFFF14; }
-  .mod:not(.screen):not(#rail) > .scr > .mh h2 { color:#C9D3D8; text-shadow:0 -1px 0 #000; }
-  .mod:not(.screen, .hp):not(#rail) .lbl { color:#A9B6BD; }
+  .mod:not(.screen) > .scr { background:repeating-linear-gradient(90deg, #FFFFFF06 0 1px, #0000 1px 3px), linear-gradient(170deg, #2B3136, #1B2024 55%, #14181B); box-shadow:inset 0 0 0 1px #0A0D0F, inset 0 2px 0 #FFFFFF12; }
+  .mod:not(.screen) > .scr > .mh { border-bottom-color:#0B0E10; box-shadow:0 1px 0 #FFFFFF14; }
+  .mod:not(.screen) > .scr > .mh h2 { color:#C9D3D8; text-shadow:0 -1px 0 #000; }
+  .mod:not(.screen, .hp) .lbl { color:#A9B6BD; }
   /* what is drawn is a screen: a thick screwed frame, the panel sunk behind its glass */
   .mod.screen { padding:13px; gap:9px; clip-path:none; border-radius:16px; background:repeating-linear-gradient(90deg, #FFFFFF05 0 1px, #0000 1px 3px), linear-gradient(170deg, #424A50, #2A3035 35%, #20262A 75%, #2B3237);
          box-shadow:inset 0 1px 0 #8A949A, inset 1px 0 0 #59626833, inset 0 -1px 0 #0009, inset 0 -2px 0 #59626855, 0 0 0 1px #050607, 0 2px 4px #000; }
@@ -173,8 +173,8 @@
   @keyframes blink { 50% { opacity:.3; } }
 
   /* ---------- top rail ---------- */
-  #rail { height:58px; }
-  #rail .scr { flex-direction:row; align-items:center; gap:18px; padding:4px 18px; }
+  #rail { flex:none; height:58px; display:flex; gap:8px; } #rail > .screen { flex:1; }      /* the screen, framed like the others, then the LIVE lamp on its own plate */
+  #rail > .screen > .scr { flex-direction:row; align-items:center; gap:18px; padding:0 15px; }
   #rail h1 { margin:0; font-size:20px; font-weight:600; letter-spacing:.2em; color:var(--cyan); white-space:nowrap; max-width:720px; overflow:hidden; text-overflow:ellipsis; }
   #rail .div { width:1px; height:28px; background:var(--line); flex:none; }
   .crumbs { flex:1; min-width:0; display:flex; align-items:center; gap:10px; font-size:18px; color:#A9CFD8; white-space:nowrap; overflow:hidden; }
@@ -183,7 +183,7 @@
   .crumbs .svcs { flex:none; margin:0 8px; padding:6px 0; }          /* room for the "?" badge */
   .crumbs .arm { color:var(--green); font-weight:600; letter-spacing:.1em; }
   #rail .pill.state { margin-left:0; font-size:16px; color:var(--cyan); }
-  .lamp-link { margin:0 4px 0 auto; flex:none; } .lamp-link .lamp { width:92px; height:34px; }
+  .lamp-link { margin:auto 8px; } .lamp-link .lamp { width:92px; height:38px; }
 
   /* ---------- module 1: shields, hull, fuel ---------- */
   /* the holo view and its figures are one screen, set in the metal plate */
@@ -700,7 +700,7 @@
   #stage.booting .view .mod.screen, #stage.booting .view .mod:is(:has(.holoscr), .hp) { filter:none; }
   #stage.booting.dim:not(.test) .mod:is(:has(.holoscr), .hp) > .scr > :not(.holoscr, .mod) { filter:grayscale(1) brightness(.5); }
   /* power-on self-test: every lamp and key lights up, as on a dashboard. The state under it stays the real one. */
-  #stage.test .view .mod, #stage.test #rail .scr > :not(.lamp-link) { filter:none; } #stage.test #banner { visibility:hidden; }
+  #stage.test .view .mod, #stage.test #rail .scr > * { filter:none; } #stage.test #banner { visibility:hidden; }
   #stage.test button { pointer-events:none; }                              /* what the keys show is not their state */
   #stage.test .view :is(.mod.screen > .scr, .holoscr > .shields) { background:#030506; transition:none; }      /* the screens come on after it */
   #stage.test .view :is(.mod.screen > .scr, .holoscr > .shields) > * { visibility:hidden; opacity:0; animation:none; transition:none; }
@@ -729,7 +729,7 @@
   <i class="screw" style="left:640px;top:705px"></i><i class="screw" style="left:1908px;top:705px"></i>
   <i class="notch" style="left:0"></i><i class="notch" style="right:0"></i>
   <div id="screen">
-    <section id="rail" class="mod"><div class="scr"></div></section>
+    <section id="rail"><div class="mod screen"><i class="screws"></i><div class="scr"></div></div><div class="mod"></div></section>
     <div id="view-ship" class="view"></div>
     <div id="view-foot" class="view" hidden></div>
     <div id="details" class="view" hidden></div>
@@ -1545,7 +1545,7 @@ const R = {};
 (function buildRail() {
   R.ship = el("h1"); R.state = el("span", "pill state");
   R.crumbs = el("div", "crumbs"); R.link = el("div", "ann lamp-link"); R.live = el("div", "lamp"); R.live.append(el("b", null, "LIVE")); R.link.append(R.live); R.link.setAttribute("role", "status");
-  $("rail").firstElementChild.append(R.ship, R.state, el("span", "div"), R.crumbs, R.link);
+  $("rail").querySelector(".scr").append(R.ship, R.state, el("span", "div"), R.crumbs); $("rail").lastElementChild.append(R.link);
 })();
 function paintRail(v, ship, link, linkTitle) {       // link: live, wait or lost
   const ok = link === "live";

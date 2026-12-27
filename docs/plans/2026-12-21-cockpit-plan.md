@@ -1125,7 +1125,7 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
     the app's own checks, FLIGHT DATA a long, quick list of flight systems that fills it, QUANTUM TRAVEL its own two,
     HAUL and MISSION the ship's computer. The other screens on foot only wait for the link. A screen that will be dark (QT in SCM) starts up too.
   - On the holo view the states are real: telemetry schema, Game.log, VKB devices found, live link. The other OK are decor.
-- **LIVE lamp** in the top bar (user, 2026-12-24), lit like the alarm lamps, its name never changes: green = live; amber,
+- **LIVE lamp** on its own metal plate at the right of the top screen, which is shorter for it and has the same screwed frame as the other screens (user, 2026-12-27; in the bar since 2026-12-24), lit like the alarm lamps, its name never changes: green = live; amber,
   flashing = waiting for the game or starting up; red = offline, the page lost the app. The panels then keep
   their last content, dimmed. "Passphrase required" keeps the banner in the middle, because it asks for an action.
 

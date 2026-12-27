@@ -678,3 +678,9 @@ def test_a_page_gets_fewer_updates_than_the_game_sends_and_always_the_last(query
             return seen
     seen = asyncio.run(body())
     assert seen[-1] == 24 and 2 <= len(seen) <= most + 2
+
+
+def test_the_live_lamp_is_on_the_metal_beside_the_top_screen():
+    page = (Path(__file__).parents[1] / "scfm/ui/static/cockpit.html").read_text(encoding="utf-8")
+    assert '$("rail").lastElementChild.append(R.link);' in page and "R.crumbs, R.link" not in page
+    assert '<section id="rail"><div class="mod screen"><i class="screws"></i><div class="scr"></div></div><div class="mod"></div></section>' in page
