@@ -253,6 +253,33 @@ docs/plans/    design doc (source of truth for behaviour and hardware facts)
 
 Read [AGENTS.md](AGENTS.md) first; it holds the project rules for people and coding agents.
 
+## Code signing policy
+
+**Releases are not signed today.** We plan to apply to the SignPath Foundation, which signs open-source projects for
+free. If the project is accepted, this section will say: "Free code signing provided by
+[SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)".
+
+- **What gets signed:** only the Windows files that GitHub Actions builds from this repository's source.
+- **Roles:** [kaneda-fr](https://github.com/kaneda-fr) is the only author, reviewer and approver. Changes from anyone
+  else are reviewed before they are merged, and each release is approved by hand before it is signed.
+
+### Privacy
+
+SCFM has no account, no advertising and no usage statistics. It never sends your player name, your wallet or your
+recordings over the internet: settings, trade journal and recordings stay in `%LOCALAPPDATA%\scfm` on your PC.
+
+It uses the internet for two things:
+
+- **[UEX](https://uexcorp.space) (`api.uexcorp.uk`)**, a community service, for prices, places and distances. SCFM asks
+  it by itself when you are at a trading station, have contracts to deliver or use the trading loop. UEX receives
+  your IP address, as any website does, and the numbers of the in-game stations whose distance is needed.
+- **Microsoft**, only during installation and only when the WebView2 Runtime is missing: the installer downloads it.
+  That component shows SCFM's windows and follows
+  [Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement).
+
+[Dev mode](#dev-mode-read-the-app-from-another-machine) is off unless you start SCFM with `--dev`. It then lets
+another machine on your private network read the app's data, with a token.
+
 ## Licence
 
 [MIT](LICENSE) for this project's own code, drawings and 3D models. The libraries shipped in the Windows
