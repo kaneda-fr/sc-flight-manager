@@ -171,8 +171,8 @@ also at `http://127.0.0.1:<port>/cockpit` in any browser (the port is printed wi
 `--headless`).
 
 Buttons send the game actions listed above, only when pressed, and only when the game lists
-them; highlights come from telemetry, never from the press. The pywebview window placement
-is untested off Windows.
+them; highlights come from telemetry, never from the press. On Windows the window is then
+fitted to the whole display (`scfm/ui/fill_screen.py`).
 
 ### Cargo and missions
 

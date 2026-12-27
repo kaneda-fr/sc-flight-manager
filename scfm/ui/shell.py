@@ -138,6 +138,9 @@ class Shell:
             self._cockpit_window = None   # the tray item can open it again
 
         win.events.closed += on_closed
+        if sys.platform == "win32":     # macOS uses its native fullscreen instead
+            from scfm.ui import fill_screen
+            threading.Thread(target=fill_screen.fill_screen, args=(win,), name="scfm-fit", daemon=True).start()
 
     def _on_main_closing(self) -> bool:
         """The main window's close button (and, on macOS, app quit). False vetoes."""

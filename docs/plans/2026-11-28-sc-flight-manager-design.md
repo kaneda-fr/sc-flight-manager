@@ -699,6 +699,11 @@ clashes with `pywebview` owning the main thread), so closing the main window qui
 and `--minimized` is ignored. The cockpit opens in native fullscreen on the Xeneon's own
 screen, because macOS keeps a normal window below that screen's menu bar.
 
+**Windows: covering the Xeneon.** pywebview sizes a window with its border and then removes the
+border, which leaves it about 16 × 39 pixels too small (seen on the user's Xeneon, 2026-12-27). Once
+shown, the cockpit window is placed over the display's exact bounds, without taking the focus
+(`scfm/ui/fill_screen.py`). A test opens a real window on the Windows CI machine.
+
 **Mock mode.** The game never runs on a Mac, so on macOS the app starts in mock mode unless
 `--replay`, `--exe` or `--no-mock` is given (`--mock` forces it on any OS). Each launch
 `scfm/mock/scenario.py` writes a synthetic version 2 recording to

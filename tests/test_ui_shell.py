@@ -1,5 +1,6 @@
 """Shell logic with a fake `webview` module; the real GUI is not exercised."""
 import sys
+import threading
 from types import SimpleNamespace as NS
 
 import pytest
@@ -154,3 +155,16 @@ def test_windows_cockpit_has_no_screen_or_fullscreen(webview, monkeypatch):
     kw = webview.windows[0].kwargs
     assert "screen" not in kw and "fullscreen" not in kw
     assert (kw["x"], kw["y"]) == (1728, 0)
+
+
+@pytest.mark.parametrize("platform, times", [("win32", 1), ("darwin", 0)])
+def test_the_cockpit_is_fitted_to_its_screen_on_windows(webview, monkeypatch, platform, times):
+    fitted = []
+    monkeypatch.setattr(sys, "platform", platform)
+    monkeypatch.setattr("scfm.ui.fill_screen.fill_screen", fitted.append)
+    shell(cockpit_spec=SPEC).open_cockpit()
+    cockpit = webview.windows[0]
+    for thread in threading.enumerate():
+        if thread.name == "scfm-fit":
+            thread.join(5)
+    assert fitted == [cockpit] * times
