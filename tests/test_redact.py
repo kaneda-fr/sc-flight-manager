@@ -135,3 +135,38 @@ def test_a_placeholder_sent_as_the_player_name_does_not_blank_the_apps_own_state
     assert out["quantum"]["status"] == status and out["cockpit"]["values"]["player_name"] == "-"
     data = r.frame({"actor": {"state": {"player_name": word}}}, SimpleNamespace(fields_by_name={}))
     assert data["actor"]["state"]["player_name"] == "-"
+
+
+T = "<2026-12-27T14:46:15.832Z> [Notice] "
+
+
+@pytest.mark.parametrize("line", [
+    "<Player entered carriage> [TRANSPORT] Player Vex_Ro-7[204938475610] entered this carriage, which is NOT authoritative",
+    "<Player exited carriage> [TRANSPORT] Player Vex_Ro-7[204938475610] left this carriage, which is NOT authoritative",
+    "<OnInstancedJourneyBegin> [Instancing][CEntityComponentInstanceBroker::OnInstancedJourneyBegin] Player "
+    "Vex_Ro-7[204938475610] clearing both instances [Team_CGP5]",
+    "<Trying to QT when not in Idle> Error: Location: CSCItemQuantumDrive::PrepForQT, User: Vex_Ro-7, Client: -, "
+    "Current State: 10",
+    "<Vehicle Destroyed> Vehicle 'ARGO_MPUV_1' [1] class 'ARGO_MPUV' (owner player [-], driver [0]) destroyed: reason "
+    "[Collision] level [0] -> [2] flags [4066] killer 'Vex_Ro-7' [-] authority [0]",
+    "<CEntity::OnOwnerRemoved - unblock removal> Moving zone hosted child id = 12 name = Vex_Ro-7 to unblock removal "
+    "of parent id = 13 name = Vex_Ro-7 into zone host id = 14 name = levski_v2_middeck [Team_EntitySystemTech]",
+    "<FatalCollision> Fatal Collision occured for vehicle CRUS_Intrepid_1 [Part: body] after hitting entity: Vex_Ro-7 "
+    "[Zone: levski - State: ]. Collider [Id: 12, Name: Vex_Ro-7, PhysType: 4]",
+    "CPhysicalProxy::OnPhysicsPostStep is trying to set position in the grid (null) that's different from the grid of the "
+    "current Zone (ObjectContainer-shop) the Entity is in: Vex_Ro-7\t(manual grid transitions disabled)",
+])
+def test_the_names_of_other_players_are_masked_where_they_stand(line):
+    redactor = Redactor()
+    out = redactor.text(T + line)
+    assert "Vex_Ro-7" not in out and "204938475610" not in out
+    assert out.startswith(T + line[:12])                # the rest of the line stays readable
+    # not remembered: a stranger may be called like an ordinary word
+    assert redactor.text("Vex_Ro-7 stays") == "Vex_Ro-7 stays"
+
+
+def test_a_masked_line_stays_as_it_is():
+    line = T + "<Player entered carriage> [TRANSPORT] Player -[-] entered this carriage"
+    assert Redactor().text(line) == line
+    line = T + "<Player Selected Quantum Target - Local> Player has selected point 9 as their destination"
+    assert Redactor().text(line) == line

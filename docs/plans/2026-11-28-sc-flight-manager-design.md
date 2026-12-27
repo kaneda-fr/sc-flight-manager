@@ -829,9 +829,11 @@ one file with the same limit and prunes nothing.
 `ActorState.player_name` becomes "-"; handles, ids and IP addresses are cut from the known Game.log
 forms. Handles and ids are remembered, in memory only, and cut wherever they appear again as a whole
 word. Windows user names in paths and the names in quantum-travel and landing-area texts are cut in
-place but not remembered: they may be another player's or an ordinary word. **Limits:** a value is only removed after a line or frame has revealed it, and names of
-other players can still appear in free text (chat, notifications). The Game.log forms come from a
-public catalogue and are not yet checked against a real log.
+place but not remembered: they may be another player's or an ordinary word. So are the names of other
+players in the line forms that hold one (lifts and instances, `User:`, `killer`, hosted children,
+collisions), found in real logs of 2026-12-27: recordings made before this still hold them.
+**Limits:** a value is only removed after a line or frame has revealed it, and names of other players
+can still appear in free text (chat, notifications) and in line forms not met yet.
 
 **Dev port** (dev mode; `--dev-port`, default 9242): a second aiohttp app and listener on the home
 network, for reading the app from another machine. GET only, and it is given no action, passphrase

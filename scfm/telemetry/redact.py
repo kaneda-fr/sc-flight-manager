@@ -2,8 +2,9 @@
 
 Handles and ids are recognised in the forms Game.log writes them, remembered, and then
 removed wherever they appear again. What was learned lives in memory only: it is never
-logged, stored or published. Limit: names of OTHER players can still appear in free text
-(chat, notifications), because nothing marks them as names.
+logged, stored or published. The names of other players are masked in the line forms known to
+hold one. Limit: they can still appear in free text (chat, notifications) and in forms not met
+yet, because nothing marks them as names.
 """
 from __future__ import annotations
 
@@ -36,10 +37,21 @@ _SLOTS = tuple(re.compile(p, re.IGNORECASE) for p in (
     r'(?P<v>[^\s"\[\]:>]+)(?= has started to QT to your current location)',
     r"(?<=LandingArea: )(?P<v>[^\s']+)(?='s\b)",
     r"(?<=[\\/]Users[\\/])(?P<v>[^\\/\r\n]+)(?=[\\/])",
+    # other players, as the game names them near the player
+    r"\bPlayer (?P<v>[\w-]+)(?=\[[\d-]+\])",                # "Player name[id] entered this carriage"
+    r"\bPlayer (?:[\w-]+)\[(?P<v>\d+)\]",
+    r"\bUser: (?P<v>[^\s,]+)(?=,)",
+    r"\bkiller '(?P<v>[^']*)'",
+    r"\bhosted child id = \S+ name = (?P<v>\S+)",
+    r"\bof parent id = \S+ name = (?P<v>\S+)",
+    r"\bafter hitting entity: (?P<v>[^\s\[]+)",
+    r"\bCollider \[Id: \S+ Name: (?P<v>[^,\]]+)",
+    r"\bthe Entity is in: (?P<v>\S+)",
 ))
 # a line without any of these cannot match a form: most lines stop here
 _HINTS = ("player", "handle", "nickname", "login", "account", "geid", "username", " - name ",
-          "leader[", "has started to qt", "calibration started by", "landingarea:", "users")
+          "leader[", "has started to qt", "calibration started by", "landingarea:", "users", "user: ",
+          "killer", "hosted child", "hitting entity", "the entity is in")
 _OCTET = r"(?:25[0-5]|2[0-4]\d|1?\d?\d)"
 _IPV4 = re.compile(rf"(?<![\d.])(?:{_OCTET}\.){{3}}{_OCTET}(?!\d|\.\d)")
 _IPV6 = re.compile(r"(?<![\w:.])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?![\w:])")
