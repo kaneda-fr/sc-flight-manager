@@ -48,7 +48,9 @@ def _dot(level: str):
 class Shell:
     def __init__(self, url: str, on_reprobe: Callable[[], None], start_hidden: bool = False,
                  cockpit_url: str | None = None, cockpit_spec=None,
-                 tray: bool | None = None) -> None:
+                 tray: bool | None = None,
+                 on_cockpit: Callable[[bool], None] = lambda _open: None) -> None:
+        self._on_cockpit = on_cockpit   # the cockpit window is shown (True) or gone; from any thread
         self._tray = use_tray(sys.platform) if tray is None else tray
         self._started = False           # webview.start() is running: windows can be added
         self.url, self._on_reprobe, self._start_hidden = url, on_reprobe, start_hidden
@@ -136,8 +138,10 @@ class Shell:
 
         def on_closed():
             self._cockpit_window = None   # the tray item can open it again
+            self._on_cockpit(False)
 
         win.events.closed += on_closed
+        win.events.shown += lambda: self._on_cockpit(True)
         if sys.platform == "win32":     # macOS uses its native fullscreen instead
             from scfm.ui import fill_screen
             threading.Thread(target=fill_screen.fill_screen, args=(win,), name="scfm-fit", daemon=True).start()

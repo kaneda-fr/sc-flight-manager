@@ -42,6 +42,7 @@ from pathlib import Path
 from scfm.core import Core, ReplayClient
 from scfm.dev.mode import DevMode, DevUnavailable
 from scfm.dev.server import PORT as DEV_PORT
+from scfm.display.control import XeneonControl
 from scfm.haul_route import UEX_OFF, RouteUnavailable, UexDistances
 from scfm.mock import scenario, trading
 from scfm.mock.actions import MockActions
@@ -184,9 +185,11 @@ def main(argv=None) -> None:
                      static_report=static_report)
 
     loop = asyncio.new_event_loop()
+    xeneon = XeneonControl(hub, args.cache / "xeneon.json")
     threading.Thread(target=loop.run_forever, name="scfm-core", daemon=True).start()
 
     async def start() -> int:
+        await xeneon.load()
         _runner, port = await serve(hub, args.port, on_page=core.set_page,
                                   on_identify=core.identify, on_ledmap=core.set_led_id,
                                   on_passphrase=core.set_passphrase,
@@ -196,7 +199,7 @@ def main(argv=None) -> None:
                                   on_missions_reset=core.reset_missions,
                                   trade_path=state_dir / "trade.json",
                                   trade_log=trade_log,
-                                  uex_path=uex_path, dev=dev)
+                                  uex_path=uex_path, dev=dev, xeneon=xeneon)
         if args.dev:                # before the first frame: its rings miss nothing
             await start_dev()
         loop.create_task(core.load_state())
@@ -204,6 +207,7 @@ def main(argv=None) -> None:
         loop.create_task(core.run_missions())
         loop.create_task(trade_log.run(hub))
         loop.create_task(sup.run_forever())
+        loop.create_task(xeneon.run())
         return port
 
     async def start_dev() -> None:
@@ -245,7 +249,8 @@ def main(argv=None) -> None:
         cockpit_spec = plan_cockpit_window(find_xeneon(list_displays()))
         shell = Shell(url, on_reprobe=lambda: loop.call_soon_threadsafe(sup.request_reprobe),
                       start_hidden=args.minimized, cockpit_url=url + "cockpit",
-                      cockpit_spec=cockpit_spec, tray=use_tray(sys.platform))
+                      cockpit_spec=cockpit_spec, tray=use_tray(sys.platform),
+                      on_cockpit=lambda is_open: asyncio.run_coroutine_threadsafe(xeneon.cockpit(is_open), loop))
         if stop.is_set():
             return
         shell.run()
@@ -255,6 +260,10 @@ def main(argv=None) -> None:
             asyncio.run_coroutine_threadsafe(core.shutdown(), loop).result(timeout=4)
         except Exception as e:  # noqa: BLE001 - exiting anyway; say why the LEDs may stay lit
             print(f"SC Flight Manager: clean shutdown failed: {e!r}", flush=True)
+        try:                        # iCUE's widgets back, if they were left for the cockpit
+            asyncio.run_coroutine_threadsafe(xeneon.cockpit(False), loop).result(timeout=3)
+        except Exception as e:  # noqa: BLE001 - exiting anyway
+            print(f"SC Flight Manager: iCUE was not switched back: {e!r}", flush=True)
         finished.set()
 
 if __name__ == "__main__":

@@ -62,7 +62,10 @@
   #detail .msg { color:var(--warn); margin-top:6px; }
   .switch { display:inline-flex; align-items:center; gap:10px; min-height:32px; margin-bottom:6px; cursor:pointer; }
   .switch input { width:18px; height:18px; margin:0; accent-color:var(--ok); }
-  #uex-note, #dev-note { max-width:70ch; font-size:14px; margin:0; }
+  .line { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:10px; min-height:40px; font-size:14px; } .line label { min-width:76px; } .line input { flex:1; min-width:140px; accent-color:var(--ok); } .line output { min-width:44px; text-align:right; }
+  .line :is(select, button) { font:inherit; min-height:32px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 10px; } .line button { cursor:pointer; } .line button:disabled { opacity:.5; cursor:default; }
+  #screen-message { font-size:14px; margin:8px 0 0; color:var(--warn); }
+  #uex-note, #dev-note, #icue-note { max-width:70ch; font-size:14px; margin:0; }
   #uex-message, #dev-message { font-size:14px; margin:8px 0 0; color:var(--warn); }
   #dev-show, #dev-copy { margin:12px 8px 0 0; min-height:32px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 12px; font:inherit; cursor:pointer; }
   #dev-connection { font-size:14px; margin:12px 0 0; } #dev-connection dd { font-size:16px; font-family:ui-monospace,Consolas,monospace; overflow-wrap:anywhere; } #dev-token { user-select:all; }
@@ -135,6 +138,17 @@
         </form>
       </details>
     </section>
+    <section id="screen" aria-labelledby="screen-title" hidden>
+      <h2 id="screen-title">Xeneon Edge screen</h2>
+      <div class="line"><label for="backlight">Backlight</label><input id="backlight" type="range" min="0" max="100" step="5"><output id="backlight-value" for="backlight"></output></div>
+      <p class="hint" id="backlight-none" hidden>This screen does not let Windows set its backlight: use iCUE.</p>
+      <div class="line"><label for="icue-key">iCUE key</label><select id="icue-key" aria-describedby="icue-note"></select></div>
+      <div class="line"><button id="icue-switch" type="button">Switch now</button> <button id="icue-teach" type="button">Press it in 5 s</button></div>
+      <p class="hint" id="icue-note">Leaves iCUE's widgets when the cockpit opens, and brings them back when it closes. Once: choose a key here,
+        press “Press it in 5 s”, then click the Switch Display Mode field in iCUE (Xeneon Edge, Screen Setup) and wait.
+        F13 to F24 are best: the game does not use them.</p>
+      <p class="hint" id="screen-message" role="status" hidden></p>
+    </section>
     <section aria-labelledby="online-title">
       <h2 id="online-title">Online data</h2>
       <label class="switch"><input id="uex" type="checkbox" disabled aria-describedby="uex-note"> Use UEX</label>
@@ -186,6 +200,7 @@ async function post(url, body) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
                                body: JSON.stringify(body) });
   if (!r.ok) throw new Error((await r.text()) || r.statusText);
+  return r.json();
 }
 async function act(url, body, what) {
   try { await post(url, body); message = ""; }
@@ -303,6 +318,32 @@ document.getElementById("auth-form").onsubmit = async ev => {
   } catch (e) { note.textContent = `Connection setup failed: ${e.message}`; }
   finally { button.disabled = false; }
 };
+const light = document.getElementById("backlight"), lightValue = document.getElementById("backlight-value"),
+      icueKey = document.getElementById("icue-key"), icueSwitch = document.getElementById("icue-switch"), icueTeach = document.getElementById("icue-teach");
+let screenBusy = false, screenNote = "", lightHeld = false;       // lightHeld: the slider is under the finger, or its value on its way
+function renderScreen(x) {
+  document.getElementById("screen").hidden = !(x && x.present);
+  if (!x || !x.present) return;
+  const none = x.backlight == null;
+  document.getElementById("backlight-none").hidden = !none; light.disabled = none;
+  if (!lightHeld) { light.value = none ? 0 : x.backlight; lightValue.textContent = none ? "—" : `${x.backlight} %`; }
+  if (!icueKey.options.length) icueKey.append(new Option("None: do not switch", ""), ...x.keys.map(k => new Option(k === "Ctrl+Shift+D" ? `${k} (iCUE default; not while the game is in front)` : k, k)));
+  if (document.activeElement !== icueKey) icueKey.value = x.key || "";
+  icueSwitch.disabled = icueTeach.disabled = screenBusy || !x.key;
+  const note = document.getElementById("screen-message"), text = screenNote || x.message;
+  note.textContent = text; note.hidden = !text;
+}
+async function screenOp(op, value) {
+  screenBusy = true; screenNote = op === "teach" ? "Click the key field in iCUE now…" : ""; renderScreen(last.xeneon_control);
+  try { const r = await post("/api/xeneon", { op, value }); screenNote = op === "key" && !r.saved ? "Not saved: this choice lasts until SCFM closes." : ""; }
+  catch (e) { screenNote = e.message; }
+  finally { screenBusy = lightHeld = false; renderScreen(last.xeneon_control); }
+}
+light.oninput = () => { lightHeld = true; lightValue.textContent = `${light.value} %`; };
+light.onchange = () => screenOp("backlight", +light.value);
+icueKey.onchange = () => { const k = icueKey.value || null; icueKey.blur(); screenOp("key", k); };
+icueSwitch.onclick = () => screenOp("switch");
+icueTeach.onclick = () => screenOp("teach");
 const uexBox = document.getElementById("uex");
 let uexPending = false;
 function renderUex(u) {
@@ -448,6 +489,7 @@ function render(s) {
   const mock = !!(s.recording && s.recording.mock);
   tl.textContent = (s.link ? `telemetry ${s.link}` : "telemetry —") + (mock ? " · MOCK" : "");
   renderTelemetry(s.quantum);
+  renderScreen(s.xeneon_control);
   renderUex(s.uex);
   renderDev(s.dev);
   renderPerf(s.perf);

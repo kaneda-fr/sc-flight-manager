@@ -185,6 +185,11 @@ delivery, mining, salvage, rescue) is guessed from the contract's English text, 
 game does not send one; override it on screen (saved in `<cache>/missions.json`). The
 stops list is a log of the objectives the HUD showed, not the contract's real route.
 
+The SCFM window has a section for this screen: its backlight, and a switch for iCUE. iCUE shows either its widgets or
+the desktop, and the cockpit needs the desktop. Choose a key there and give iCUE the same one (Xeneon Edge, Screen
+Setup, Switch Display Mode): SCFM then leaves the widgets when the cockpit opens and brings them back when it closes.
+Without a key it never touches iCUE. Neither has been tried on a real Xeneon Edge yet.
+
 ## Session recordings and replay
 
 While the game's telemetry is live, the app records the session to

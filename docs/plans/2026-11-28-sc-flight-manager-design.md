@@ -706,6 +706,15 @@ shown, the cockpit window is placed over the display's exact bounds, without tak
 The display is recognised by the monitor's own name, "XENEON EDGE", read with `QueryDisplayConfig`;
 `EnumDisplayDevicesW` only said "Generic PnP Monitor" (user's PC, 2026-12-27). Its size, 2560 × 720, stays the fallback.
 
+**Xeneon backlight and iCUE** (`scfm/display/control.py`, `/api/xeneon`, choice in `<cache>/xeneon.json`). The
+backlight is DDC/CI VCP 0x10 through dxva2; iCUE's separate "Brightness" is on an undocumented USB channel and left
+alone (source: aabdelghani/corsair-xeneon-edge-linux, issue 15; facts only). iCUE has no command to leave its widgets,
+only the toggling "Switch Display Mode" key (Corsair's guide), so SCFM looks at whose window covers the screen
+(`WindowFromPoint`) and presses the key once, only if it is iCUE's when the cockpit opens; closing the cockpit brings
+the widgets back only if SCFM left them. No key until the player chooses one; F13 to F24, or iCUE's Ctrl+Shift+D,
+never sent while the game is in front. **Not verified:** the backlight on the real screen, iCUE's program name
+(expected to start with "iCUE"), and that iCUE accepts a key sent by a program.
+
 **Mock mode.** The game never runs on a Mac, so on macOS the app starts in mock mode unless
 `--replay`, `--exe` or `--no-mock` is given (`--mock` forces it on any OS). Each launch
 `scfm/mock/scenario.py` writes a synthetic version 2 recording to
