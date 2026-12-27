@@ -163,6 +163,7 @@ class MissionBook:
         return [{"id": r["id"], "title": r["title"], "giver": r["giver"], "accepted_at": r["accepted_at"],
                  "next": (r["objective"] if k == self._tracked else None) or _next(r), "done": r["done"], "total": r["total"],
                  "parcels": [] if k == self._tracked and not self._sure else r["parcels"],
+                 "legs": [{k: s[k] for k in ("action", "place", "goods", "done")} for s in r["legs"] if s["action"]],
                  "shared": _shared(r, None if k == self._tracked else now),
                  "tracked": k == self._tracked, "current": k in self._current} for k, r in self._rows.items()]
 

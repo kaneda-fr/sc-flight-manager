@@ -26,6 +26,7 @@ from scfm.dev.mode import DevMode, DevUnavailable
 from scfm.display.control import ControlUnavailable, XeneonControl
 from scfm.haul_route import RouteUnavailable, UexDistances, uex_enabled
 from scfm.mission import MissionUnavailable
+from scfm.mission_route import MissionRoute
 from scfm.ship_art import SLUGS
 from scfm.telemetry.actions import ActionUnavailable
 from scfm.trade.cargo import TradeCargo
@@ -424,6 +425,7 @@ async def serve(hub: StatusHub, port: int = 0,
         # here, not in make_app: only the running app may contact UEX on its own
         tasks = [asyncio.create_task(_watch_location_services(hub, distances)),
                  asyncio.create_task(AutoRoute(hub, distances.plan).run()),
+                 asyncio.create_task(MissionRoute(hub, distances).run()),
                  asyncio.create_task(trade.run()),
                  asyncio.create_task(trade_loops.run()),
                  asyncio.create_task(trade_cargo.run())]

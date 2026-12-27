@@ -1320,6 +1320,14 @@ a target chosen, names it 0.1 s before the jump, and calibrates only while the n
 - Same places: a lit ↑ or ↓ on another mission says that it still has something to pick up, or to drop off,
   where an item of the tracked mission is (until that item is delivered). On the item, +n counts them. A
   place the game did not write flags nothing.
+- **Order (WP46, `scfm/mission_route.py`, `mission_route`):** the tracked mission and those flagged get one
+  order of stops: the shortest way through every pickup and drop-off left, each pickup before its drop-off,
+  from the station the player is at or was last at. A round number on each stop left of the tracked mission's
+  items, and on each mission for its next stop (green: number 1). The tracked mission may not be number 1:
+  another pickup can come before its drop-off. The others are listed in that order, then those not on the way.
+- Distances come from UEX. Off, down, or a place it does not know: the order with the fewest stops, in dashed
+  circles. Pickups and drop-offs without a known place have no number. At most 8 places and 16 steps. The hold
+  is not taken into account. HAUL and its route are unchanged. Not tried in the game.
 - Limits: a mission that ended while SCFM was closed, in a log since replaced, stays until cleared. A
   contract accepted again under another id with the same title and stops takes the old one's place. Whether
   an id survives a relaunch, and the words of a failed or abandoned mission, are not verified.
