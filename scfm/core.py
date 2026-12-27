@@ -333,6 +333,15 @@ class Core:
     def on_frame(self, msg) -> None:
         """Called by the client per frame. Never raises: a bad frame must not
         kill the telemetry stream."""
+        started = time.perf_counter()
+        self._handle_frame(msg)
+        if self._dev is not None:
+            try:
+                self._dev.handled(msg, time.perf_counter() - started, self._unsupported)
+            except Exception:  # noqa: BLE001
+                log.exception("performance figures failed")
+
+    def _handle_frame(self, msg) -> None:
         try:
             if self._tap is not None:
                 try:

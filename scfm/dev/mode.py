@@ -59,7 +59,7 @@ class DevMode:
         self._addresses = addresses
         self._lock = asyncio.Lock()
         self._tap: DevTap | None = None
-        self._runner = self._release_log = None
+        self._runner = self._release_log = self._perf_task = None
         self._port = port
 
     async def set(self, enabled: bool) -> dict:
@@ -98,15 +98,18 @@ class DevMode:
             raise DevUnavailable(f"Port {self._asked_port} {why}.") from error
         self._tap, self._release_log = tap, capture_app_log(tap)
         self._set_tap(tap)
+        self._perf_task = asyncio.create_task(tap.perf.run(self._hub.publish))
         log.info("dev mode is on, port %s", self._port)
 
     async def _close(self) -> None:
         self._set_tap(None)
         self._release_log()
+        self._perf_task.cancel()
+        await asyncio.gather(self._perf_task, return_exceptions=True)
         self._tap.close()               # its streams end
         runner, self._runner, self._tap, self._release_log = self._runner, None, None, None
         try:
             await runner.cleanup()
         finally:
-            self._hub.publish(dev=None)     # after the last stream's own publish
+            self._hub.publish(dev=None, perf=None)     # after the last stream's own publish
         log.info("dev mode is off")

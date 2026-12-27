@@ -12,7 +12,7 @@ from scfm.haul_route import OverCapacity, _objectives, plan_haul_route
 from scfm.mock import scenario
 from scfm.mock.actions import MockActions
 from scfm.mock.schema import make_pool
-from scfm.schema.requirements import ACTIONS, ACTOR, COCKPIT, PHASE_A
+from scfm.schema.requirements import ACTIONS, ACTOR, COCKPIT, PERF, PHASE_A
 from scfm.schema.verify import verify
 from scfm.state import StateStore, translate, translate_cockpit
 from scfm.state.tri import UNSUPPORTED, Known
@@ -22,7 +22,7 @@ from scfm.telemetry.session import decode_schema, read_header
 from scfm.ui.server import StatusHub
 
 STARTED = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.timezone.utc)
-ALL = PHASE_A + COCKPIT + ACTOR + ACTIONS
+ALL = PHASE_A + COCKPIT + ACTOR + PERF + ACTIONS
 
 
 @pytest.fixture(scope="module")

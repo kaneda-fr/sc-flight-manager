@@ -5,6 +5,7 @@
   python -m scfm.dev info | snapshot | schema | actions | recordings
   python -m scfm.dev recent [--kind K] [--grep TEXT] [--limit N]
   python -m scfm.dev tail [--kind K] [--grep TEXT] [--hz N]
+  python -m scfm.dev perf [--limit N]       performance samples, one every 2 s, newest last
   python -m scfm.dev pull NAME              download a recording into ~/.cache/scfm/remote/
 
 K is frame, gamelog, app or state (several: comma separated). --host HOST[:PORT] replaces the
@@ -158,6 +159,9 @@ def run(args) -> None:
     elif command == "recordings":
         for entry in api.get("/dev/recordings")["files"]:
             _print(entry)
+    elif command == "perf":
+        for sample in api.get("/dev/perf", {"limit": args.limit})["samples"]:
+            _print(sample)
     elif command == "recent":
         query = {"kind": args.kind, "grep": args.grep, "limit": args.limit}
         for record in api.get("/dev/recent", query)["items"]:
@@ -186,6 +190,7 @@ def main(argv=None) -> int:
     connect.add_argument("--token", help="as --token=TOKEN; without it, asked for and not shown")
     for name in ("info", "snapshot", "schema", "actions", "recordings"):
         sub.add_parser(name, parents=[host])
+    sub.add_parser("perf", parents=[host]).add_argument("--limit", type=int)
     for name in ("recent", "tail"):
         s = sub.add_parser(name, parents=[host])
         s.add_argument("--kind")

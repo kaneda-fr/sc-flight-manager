@@ -214,6 +214,9 @@ On the gaming PC, tick *Dev mode* under *Troubleshooting* in the SCFM window (ve
 It opens a read-only port (9242, `--dev-port`) on the home network; *Show token* gives the address
 and the token to type on the other machine (several addresses: try them in order);
 *Copy token* puts the token on the clipboard without showing it.
+While it is on, the same section shows **performance**, now and the worst of the last 5 minutes: the
+figures the game reports about itself (frame rate, processor and graphics time per frame, video memory,
+ping, server), what SCFM uses, and how busy the computer is.
 It is off again each time SCFM starts; `--dev` starts with it on and prints the token. Windows may
 ask to allow it through the firewall (private networks only). On the other machine, from this repo:
 
@@ -221,6 +224,7 @@ ask to allow it through the firewall (private networks only). On the other machi
 uv run python -m scfm.dev connect 192.168.1.20     # asks for the token once, saves it (0600)
 uv run python -m scfm.dev connect 192.168.1.20 --token=TOKEN    # does not ask; stays in the shell history
 uv run python -m scfm.dev info                     # also: snapshot, schema, actions, recordings
+uv run python -m scfm.dev perf --limit 30          # performance, one sample every 2 s
 uv run python -m scfm.dev recent --kind gamelog --grep Mission --limit 50
 uv run python -m scfm.dev tail --kind frame --hz 1
 uv run python -m scfm.dev pull 20261223-203000.jsonl.gz    # to ~/.cache/scfm/remote/

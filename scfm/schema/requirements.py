@@ -193,6 +193,25 @@ ACTOR = (
 )
 
 
+# ---- the game's own performance figures, shown in dev mode (design doc §11.4). Separate
+# group: a field failing here only leaves that figure out.
+PERF = (
+    _msg("TelemetryStreamResponse", "game", "GameFrame"),
+    _msg("GameFrame", "debug", "GameDebugInfo"),
+    *(_scalar("GameDebugInfo", f, "float") for f in
+      ("fps", "frame_time_ms", "main_thread_ms", "render_thread_ms")),
+    _scalar("GameDebugInfo", "gpu_ms", "float", presence=True),
+    _msg("GameDebugInfo", "vram", "VideoMemory"),
+    _scalar("VideoMemory", "used_mb", "uint32"),
+    _scalar("VideoMemory", "budget_mb", "uint32"),
+    _msg("GameDebugInfo", "network", "NetworkStats"),
+    _scalar("NetworkStats", "ping_ms", "float"),
+    _scalar("NetworkStats", "packet_loss_percent", "float"),
+    _msg("GameDebugInfo", "server", "ServerPerformance"),
+    _scalar("ServerPerformance", "fps", "float"),
+)
+
+
 # ---- 5.0 game actions (WP2). Separate group: if these RPCs vanish, actions become
 # Unsupported and telemetry (PHASE_A's stream RPC) is unaffected.
 ACTIONS = (

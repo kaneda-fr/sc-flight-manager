@@ -70,6 +70,9 @@ def test_connect_saves_host_and_token_then_commands_print_json_lines(server, hom
     assert code == 0 and json.loads(out)["mode"] == "mock"
     code, out, _ = cli(capsys, "recent", "--kind", "gamelog", "--limit", "5")
     assert [json.loads(line)["gamelog"] for line in out.splitlines()] == ["first", "second"]
+    server.tap.perf.sample({"pc_cpu_percent": 12}, 2.0)
+    code, out, _ = cli(capsys, "perf", "--limit", "1")
+    assert code == 0 and json.loads(out)["pc"]["cpu_percent"] == 12
     code, out, _ = cli(capsys, "recordings")
     assert json.loads(out)["name"] == "20261223-090000.jsonl.gz"
     for command in ("snapshot", "schema", "actions"):

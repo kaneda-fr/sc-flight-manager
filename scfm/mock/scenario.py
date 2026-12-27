@@ -349,10 +349,21 @@ def _frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
                 "location": {"hierarchy": [{"display_name": n} for n in _location(t)],
                              "armistice_zone": t < 26 or t >= 120},
                 "tracked_contract": _tracked(t, ends_at_ms, hauls)}},
+        "game": {"debug": _performance(t)},
     }
 
 
 _FROM_HIGH = _from_high()
+
+
+def _performance(t: float) -> dict:
+    """Invented: smooth in flight, limited by the main thread near the ground."""
+    main = 11 + 9 * (t < 30 or t >= 116) + 1.5 * math.sin(t)
+    frame_ms = main + 0.8
+    return {"fps": 1000 / frame_ms, "frame_time_ms": frame_ms, "main_thread_ms": main,
+            "render_thread_ms": 4.0, "gpu_ms": 9.5, "vram": {"used_mb": 9200, "budget_mb": 15400},
+            "network": {"ping_ms": 32 + 3 * math.sin(t / 5), "packet_loss_percent": 0},
+            "server": {"fps": 28 + 2 * math.sin(t / 9)}}
 
 
 def _loop_frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:

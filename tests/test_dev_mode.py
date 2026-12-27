@@ -213,3 +213,27 @@ def test_the_page_can_copy_the_token_without_showing_it():
     copy = html[html.index("devCopy.onclick"):]
     copy = copy[:copy.index("\n};")]
     assert "/api/dev/connection" in copy and "showConnection" not in copy
+
+
+def test_performance_is_measured_only_while_on(tmp_path):
+    async def body(env, client):
+        assert env.hub.snapshot().get("perf") is None
+        await env.dev.set(True)
+        token = (await env.dev.connection())["token"]
+        for _ in range(400):
+            if env.hub.snapshot().get("perf"):
+                break
+            await asyncio.sleep(0.01)
+        assert env.hub.snapshot()["perf"]["now"]["scfm"]["memory_mb"] > 1
+        status, answer = await env.get(client, "perf", token)
+        assert status == 200 and answer["samples"]
+        await env.dev.set(False)
+        await asyncio.sleep(0.05)
+        assert env.hub.snapshot()["perf"] is None
+    run(tmp_path, body)
+
+
+def test_the_page_shows_performance_in_the_dev_mode_section():
+    page = PAGE.read_text(encoding="utf-8")
+    section = page[page.index('id="dev-title"'):page.index("</section>", page.index('id="dev-title"'))]
+    assert 'id="perf"' in section and "renderPerf(s.perf)" in page

@@ -822,7 +822,7 @@ or settings callback. Every request needs `Authorization: Bearer <token>` (`<cac
 owner-only where the OS supports it; deleting it revokes it, a restart makes a new one), a private
 or loopback peer, and no `Origin` header. At most 4 streams; a slow one loses items. Plain HTTP,
 not encrypted, as Node's inspector is. Both pages show DEV while it is open (`dev` in the hub
-snapshot). Routes: `/dev/info`, `snapshot`, `schema`, `actions`, `recent`, `stream`,
+snapshot). Routes: `/dev/info`, `snapshot`, `schema`, `actions`, `recent`, `stream`, `perf`,
 `recordings[/{name}]`. A recording made before redaction existed (no `"redacted": true` in its
 header) is listed but not served. Client: `python -m scfm.dev`.
 
@@ -834,11 +834,20 @@ on its own. *Show token* (`POST /api/dev/connection`) gives this computer's priv
 token, only on request: the token is never in the hub snapshot or the log, nor on screen by default
 (*Copy token* puts it on the clipboard without showing it). Both routes have the status server's loopback, Host and Origin checks.
 
+**Performance** (`scfm/dev/perf.py`, `perf` in the hub snapshot, `/dev/perf?limit=`): only while dev mode
+is on, one sample every 2 s, the last hour kept in memory. The game's figures are its own
+(`GameFrame.debug`, requirement group `PERF`); its process is never read. `front` says whether the game is
+the window in front (Windows; null when unknown): on 2026-12-27 the game fell from 40-60 to 6-8 fps twice, with
+the time on its main thread, and a game left in the background is the likely, unproven, cause. SCFM's cost counts its web
+views (child processes) and is a share of the whole computer; "delay" is how late the event loop ran,
+"work per telemetry frame" the time `Core.on_frame` took. When one part takes 80 % or more of a frame the
+page names it. Limit: a main thread that waits (a frame-rate cap, a game in the background) may count as busy.
+
 **Redaction and placeholders:** with 5.0.205 the quantum status "unavailable" was served as "-": a
 placeholder had been learned as the player's name. Placeholders and the app's own state words are never
 learned; the name field itself is always masked.
 
-**Not verified:** on Windows, the firewall prompt on first start and the token file's
+**Not verified:** on Windows, the performance figures, the firewall prompt on first start and the token file's
 permissions; a real Game.log.
 
 ## 12. Testing

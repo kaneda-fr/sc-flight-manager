@@ -207,6 +207,17 @@ def make_files(*, legacy=False, cockpit=True, actions=False):
         response = next(m for m in api.message_type if m.name == "TelemetryStreamResponse")
         response.field.add(name="actor", number=6, type=F.TYPE_MESSAGE,
                            type_name=f".{PKG}.ActorFrame", label=F.LABEL_OPTIONAL)
+        _message(types, "VideoMemory", ("used_mb", 1, "uint32"), ("budget_mb", 2, "uint32"))
+        _message(types, "NetworkStats", ("ping_ms", 1, "float"), ("packet_loss_percent", 2, "float"))
+        _message(types, "ServerPerformance", ("fps", 1, "float"))
+        _message(types, "GameDebugInfo", ("fps", 1, "float"), ("frame_time_ms", 2, "float"),
+                 ("main_thread_ms", 3, "float"), ("render_thread_ms", 4, "float"),
+                 ("gpu_ms", 5, "float", "optional"), ("vram", 6, "message", "VideoMemory", "optional"),
+                 ("network", 7, "message", "NetworkStats", "optional"),
+                 ("server", 8, "message", "ServerPerformance", "optional"))
+        _message(types, "GameFrame", ("debug", 1, "message", "GameDebugInfo", "optional"))
+        response.field.add(name="game", number=7, type=F.TYPE_MESSAGE,
+                           type_name=f".{PKG}.GameFrame", label=F.LABEL_OPTIONAL)
     svc = api.service.add(name="GameTelemetryService")
     svc.method.add(name="TelemetryStream", input_type=f".{PKG}.TelemetryStreamRequest",
                    output_type=f".{PKG}.TelemetryStreamResponse", server_streaming=True)

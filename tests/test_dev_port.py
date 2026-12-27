@@ -26,7 +26,7 @@ Resp = message_class(POOL, "sc.game.telemetry.v1.TelemetryStreamResponse")
 T0 = dt.datetime(2026, 12, 23, 9, 0, 0, tzinfo=dt.timezone.utc)
 H = "Zed_Quillfeather"
 ROUTES = ("/dev/info", "/dev/snapshot", "/dev/schema", "/dev/actions", "/dev/recent",
-          "/dev/stream", "/dev/recordings", "/dev/recordings/20261223-090000.jsonl.gz")
+          "/dev/stream", "/dev/perf", "/dev/recordings", "/dev/recordings/20261223-090000.jsonl.gz")
 
 
 def frame(i=1, name=H):
@@ -336,6 +336,17 @@ def test_a_symlink_named_like_a_recording_is_not_followed(tmp_path):
     if os.name != "posix":
         pytest.skip("needs symlinks")
     assert serve(tmp_path, body) == 404
+
+
+def test_perf_samples_newest_last_and_limited(tmp_path):
+    async def body(env):
+        for lag in (0.001, 0.002, 0.003):
+            env.tap.perf.lag(lag)
+            env.tap.perf.sample({}, 2.0)
+        refused = (await env.client.get("/dev/perf?limit=0", headers=env.auth)).status
+        return await get_json(env, "/dev/perf?limit=2"), refused
+    answer, refused = serve(tmp_path, body)
+    assert [s["scfm"]["lag_ms"] for s in answer["samples"]] == [2, 3] and refused == 400
 
 
 # ---- nothing leaks ----

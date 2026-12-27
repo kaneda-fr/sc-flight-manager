@@ -67,6 +67,10 @@
   #dev-show, #dev-copy { margin:12px 8px 0 0; min-height:32px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 12px; font:inherit; cursor:pointer; }
   #dev-connection { font-size:14px; margin:12px 0 0; } #dev-connection dd { font-size:16px; font-family:ui-monospace,Consolas,monospace; overflow-wrap:anywhere; } #dev-token { user-select:all; }
   #auth-needed { font-size:14px; margin:0 0 8px; color:var(--warn); }
+  #perf { margin-top:16px; max-width:70ch; font-size:14px; } #perf table { width:100%; border-collapse:collapse; }
+  #perf th { text-align:left; font-weight:500; color:var(--dim); padding:4px 0; } #perf thead th { font-size:14px; }
+  #perf tr > :not(:first-child) { text-align:right; font-variant-numeric:tabular-nums; width:9em; }
+  #perf .group th { color:var(--ink); font-weight:600; padding-top:12px; } #perf-slowest, #perf-front { margin:12px 0 0; } #perf-front { color:var(--warn); }
   #credentials summary { cursor:pointer; font-size:14px; }
   #credentials label { display:block; margin:10px 0 6px; font-size:12px; }
   #credentials form > div { display:flex; gap:8px; flex-wrap:wrap; }
@@ -147,6 +151,12 @@
       <button id="dev-copy" type="button" hidden>Copy token</button>
       <dl id="dev-connection" hidden><dt>address</dt><dd id="dev-address">—</dd><dt>token</dt><dd id="dev-token">—</dd></dl>
       <p class="hint" id="dev-message" role="status" hidden></p>
+      <div id="perf" hidden>
+        <table><thead><tr><th scope="col">Performance</th><th scope="col">now</th><th scope="col">worst, 5 min</th></tr></thead>
+          <tbody id="perf-rows"></tbody></table>
+        <p id="perf-slowest"></p>
+        <p id="perf-front" hidden>Another window is in front of the game: it may run slower until you go back to it.</p>
+      </div>
     </section>
     <section>
       <h2>Game schema</h2>
@@ -325,6 +335,38 @@ function renderDev(d) {
   devBox.disabled = false; devBox.checked = !!d; devShow.hidden = devCopy.hidden = !d;
   if (!d) showConnection(null);
 }
+// [group, key, label, unit, digits]
+const PERF_ROWS = [
+  ["Star Citizen"],
+  ["game", "fps", "Frame rate", "fps", 0], ["game", "frame_ms", "Time per frame", "ms", 0],
+  ["game", "main_ms", "Main thread (processor)", "ms", 0], ["game", "render_ms", "Render thread (processor)", "ms", 0],
+  ["game", "gpu_ms", "Graphics card", "ms", 0], ["game", "vram_used_mb", "Video memory", "GB", 1, 1024],
+  ["game", "ping_ms", "Ping", "ms", 0], ["game", "loss_percent", "Packet loss", "%", 1],
+  ["game", "server_fps", "Server frame rate", "fps", 0],
+  ["SCFM"],
+  ["scfm", "cpu_percent", "Processor", "%", 1], ["scfm", "memory_mb", "Memory", "MB", 0],
+  ["scfm", "handle_ms", "Work per telemetry frame", "ms", 1], ["scfm", "lag_ms", "Delay", "ms", 0],
+  ["scfm", "frames_per_s", "Telemetry received", "/s", 0],
+  ["This computer"],
+  ["pc", "cpu_percent", "Processor", "%", 0], ["pc", "core_percent", "Busiest core", "%", 0],
+  ["pc", "memory_percent", "Memory", "%", 0]];
+const PERF_PART = { main: "the game's main thread (processor)", render: "the game's render thread (processor)", gpu: "the graphics card" };
+function renderPerf(p) {
+  document.getElementById("perf").hidden = !p;
+  if (!p) return;
+  const show = (v, [, , , unit, digits, scale]) => v == null ? "—" : `${(v / (scale || 1)).toFixed(digits)} ${unit}`;
+  document.getElementById("perf-rows").replaceChildren(...PERF_ROWS.map(row => {
+    const tr = el("tr", row.length === 1 ? "group" : null), th = el("th", null, row.length === 1 ? row[0] : row[2]);
+    if (row.length === 1) { th.colSpan = 3; th.scope = "rowgroup"; tr.append(th); return tr; }
+    th.scope = "row";
+    tr.append(th, el("td", null, show(p.now[row[0]][row[1]], row)), el("td", null, show(p.worst[row[0]][row[1]], row)));
+    return tr;
+  }));
+  document.getElementById("perf-slowest").textContent = PERF_PART[p.slowest]
+    ? `Most of each frame goes to ${PERF_PART[p.slowest]}.` : "";
+  const front = document.getElementById("perf-front");
+  front.hidden = p.now.front !== false;
+}
 async function askDev(url, body) {
   const note = document.getElementById("dev-message");
   devPending = true; devBox.disabled = devShow.disabled = devCopy.disabled = true; note.hidden = true;
@@ -400,6 +442,7 @@ function render(s) {
   renderTelemetry(s.quantum);
   renderUex(s.uex);
   renderDev(s.dev);
+  renderPerf(s.perf);
   document.getElementById("auth-source").textContent = `Passphrase source: ${s.passphrase_source || "none"}`;
   const rec = s.recording || {};
   document.getElementById("rec-state").textContent = "Recording: " + (

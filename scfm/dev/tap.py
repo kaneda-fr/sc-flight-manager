@@ -14,6 +14,7 @@ from collections.abc import Callable
 
 from google.protobuf import json_format
 
+from scfm.dev.perf import PerfMonitor
 from scfm.telemetry.redact import Redactor, player_name_of
 
 KINDS = ("frame", "gamelog", "app", "state")
@@ -39,6 +40,7 @@ class DevTap:
                        "app": collections.deque(maxlen=app)}
         self.streams: set[Subscriber] = set()
         self.dropped = 0
+        self.perf = PerfMonitor()
         self.actions: set[str] = set()
         self.actions_status = "unavailable"
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -48,6 +50,10 @@ class DevTap:
     def frame(self, msg) -> None:
         self.redactor.learn(player_name_of(msg))
         self._add(("frame", self._clock(), msg))
+
+    def handled(self, msg, seconds: float, unsupported) -> None:
+        """After the app dealt with a frame."""
+        self.perf.handled(msg, seconds, unsupported)
 
     def gamelog(self, lines) -> None:
         for line in lines:

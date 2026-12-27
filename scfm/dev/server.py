@@ -159,6 +159,15 @@ def make_dev_app(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: s
         found = await asyncio.to_thread(tap.recent, items, grep, limit)
         return web.json_response({"items": found})
 
+    async def perf(request):
+        try:
+            limit = int(request.query.get("limit", "30"))
+        except ValueError:
+            _bad("limit must be a number")
+        if not 1 <= limit <= MAX_LIMIT:
+            _bad(f"limit must be 1..{MAX_LIMIT}")
+        return web.json_response({"samples": tap.perf.last(limit)})
+
     async def forward_state(sub) -> None:
         queue = hub.subscribe()
         try:
@@ -248,7 +257,7 @@ def make_dev_app(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: s
 
     app = web.Application(middlewares=[guard])
     routes = {"info": info, "snapshot": snapshot, "schema": schema, "actions": actions,
-              "recent": recent, "stream": stream, "recordings": listing,
+              "recent": recent, "stream": stream, "perf": perf, "recordings": listing,
               "recordings/{name}": download}
     app.add_routes([web.get(f"/dev/{path}", handler, allow_head=False)
                     for path, handler in routes.items()])
