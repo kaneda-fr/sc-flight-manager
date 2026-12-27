@@ -215,6 +215,7 @@
   .shieldcol .lbl { font-size:16px; } .shieldcol .num { font-size:26px; text-align:right; }
   .shieldcol .tot-l { padding-top:6px; border-top:1px solid var(--line); }
   .shieldcol .num.tot-l { font-size:30px; color:var(--cyan); }
+  .shieldcol [hidden] { display:none; } .shieldcol.one .tot-l { padding:0; border:0; } .shieldcol.one .num.tot-l { font-size:44px; }
   .rings3 { display:flex; justify-content:space-between; align-items:flex-start; }
   .rings3 > div { display:flex; flex-direction:column; align-items:center; gap:2px; width:150px; }
 
@@ -1475,10 +1476,12 @@ function holoTick() {
 }
 STILL.addEventListener("change", holoTick);
 
-/* ---------- shield bubble: a shell of hexagons around the ship, one quarter per shield face. A quarter's lit cells
-   shrink toward its middle as the face drops (amber under 50 %); an empty one leaves a faint red shell. The shell stays
-   still, so it is drawn only when a level changes or a hit fades. ---------- */
+/* ---------- shield bubble: a shell of hexagons around the ship, one part per shield face: four quarters, two halves
+   (front, back), or the whole shell on small ships, whose shield is a single bubble. A part's lit cells shrink toward its
+   middle as the face drops (amber under 50 %), a single bubble's go out all over; an empty one leaves a faint red shell.
+   The shell stays still, so it is drawn only when a level changes or a hit fades. ---------- */
 const BUBBLE_R = 94, BUBBLE_MID = [0, 180, 270, 90], HIT_FADE = 600;     // face centres in degrees: Front, Back, Left, Right
+const FACE_HALF = { 1: 178, 2: 87, 4: 42 };                              // half the arc of one face, by number of faces
 const BUBBLE = (() => {                     // the near half of a geodesic sphere (5 divisions) -> its hexagons on screen
   const N = 5, g = (1 + Math.sqrt(5)) / 2, V = [], T = [], ids = new Map();
   const base = [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g], [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]];
@@ -1499,19 +1502,22 @@ const BUBBLE = (() => {                     // the near half of a geodesic spher
     const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
     const ring = T.flatMap((t, f) => t.includes(i) ? [mids[f]] : []).sort((p, q) => Math.atan2(dot(p, up), dot(p, side)) - Math.atan2(dot(q, up), dot(q, side)));
     const deg = (Math.atan2(v[0], -v[1]) * 180 / Math.PI + 360) % 360, off = BUBBLE_MID.map(m => Math.abs((deg - m + 540) % 360 - 180));
-    const face = off.indexOf(Math.min(...off));
-    return { pts: ring.map(p => v.map((x, k) => (x + (p[k] - x) * .9) * BUBBLE_R)), face, off: off[face] / 45, rim: Math.pow(1 - Math.max(0, v[2]), 1.5) };
+    const face = off.indexOf(Math.min(...off)), half = off[0] <= 90 ? 0 : 1;
+    const of = { 1: [0, i * .618034 % 1], 2: [half, off[half] / 90], 4: [face, off[face] / 45] };      // number of faces -> its face, how far from the middle
+    return { pts: ring.map(p => v.map((x, k) => (x + (p[k] - x) * .9) * BUBBLE_R)), of, rim: Math.pow(1 - Math.max(0, v[2]), 1.5) };
   }).filter(Boolean);
 })();
 const bubble = { key: "", timer: 0, faces: [], at: [0, 0, 0, 0], flash: [0, 0, 0, 0], held: false };       // at: when each face was last hit; flash: when its last flash began; held: NAV has them down
 function drawBubble(heat, age) {
   const cv = S.bubble, css = 212, px = Math.round(css * Math.min(2, Math.max(1, devicePixelRatio))), k = px / css;
   if (cv.width !== px) cv.width = cv.height = px;
-  const g = cv.getContext("2d"), known = bubble.faces.length === 4;
+  const g = cv.getContext("2d"), n = bubble.faces.length, known = n in FACE_HALF;
   g.setTransform(k, 0, 0, k, px / 2, px / 2); g.clearRect(-css, -css, 2 * css, 2 * css); g.lineJoin = "round"; g.lineWidth = 1;
   for (const c of BUBBLE) {
-    if (bubble.held && known && !(bubble.faces[c.face] > 0)) continue;     // down in NAV: the shell is out
-    const x = known ? bubble.faces[c.face] : null, burst = flashOf(age[c.face], c.off), h = Math.max(heat[c.face] * .35, burst), lit = num(x) && x > 0 && c.off <= Math.max(x, .12);
+    const [face, off] = c.of[known ? n : 4];
+    if (bubble.held && known && !(bubble.faces[face] > 0)) continue;     // down in NAV: the shell is out
+    const x = known ? bubble.faces[face] : null, burst = n === 1 ? flashOf(age[face], 0) * .4 : flashOf(age[face], off),      // the whole shell at once: softer
+      h = Math.max(heat[face] * .35, burst), lit = num(x) && x > 0 && off <= Math.max(x, .12);
     const rgb = h && x > 0 ? [0, 1, 2].map(i => Math.round(([255, 178, 63][i] * (x < .5) + [95, 243, 255][i] * (x >= .5)) * (1 - h) + 255 * h)).join() : bubble.held ? "95,243,255" : x === 0 ? "255,77,77" : x < .5 && num(x) ? "255,178,63" : "95,243,255";
     const a = (lit ? .10 + .62 * c.rim : x === 0 ? .10 + .30 * c.rim : .05 + .07 * c.rim) + h * (.12 + .4 * c.rim) + burst * .35;
     g.beginPath(); c.pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
@@ -1520,7 +1526,7 @@ function drawBubble(heat, age) {
   }
   age.forEach((ms, i) => {                                                // light thrown on the glass around the impact
     const b = flashOf(ms, 0), [x, y] = [[0, -1], [0, 1], [-1, 0], [1, 0]][i].map(q => q * BUBBLE_R * .8);
-    if (!b) return;
+    if (!b || n === 1) return;                                           // a single bubble does not say where it was hit
     const l = g.createRadialGradient(x, y, 0, x, y, 62), rgb = known && !(bubble.faces[i] > 0) ? "255,90,80" : "225,253,255";
     l.addColorStop(0, `rgba(${rgb},${(.75 * b).toFixed(3)})`); l.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = l; g.fillRect(-106, -106, 212, 212);
   });
@@ -1581,15 +1587,15 @@ const S = {};
   const svg = sv("svg", { width: 212, height: 212, viewBox: "0 0 212 212", role: "img", "aria-label": "Shields by face" });
   const c = 106, r = 98, mid = [360, 540, 630, 450];    // face centres in degrees: Front, Back, Left, Right
   svg.innerHTML = '<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#2A1F48"/><rect width="3" height="6" fill="#C8A6FF"/></pattern></defs>' +
-    `<g class="scale">${ticks(c, 101, 5, 72, "#1D4352")}${mid.map(m => `<path d="${arcD(c, r, m - 42, m + 42)}" fill="none" stroke="#10283A" stroke-width="3"/>`).join("")}</g>` + mid.map((m, i) => `<path data-face="${i}" fill="none" stroke-width="3"/><path class="hit" d="${arcD(c, r, m - 42, m + 42)}" fill="none" stroke-width="5"/>`).join("") +
+    `<g class="scale">${ticks(c, 101, 5, 72, "#1D4352")}${mid.map(() => `<path data-track fill="none" stroke="#10283A" stroke-width="3"/>`).join("")}</g>` + mid.map((m, i) => `<path data-face="${i}" fill="none" stroke-width="3"/><path class="hit" fill="none" stroke-width="5"/>`).join("") +
     '<path data-hull="generic" d="' + HULLS.generic + '" transform="translate(1 1) scale(1.05)" fill="#0E2A38" stroke="#5FF3FF" stroke-width="1.6" vector-effect="non-scaling-stroke"/><g data-art></g>';
   S.faces = [...svg.querySelectorAll("[data-face]")].map((p, i) => ({ p, i: +p.dataset.face, mid: mid[+p.dataset.face] }));
-  S.faceR = r; S.hits = [...svg.querySelectorAll(".hit")];
+  S.faceR = r; S.hits = [...svg.querySelectorAll(".hit")]; S.tracks = [...svg.querySelectorAll("[data-track]")];
   S.hull = svg.querySelector("[data-hull]");
   S.art = svg.querySelector("[data-art]");
   const sh = el("div", "shieldcol");
-  S.shieldVals = ["FRONT", "REAR", "LEFT", "RIGHT"].map(l => { const v = el("span", "num"); sh.append(el("span", "lbl", l), v); return v; });
-  S.shieldTotal = el("span", "num tot-l"); sh.append(el("span", "lbl tot-l", "TOTAL"), S.shieldTotal);
+  S.shieldVals = ["FRONT", "REAR", "LEFT", "RIGHT"].map(l => { const v = el("span", "num"); v.label = el("span", "lbl", l); sh.append(v.label, v); return v; });
+  S.shieldTotal = el("span", "num tot-l"); S.shieldName = el("span", "lbl tot-l", "TOTAL"); S.shieldCol = sh; sh.append(S.shieldName, S.shieldTotal);
   const dish = el("div", "radar"); S.holo = el("canvas"); S.holo.hidden = true; S.holo.setAttribute("aria-hidden", "true");
   S.bubble = el("canvas", "bubble"); S.bubble.setAttribute("aria-hidden", "true");
   dish.append(svg, S.holo, S.bubble); radar.append(dish, sh);
@@ -3222,8 +3228,8 @@ const HIT_LOSS = .01, HIT_HOLD = 320;       // smallest loss that counts; ms lit
 const FLASH_GAP = 340, HULL_LOSS = .002;    // ms between two flashes of one face, or of the hull; smallest hull loss that counts
 const hits = { ship: null, ref: null, timers: [] };
 function paintHits(v, faces, ok) {
-  const usable = ok && faces.length === 4 && faces.every(num) && v.power_shield_generators !== false && v.master_mode !== "NAVIGATION";
-  if (!usable || hits.ship !== v.vehicle_name || !hits.ref) { hits.ship = v.vehicle_name; hits.ref = usable ? [...faces] : null; return; }
+  const usable = ok && faces.length in FACE_HALF && faces.every(num) && v.power_shield_generators !== false && v.master_mode !== "NAVIGATION";
+  if (!usable || hits.ship !== v.vehicle_name || hits.ref?.length !== faces.length) { hits.ship = v.vehicle_name; hits.ref = usable ? [...faces] : null; return; }
   const total = a => a.reduce((s, x) => s + x, 0), lost = total(hits.ref) - total(faces) >= HIT_LOSS;
   faces.forEach((x, i) => {
     const hit = lost && hits.ref[i] - x >= HIT_LOSS;
@@ -3260,17 +3266,23 @@ function renderShip(v, a, q, ok) {
   // NAV, or the pilot at the generators, takes the shields down on purpose: a low or empty face is then no alarm, so no amber and no red
   const faces = v.shield_faces || [], held = bubble.held = v.master_mode === "NAVIGATION" || isOff("power_shield_generators"), low = x => !held && x < .5;
   const shade = x => pct(x) === 0 ? (held ? COL.pale : "var(--red)") : low(x) ? "var(--amber)" : "var(--cyan)";
+  const count = faces.length in FACE_HALF ? faces.length : 4, told = faces.length === count, half = FACE_HALF[count];
   S.faces.forEach(({ p, mid, i }) => {   // arc length = face level, amber under 50%
-    const x = faces.length === 4 ? Math.max(0, Math.min(1, faces[i])) : 0, col = low(x) ? COL.amber : COL.cyan;
-    p.setAttribute("d", arcD(106, S.faceR, mid - 42 * x, mid + 42 * x)); p.setAttribute("stroke", col); glow(p, col + "99");
+    const x = told && i < count ? Math.max(0, Math.min(1, faces[i])) : 0, col = low(x) ? COL.amber : COL.cyan, all = i < count ? arcD(106, S.faceR, mid - half, mid + half) : "";
+    p.setAttribute("d", arcD(106, S.faceR, mid - half * x, mid + half * x)); p.setAttribute("stroke", col); glow(p, col + "99");
+    S.tracks[i].setAttribute("d", all); S.hits[i].setAttribute("d", all);
   });
   paintHits(v, faces, ok); paintHullHit(v, ok); paintBubble(faces);
   // only the power plant turns this screen off: in NAV the ship stays, and the figures fade once the shields are empty
   screenPower(S.holoscr, ok && isOff("power_powerplants"));
-  const empty = faces.length === 4 && [...faces, v.shield_level].every(x => pct(x) === 0);
+  const empty = told && [...faces, v.shield_level].every(x => pct(x) === 0);
   S.holoscr.classList.toggle("spent", ok && empty && held);
-  S.shieldVals.forEach((n, i) => { show(n, "shield_faces", faces.length === 4 ? pct(faces[i]) : null, "%"); n.style.color = faces.length !== 4 ? "" : shade(faces[i]); });
-  show(S.shieldTotal, "shield_level", pct(v.shield_level), "%"); S.shieldTotal.style.color = pct(v.shield_level) === 0 ? shade(0) : "";
+  S.shieldVals.forEach((n, i) => {       // a single bubble has no sides: one figure says it all
+    n.hidden = n.label.hidden = count === 1 || i >= count;
+    show(n, "shield_faces", told && i < count ? pct(faces[i]) : null, "%"); n.style.color = told && i < count ? shade(faces[i]) : "";
+  });
+  S.shieldCol.classList.toggle("one", count === 1); S.shieldName.textContent = count === 1 ? "SHIELD" : "TOTAL";
+  show(S.shieldTotal, "shield_level", pct(v.shield_level), "%"); S.shieldTotal.style.color = count === 1 && num(v.shield_level) || pct(v.shield_level) === 0 ? shade(v.shield_level) : "";
   const need = nextLegNeed();
   S.gauges.forEach(g => {
     const x = v[g.k] ?? null, leg = g.k === "quantum_fuel" && num(x) ? need : null;

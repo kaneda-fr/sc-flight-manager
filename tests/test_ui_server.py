@@ -691,3 +691,9 @@ def test_every_operator_mode_of_the_game_has_a_key():
     keys = page[page.index("const OPERATOR ="):page.index("const POWER =")]
     modes = ("FLIGHT", "COMBAT", "MISSILE", "SCANNING", "MINING", "QUANTUM_NAVIGATION", "REFUEL", "SALVAGE")
     assert all(f'"{mode}"' in keys for mode in modes)       # TURRET: a gunner's seat, shown as text
+
+
+def test_the_shield_view_takes_every_number_of_faces_the_game_sends():
+    """1 on small ships (a single bubble: the L-21 Wolf, 2026-12-27), 2 or 4 on the others."""
+    page = (Path(__file__).parents[1] / "scfm/ui/static/cockpit.html").read_text(encoding="utf-8")
+    assert "FACE_HALF = { 1: 178, 2: 87, 4: 42 };" in page and "faces.length === 4" not in page
