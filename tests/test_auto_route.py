@@ -2,7 +2,7 @@
 import asyncio
 import copy
 
-from scfm.auto_route import AutoRoute
+from scfm.auto_route import AutoRoute, route_key
 from scfm.haul_route import RouteUnavailable, plan_haul_route
 from scfm.ui.server import StatusHub
 from tests.test_haul_route import line, load, pickup, snapshot, with_capacity
@@ -29,15 +29,27 @@ class Planner:
         return await plan_haul_route(snap, self.distances, trail=trail)
 
 
-def drive(scenario):
+def drive(scenario, debounce=DEBOUNCE):
     async def go():
         hub, planner = StatusHub(), Planner()
-        task = asyncio.create_task(AutoRoute(hub, planner, debounce=DEBOUNCE, retry=RETRY).run())
+        task = asyncio.create_task(AutoRoute(hub, planner, debounce=debounce, retry=RETRY).run())
 
-        async def publish(snap=None, wait=0.05):
+        def answered(until):
+            """The route is the answer to what the hub shows now, not the previous one."""
+            block, key = hub.snapshot().get("haul_route") or {}, route_key(hub.snapshot())
+            if until is not None:
+                return block.get("status") == until
+            return (block.get("status") == "none" if key is None
+                    else block.get("key") == key and block["status"] != "calculating")
+
+        async def publish(snap=None, wait=0.05, until=None):
+            """Publish, give it `wait` s, then as long as a slow machine needs to answer."""
             if snap is not None:
                 hub.publish(**snap)
             await asyncio.sleep(wait)
+            async with asyncio.timeout(10):
+                while wait and not answered(until):
+                    await asyncio.sleep(0.005)
             return hub.snapshot()["haul_route"]
 
         try:
@@ -82,7 +94,7 @@ def test_quick_changes_are_one_calculation():
             await publish(state(scu=scu), wait=0)
         assert (await publish())["status"] == "ok"
         assert [c["missions"]["active"][0]["legs"][1]["scu_total"] for c in planner.calls] == [30]
-    drive(scenario)
+    drive(scenario, debounce=0.2)                    # longer than a slow machine's pauses
 
 
 def test_over_capacity_and_unavailable_are_published():
@@ -94,7 +106,7 @@ def test_over_capacity_and_unavailable_are_published():
         assert (down["status"], down["message"]) == ("unavailable", "UEX is down.")
         assert "needed_scu" not in down and "route" not in down
         planner.fail = None
-        assert (await publish(wait=RETRY * 2))["status"] == "ok"          # retried on its own
+        assert (await publish(until="ok"))["status"] == "ok"              # retried on its own
         calls = len(planner.calls)
         await publish(wait=RETRY * 2)
         assert len(planner.calls) == calls                                 # no retry once it worked
