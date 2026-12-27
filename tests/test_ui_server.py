@@ -1,5 +1,6 @@
 import asyncio
 import json
+from pathlib import Path
 
 import pytest
 
@@ -610,3 +611,11 @@ def test_a_known_ship_without_a_model_is_404(monkeypatch):
 ])
 def test_no_other_model_is_served(path):
     assert get_raw(path)[0] == 404
+
+
+def test_the_window_leaves_quantum_travel_to_the_cockpit_and_keeps_the_passphrase():
+    static = Path(__file__).parent.parent / "scfm" / "ui" / "static"
+    window = (static / "index.html").read_text(encoding="utf-8")
+    assert "Quantum travel" not in window and 'id="destination"' not in window
+    assert 'id="passphrase"' in window and "telemetry stale" in window
+    assert "quantum travel" in (static / "cockpit.html").read_text(encoding="utf-8").lower()

@@ -16,7 +16,7 @@ actions; it reads telemetry and writes hardware LED reports.
 - **EVO sticks:** immediate flight controls stay directly bound in Star Citizen.
 - **SEM:** Combat/Hauling LED pages reflect observed systems; native button bindings stay
   unchanged when the app page changes. Mining/Salvage pages remain placeholders.
-- **Quantum travel card:** destination, distance and time remaining, local arrival estimate,
+- **Quantum travel (cockpit only):** destination, distance and time remaining,
   spool/calibration progress and fuel. This is the current quantum leg, not an itinerary.
 
 The [5.0 review](2026-12-21-5.0-pu-review.md) records the changes and remaining live checks.
@@ -772,15 +772,16 @@ cockpit plan, "Route QT fuel".
 2. **Virtual SEM.** The 8 LEDs exactly as commanded, with real blink, on the page selected by
    the knob. **Click an LED** → the rule that drove it, the fields it read with their
    tri-state values, and the bytes sent. *"Why is B2 dark?"* becomes one click.
-3. **Quantum travel.** State badge, destination, remaining path distance, remaining time,
-   estimated arrival in the computer's local timezone, drive spool/calibration and quantum
-   fuel. Arrival = frame receipt time + game ETA; this is an estimate, not server UTC.
+3. **Quantum travel.** On the cockpit only since 2026-12-27: the user had it removed from the
+   status page, which repeated it. State badge, destination, remaining path distance, remaining time,
+   drive spool/calibration and quantum
+   fuel.
    Distance uses m/km/Gm; duration uses mm:ss or h:mm:ss. Zero is a valid reading.
    Missing values show “—”; incompatible fields show “Unsupported”. Estimates clear on
    interruption, missing vehicle, stale stream or app connection loss. There is no
    independently ticking countdown once telemetry stops. A two-second browser freshness
    guard also clears readings when the SSE transport stays open but stops delivering data.
-4. **Connection.** In-memory passphrase input, explicit authentication error and reconnect.
+4. **Connection** (its own section of the status page). In-memory passphrase input, explicit authentication error and reconnect.
    The secret is never returned in status, stored in the browser or written to app config.
 
 The raw live-field table remains a future diagnostic view, not a shipped feature.

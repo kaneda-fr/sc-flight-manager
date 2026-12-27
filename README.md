@@ -89,14 +89,14 @@ and the page selector (Combat, Hauling; Salvage and Mining are not built yet).
 **Telemetry passphrase.** The app reads it automatically from the game profile, `<channel>\USER\Client\0\Profiles\default\attributes.xml` (`GameTelemetryPassphrase`, the same place CIG's StarDeck plugin uses). Enable telemetry in game (Options > Comms, FOIP, VR & Head Tracking) or with `server.game.telemetry.enabled=1` in `user.cfg`. Otherwise paste the passphrase in the app, or set `SCFM_TELEMETRY_PASSPHRASE`. Precedence: entry in the app, then the environment variable, then the profile file. The status page shows only the source, never the value.
 
 For **5.0 PU**, enable **Game Telemetry** in the game's Comms settings. In the app, open
-**Telemetry connection · passphrase**, paste the game's passphrase and press **Connect**.
+**Telemetry connection → Passphrase**, paste the game's passphrase and press **Connect**.
 It is kept only for this app session. For headless startup, the optional environment
 variable `SCFM_TELEMETRY_PASSPHRASE` supplies the same value. Game Telemetry Actions is
 not needed. If the game regenerates the passphrase, the app re-reads the profile file and
 reconnects by itself; a passphrase you typed in the app is never replaced automatically.
 
-The **Quantum travel** card shows the current leg's destination, remaining distance/time,
-estimated local arrival, spool/calibration progress and quantum fuel. These are game
+The cockpit's **Quantum travel** panel shows the current leg's destination, remaining distance/time,
+spool/calibration progress and quantum fuel. These are game
 readings, not a route planner. Missing values show “—”; incompatible fields show
 “Unsupported”. Travel estimates clear on interruption, seat exit or stale/disconnected
 telemetry. Present zero fuel means empty; an absent fuel field means unavailable.
