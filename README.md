@@ -29,8 +29,7 @@ Three rules follow from that:
 
 ## Setup (Windows)
 
-**Without Python:** each run of the [Windows workflow](https://github.com/kaneda-fr/sc-flight-manager/actions/workflows/windows.yml)
-offers two downloads (signed in to GitHub):
+**Without Python:** the [releases page](https://github.com/kaneda-fr/sc-flight-manager/releases) offers two downloads:
 
 - `SCFM-Setup.exe` installs for your account only, without administrator rights. A newer version replaces the old
   one; quit SCFM first. Uninstalling keeps your settings, trade journal and recordings unless you say otherwise.
@@ -38,6 +37,9 @@ offers two downloads (signed in to GitHub):
   with its messages visible, for `--headless`, `--dev` and troubleshooting.
 
 Neither is signed: SmartScreen warns the first time, and **Smart App Control, when it is on, blocks them**.
+
+Builds of the latest changes are on the [Windows workflow](https://github.com/kaneda-fr/sc-flight-manager/actions/workflows/windows.yml)
+page, for those signed in to GitHub.
 
 **From the source:** install [uv](https://docs.astral.sh/uv/), then in this folder:
 
