@@ -993,6 +993,11 @@ small projector built into the panel would show it.
 - **Models:** `scfm/ui/static/ships3d/<slug>.glb`, same slugs as `static/ships`. Original low-poly models, nothing
   from the game files. Nose +Z, up +Y, centred, longest side 1, at most 2,000 triangles and 100 kB, geometry only.
   `uv run python tools/check_ship_models.py` checks them, and so does the test suite.
+- **Shapes** (`tools/build_ship_models.py`, user, 2026-12-27): most of the first models are a top outline cut out of a
+  slab, some of them crooked because the outline came from a picture in perspective. They are to be replaced by ships built
+  from a few simple volumes placed by hand, in metres. Lengths, widths and the general look are checked by eye against
+  FleetYards' views; no picture or model is read by the tool or kept here. Done: every ship
+  (2026-12-27). Variants that look alike share one shape; Hull A, B and C keep their two states, retracted and extended.
 - **View:** from behind and above, nose up, swaying 20 degrees each way. It never turns round: the shield arcs show
   front, rear, left and right, so the ship must stay lined up with them. Still when the system asks for reduced motion.
 - **Hits:** a face that loses 1 % or more flashes at each impact (user, 2026-12-23), red once it is empty, so
