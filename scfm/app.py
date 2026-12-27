@@ -171,7 +171,9 @@ def main(argv=None) -> None:
                 ledmap=LedMap(args.cache / "led_map.json"),
                 passphrase=os.environ.get("SCFM_TELEMETRY_PASSPHRASE", ""),
                 cargo_path=state_dir / "cargo.json", mission_path=state_dir / "missions.json",
-                qt_fuel_path=state_dir / "qt_fuel.json", landing_path=state_dir / "landing.json")
+                qt_fuel_path=state_dir / "qt_fuel.json", landing_path=state_dir / "landing.json",
+                eta_path=state_dir / "mission_eta.json",
+                jump_path=state_dir / "jumps.json")
     dev = DevMode(hub, redactor, args.cache / "dev-token", args.cache / "recordings",
                   mode="mock" if mock else "replay" if args.replay else "live",
                   port=args.dev_port, set_tap=core.set_dev,

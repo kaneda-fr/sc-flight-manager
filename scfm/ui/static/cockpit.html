@@ -74,6 +74,8 @@
   .mh { flex:none; display:flex; align-items:center; gap:10px; min-height:34px; padding-bottom:6px; border-bottom:1px solid #16303D; }
   .mh h2 { margin:0; font-size:15px; font-weight:600; letter-spacing:.22em; color:#7FE3EE; white-space:nowrap; }
   .mod.v .mh { border-color:#2C2350; } .mod.v .mh h2 { color:#CDB6FF; }
+  .jurnote { position:absolute; left:6px; right:6px; bottom:6px; z-index:3; display:flex; flex-direction:column; align-items:center; padding:8px 10px; border:1px solid var(--cyan); border-radius:5px; background:#06131BF5; }
+  .jurnote[hidden] { display:none; } .jurnote span { font-size:14px; letter-spacing:.14em; color:var(--dim); } .jurnote b { font-size:22px; line-height:26px; color:#E6FBFF; text-align:center; }
   .mh .sub { margin-left:auto; font-size:16px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .lbl { font-size:14px; font-weight:500; letter-spacing:.08em; color:var(--dim); white-space:nowrap; }
   .grid { display:grid; gap:6px; }
@@ -293,7 +295,7 @@
   .ann .lamp { --c:#FFB23F; --h:#FFF1CE; position:relative; isolation:isolate; min-height:0; font-size:17px; letter-spacing:.08em; border-radius:5px; color:#66727A;
          background:linear-gradient(165deg, #20272B, #0D1113 60%, #14191C); box-shadow:inset 0 0 0 1px #000, inset 0 2px 5px #000C, 0 0 0 2px #0A0C0E, 0 0 0 3px #4C555B, 0 2px 4px 3px #0008; }
   .ann .lamp.rd { --c:#FF3B30; --h:#FFD9CF; } .ann .lamp.gn { --c:#3BE07F; --h:#D9FFE8; }
-  .mh > .ann { margin:0 3px 0 auto; } .mh .lamp { flex-direction:row; gap:6px; min-width:92px; height:30px; padding:0 8px; }
+  .mh > .ann { display:flex; gap:6px; margin:0 3px 0 auto; } .mh .lamp { flex-direction:row; gap:6px; min-width:92px; height:30px; padding:0 8px; }
   .ann .lamp b { font-weight:700; transition:color .3s; } .ann .lamp i { color:#66727A; }
   .ann .lamp::before, .ann .lamp::after { content:""; position:absolute; inset:1px; border-radius:4px; pointer-events:none; }
   .ann .lamp::before { z-index:-1; opacity:0; transition:opacity .35s ease-out; background:radial-gradient(ellipse 78% 72% at 50% 48%, color-mix(in srgb, var(--c) 58%, #000), color-mix(in srgb, var(--c) 23%, #000) 105%);
@@ -340,6 +342,17 @@
   .valert { flex:none; display:flex; align-items:center; gap:12px; min-height:48px; padding:6px 14px; border-radius:6px; font-size:20px; font-weight:600; letter-spacing:.12em;
             color:#FFC870; background:#FFB23F1F; box-shadow:inset 0 0 0 1px var(--amber); }
   .valert.crit { color:#FFB0B0; background:#FF4D4D1F; box-shadow:inset 0 0 0 1px var(--red); animation:edge 1s steps(1) infinite; }
+  .valert.notice { margin-top:auto; letter-spacing:.04em; } .valert.notice b { display:block; letter-spacing:.12em; } .valert.notice span { font-size:18px; color:#E6D3D3; }
+  .valert[hidden], .shipin[hidden] { display:none; }
+  .shipin { margin-top:auto; display:flex; flex-direction:column; gap:8px; padding:8px 14px; border:1px solid var(--line, #2F7387); border-radius:6px; }
+  .shipin b { font-size:22px; letter-spacing:.12em; color:#E6FBFF; } .shipin.ready b { color:var(--green); } .notice:not([hidden]) + .shipin { margin-top:8px; }
+  .footcol { width:420px; } .footcol .kv.vrow { min-height:38px; } .footcol .airlamp { min-height:44px; height:44px; padding-block:0; }
+  .footenv .kv.vrow { min-height:54px; } .footcol .kv.vrow > .num { font-size:26px; }
+  .ends { display:flex; justify-content:space-between; padding:3px 0 5px; border-top:1px solid #16394A; } .ends > span { display:flex; align-items:baseline; gap:7px; }
+  .ends .num { font-size:22px; line-height:26px; } .ends .lbl { font-size:14px; letter-spacing:.08em; }
+  .earn { display:flex; flex-direction:column; gap:3px; padding-top:5px; border-top:1px solid #16394A; }
+  .earn > div { display:grid; grid-template-columns:1fr auto 130px; gap:12px; align-items:baseline; } .earn .lbl { font-size:16px; } .earn .cnt { font-size:16px; color:var(--dim); } .earn .num { font-size:22px; line-height:26px; text-align:right; }
+  .shipin .skews { display:flex; } .shipin .skews i { flex:1; }
   @keyframes edge { 50% { box-shadow:inset 0 0 0 1px #3A0E10; } }
   .hero { flex:1; min-height:0; display:flex; justify-content:space-around; align-items:center; }
   .hero > div { display:flex; flex-direction:column; align-items:center; gap:2px; }
@@ -1200,7 +1213,8 @@ function mkMission(panel) {   // panel = mfd(); the type chip goes in its header
   scuRow.append(el("span", null, "DELIVERED"), scuV); scuP.append(el("span", null, "COLLECTED"), scuPV);
   const scuWrap = el("div"); scuWrap.style.cssText = "display:flex;flex-direction:column;gap:4px"; scuWrap.append(scuRow, scuS, scuP);
   const list = el("div", "stops"); side.append(el("div", "lbl", "STOPS"), list);
-  main.append(title, meta, objL, obj, prog, ps, scuWrap); box.append(main, side); panel.body.append(box);
+  const left = el("div", "kv"), leftV = el("span", "num"); left.append(el("span", null, "DONE IN"), leftV); left.hidden = true;
+  main.append(title, meta, objL, obj, prog, ps, left, scuWrap); box.append(main, side); panel.body.append(box);
   // type chip + picker
   const chip = el("button", "btn chip"); chip.type = "button"; const chipT = el("span"), chipS = el("small"); chip.append(chipT, chipS);
   chip.setAttribute("aria-haspopup", "true"); panel.head.append(chip);
@@ -1212,7 +1226,7 @@ function mkMission(panel) {   // panel = mfd(); the type chip goes in its header
     picker.append(b); return b;
   });
   chip.onclick = () => { picker.hidden = !picker.hidden; };
-  return { box, main, side, title, giver, eta, obj, objL, pc, ps, scuWrap, scuRow, scuV, scuS, scuP, scuPV, list, chip, chipT, chipS, picker, pbtns };
+  return { box, main, side, title, giver, eta, left, leftV, obj, objL, pc, ps, scuWrap, scuRow, scuV, scuS, scuP, scuPV, list, chip, chipT, chipS, picker, pbtns };
 }
 function fmtCountdown(ms) {
   if (ms <= 0) return "EXPIRED";
@@ -1226,11 +1240,17 @@ function paintCountdown(m) {
   const left = end - Date.now();
   m.eta.textContent = fmtCountdown(left); m.eta.style.color = left <= 0 ? "var(--red)" : left < 600000 ? "var(--amber)" : "var(--hi)";
 }
+function paintMissionEta(m) {      // snap.mission_eta (scfm/mission_eta.py): an estimate, never the contract's deadline
+  const e = live() && vals().tracked_contract ? snap.mission_eta : null, h = e ? Math.floor(e.minutes / 60) : 0;
+  m.left.hidden = !e;
+  if (e) valueUnit(m.leftV, "≈ " + (h ? `${h} h ${String(e.minutes % 60).padStart(2, "0")}` : e.minutes), false, " min");
+}
 function missionType(c) { return c && MLAYOUT[c.type] ? c.type : "other"; }
 function paintMission(m) {
   const v = vals(), c = v.tracked_contract, na = isNA("tracked_contract");
   const type = missionType(c), L = MLAYOUT[type];
   m.title.classList.toggle("na", na);
+  paintMissionEta(m);
   m.chip.disabled = !c || !connected;
   m.chipT.textContent = c ? type.toUpperCase() : "TYPE";
   m.chipS.textContent = !c ? "" : c.type_source === "override" ? "set" : "auto";
@@ -1631,10 +1651,13 @@ const S = {};
 
   // MFD-03 FLIGHT DATA
   const m4 = mfd(root, "330px", "FLIGHT DATA", "screen"); S.m4 = m4;
+  const atmo = el("div", "ann"); S.atmo = el("div", "lamp"); S.atmo.append(el("b", null, "ATMO")); S.atmo.setAttribute("role", "img"); atmo.append(S.atmo); m4.head.append(atmo);
+  S.jur = el("div", "jurnote"); S.jur.setAttribute("role", "status"); S.jur.hidden = true;
   const air = el("div", "fdview"); S.fdAir = air;
   const tile = (parent, label, w, h, color) => { const t = el("div", "tile"), v = el("span", "num"); t.append(el("span", "lbl", label), v); parent.append(t); return { v, trend: spark(t, w, h, color) }; };
   S.flight = { speed: tile(air, "SPEED", 262, 60, COL.cyan) };
   S.flight.speed.v.style.fontSize = "38px";
+  const speedTile = S.flight.speed.v.parentNode; speedTile.style.position = "relative"; speedTile.append(S.jur);      // over the curve, never over the figure
   const pairs = el("div", "grid"); pairs.style.cssText = "grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"; air.append(pairs);
   S.flight.altitude = tile(pairs, "ALTITUDE", 112, 52, COL.cyan); S.flight.radar_altitude = tile(pairs, "RADAR ALT", 112, 52, COL.cyan);
   S.flight.vertical_speed = tile(pairs, "VERT SPEED", 112, 52, COL.amber); S.flight.g_meter = tile(pairs, "G-FORCE", 112, 52, COL.cyan);
@@ -1649,7 +1672,9 @@ const S = {};
   S.q.sec.style.flex = "1";
   const m5 = mfd(col4, "", "ALARMS"); m5.sec.style.flex = "none";
   const doorBox = el("div", "ann"); S.doors = el("div", "lamp"); S.doorsText = el("i");
-  S.doors.append(el("b", null, "DOORS"), S.doorsText); S.doors.setAttribute("role", "img"); doorBox.append(S.doors); m5.head.append(doorBox);
+  S.doors.append(el("b", null, "DOORS"), S.doorsText); S.doors.setAttribute("role", "img");
+  S.impound = el("div", "lamp"); S.impound.append(el("b", null, "IMPOUND")); S.impound.setAttribute("role", "img");
+  doorBox.append(S.impound, S.doors); m5.head.append(doorBox);
   S.ann = el("div", "grid ann");
   S.annNodes = ANN.map(([, l]) => { const d = el("div", "lamp"), t = el("i"); d.append(el("b", null, l), t); d.setAttribute("role", "img"); S.ann.append(d); return [d, t]; });
   m5.body.append(S.ann);
@@ -1782,6 +1807,19 @@ function fmtDur(s) {                            // mm:ss under an hour, then h:m
   const t = Math.max(0, Math.floor(s)), two = n => String(n).padStart(2, "0");
   return t < 3600 ? [`${two(Math.floor(t / 60))}:${two(t % 60)}`, ""] : [`${Math.floor(t / 3600)}:${two(Math.floor(t / 60) % 60)}`, "h"];
 }
+// ATMO lamp, lit in the air of a planet. The authority is always in the top bar: here only for a few
+// seconds, when the ship crosses into another one.
+const JUR_MS = 8000, jur = { last: null, until: 0, timer: 0 };
+function paintSky(landed) {
+  const v = vals(), air = v.in_atmosphere, now = v.jurisdiction || null;
+  S.atmo.parentNode.hidden = landed || isNA("in_atmosphere");
+  S.atmo.className = "lamp" + (air === true ? " gn" : ""); S.atmo.setAttribute("aria-label", "Atmosphere: " + (air === true ? "in the air of a planet" : air === false ? "no" : "unknown"));
+  if (now && now !== jur.last) {
+    if (jur.last && !landed) { jur.until = Date.now() + JUR_MS; clearTimeout(jur.timer); jur.timer = setTimeout(render, JUR_MS + 50); S.jur.replaceChildren(el("span", null, "ENTERING"), el("b", null, now)); }
+    jur.last = now;
+  }
+  S.jur.hidden = landed || Date.now() >= jur.until;
+}
 function paintGround() {
   const on = isLanded();
   const approach = isLanding();
@@ -1789,7 +1827,7 @@ function paintGround() {
   S.fdAir.hidden = on || approach; S.fdLanding.hidden = !approach; S.fdGround.hidden = !on;
   S.m4.sub.textContent = on ? "LANDED" : "";
   retune(S.m4.sec, S.m4.title.textContent, approach && snap.landing.pull_up);
-  paintLanding();
+  paintLanding(); paintSky(on);
   if (!on) return;
   const f = snap.flight_log, since = num(f.landed_for_s) ? f.landed_for_s + (Date.now() - flAt) / 1000 : null;
   const set = (node, s) => { const [text, unit] = fmtDur(s); swap(node, text, ...(unit ? [el("small", null, unit)] : [])); };
@@ -1936,7 +1974,7 @@ const F = {};
   F.vitals = [big(VITALS[0]), big(VITALS[1]), temp(VITALS[2]), heart(VITALS[3]), small(VITALS[4]), small(VITALS[5]), intox(VITALS[6])];
   m1.body.append(F.alert, hero, pair, needs);
 
-  const m2 = mfd(root, "420px", "ENVIRONMENT", "screen"); F.m2 = m2;
+  const m2 = mfd(root, "420px", "ENVIRONMENT", "screen"); F.m2 = m2; m2.sec.classList.add("footenv");
   const air = el("div", "lamp airlamp");
   const tw = el("div"), trow = el("div", "kv"), tv = el("span", "num"); tv.style.fontSize = "30px"; trow.append(el("span", null, "OUTSIDE TEMP"), tv);
   const W = 374, tx = t => (t + 150) / 300 * W, th = sv("svg", { width: W, height: 46, viewBox: `0 0 ${W} 46`, "aria-hidden": "true" });
@@ -1950,14 +1988,29 @@ const F = {};
     mk(ENVIRONMENT[1], ({ text, na, raw }) => { valueUnit(tv, text, na); if (num(raw)) { mark.setAttribute("transform", `translate(${tx(Math.max(-150, Math.min(150, raw)))} 0)`); mark.setAttribute("visibility", "visible"); } else mark.setAttribute("visibility", "hidden"); }),
     row(ENVIRONMENT[2], ""), row(ENVIRONMENT[3], "g"), row(ENVIRONMENT[4], "atm")];
 
-  const m3 = mfd(root, "420px", "JURISDICTION", "screen"); F.m3 = m3;
+  const col3 = el("div", "col footcol"); root.append(col3);
+  const m3 = mfd(col3, "", "JURISDICTION", "screen"); F.m3 = m3; m3.sec.style.flex = "none";
   F.arm = el("div", "lamp airlamp"); m3.body.append(F.arm);
   const jrow = l => { const v = kv(m3.body, l); v.parentNode.classList.add("vrow"); return v; };
   F.jur = jrow("AUTHORITY");
   const cr = jrow("CRIMESTAT"), crime = el("span", "crime"), sk = el("span", "skews"); F.crime = el("span", "num");
   for (let i = 0; i < 5; i++) sk.append(el("i"));
   crime.append(sk, F.crime); cr.replaceWith(crime); F.crimeBoxes = [...sk.children];
-  F.uec = jrow("UEC"); F.seat = jrow("SEAT / ROLE");
+  F.seat = jrow("SEAT / ROLE");
+  // the wallet, then what the finished missions of this game session paid, by type (snap.earnings, scfm/gamelog/payments.py)
+  const me = mfd(col3, "", "EARNINGS", "screen"); F.me = me; me.sec.style.flex = "1";
+  const bal = kv(me.body, "UEC"); bal.parentNode.classList.add("vrow"); F.uec = bal;
+  const ses = kv(me.body, "MISSIONS, THIS SESSION"); ses.parentNode.classList.add("vrow"); F.earned = ses;
+  const ends = el("div", "ends"); F.ends = {}; me.body.append(ends);
+  for (const [k, name] of [["complete", "COMPLETED"], ["failed", "FAILED"], ["abandoned", "ABANDONED"]]) {
+    const box = el("span"); F.ends[k] = el("b", "num"); box.append(F.ends[k], el("span", "lbl", name)); ends.append(box); }
+  F.earnRows = el("div", "earn"); me.body.append(F.earnRows);
+  // what Game.log announces (snap.notices): why the ship is gone, and the one on its way to the hangar
+  F.imp = el("div", "valert crit notice"); F.imp.setAttribute("role", "alert"); F.imp.hidden = true;
+  F.impWhy = el("span"); const iw = el("div"); iw.append(el("b", null, "SHIP IMPOUNDED"), F.impWhy); F.imp.append(warnIco(), iw);
+  F.ship = el("div", "shipin"); F.ship.setAttribute("role", "status"); F.ship.hidden = true;
+  F.shipText = el("b"); F.shipBar = el("span", "skews"); F.shipBar.setAttribute("aria-hidden", "true"); for (let i = 0; i < 6; i++) F.shipBar.append(el("i"));
+  F.ship.append(F.shipText, F.shipBar); m2.body.append(F.imp, F.ship);
 
   const m4 = mfd(root, "flex", "MISSION", "screen"); F.m4 = m4; F.mission = mkMission(m4);
   F.haul = mkHaulPanel(root);   // replaces MISSION while a cargo contract is active
@@ -3339,6 +3392,9 @@ else {
     t.textContent = unsup || s == null ? word : "";          // the lamp says the rest: dark, amber (minor) or red (major)
     d.setAttribute("aria-label", `${name} ${word}`);
   });
+  const restricted = live() && !!(snap.notices || {}).restricted;      // Game.log only (scfm/gamelog/notices.py)
+  S.impound.className = "lamp" + (restricted ? " rd flash" : "");
+  S.impound.setAttribute("aria-label", restricted ? "Restricted area: the vehicle will be impounded" : "Impound: no warning");
   // one state for the whole ship: dark = closed, amber = open, red = open off the ground
   const open = v.door_open, doorNA = isNA("door_open"), aloft = v.is_landed === false;
   S.doors.className = "lamp" + (doorNA || !open ? "" : aloft ? " rd" : " am");
@@ -3347,7 +3403,28 @@ else {
   paintHold(S.hold);
   paintMission(S.mission);
 }
+function paintNotices() {
+  const n = live() && snap.notices || {}, ship = n.ship, ready = !!ship && ship.state === "ready";
+  F.imp.hidden = !n.impounded; F.impWhy.textContent = n.impounded || "";
+  F.ship.hidden = !ship; if (!ship) return;
+  F.ship.classList.toggle("ready", ready); F.shipText.textContent = ready ? "SHIP READY" : "SHIP ARRIVING";
+  [...F.shipBar.children].forEach((b, i) => { b.style.background = i < ship.stage ? ready ? COL.green : COL.cyan : ""; });
+}
+const EARN_ROWS = 3, ENDS = { complete: "var(--green)", failed: "var(--red)", abandoned: "var(--amber)" };
+function paintEarnings() {
+  const e = snap.earnings, log = (snap.missions || {}).status === "ok" && !!e;
+  // "≥": a mission that ended before the app started, or whose payment was not seen
+  const sum = t => t.unknown === t.count ? "—" : (t.unknown ? "≥ " : "") + t.earned_auec.toLocaleString("en-US");
+  const types = log ? e.types : [], add = (a, b) => ({ type: "more", count: a.count + b.count, earned_auec: a.earned_auec + b.earned_auec, unknown: a.unknown + b.unknown });
+  const none = { count: 0, earned_auec: 0, unknown: 0 }, all = types.reduce(add, none);
+  F.earned.textContent = !log ? "—" : all.count ? sum(all) : "0"; F.earned.style.color = all.earned_auec ? "var(--green)" : "";
+  for (const k in ENDS) { const n = log ? (e.outcomes || {})[k] : null; F.ends[k].textContent = n ?? "—"; F.ends[k].style.color = n ? ENDS[k] : "var(--dim)"; }
+  const rows = types.length <= EARN_ROWS ? types : [...types.slice(0, EARN_ROWS - 1), types.slice(EARN_ROWS - 1).reduce(add, none)];
+  F.earnRows.replaceChildren(...rows.map(t => {
+    const row = el("div"); row.append(el("span", "lbl", t.type.toUpperCase()), el("span", "cnt", "×" + t.count), el("span", "num", sum(t))); return row; }));
+}
 function renderFoot(v) {
+  paintNotices(); paintEarnings();
   const alerts = paintFields(F.vitals); paintFields(F.env);
   F.alert.hidden = !alerts.length;
   F.alert.classList.toggle("crit", alerts.some(a => a.state === "crit"));
@@ -3405,7 +3482,7 @@ function retune(sec, page, alarm) {           // another page on the same screen
 }
 const isOff = k => vals()[k] === false && !isNA(k);
 function renderQuantum(q, ok) {
-  const Q = S.q, states = { OFF: "DRIVE OFF", IDLE: "NO TARGET", ALIGNING: "ALIGNING", TRAVELING: "TRAVELING", COOLDOWN: "COOLDOWN" };
+  const Q = S.q, states = { OFF: "DRIVE OFF", IDLE: "IDLE", ALIGNING: "ALIGNING", TRAVELING: "TRAVELING", COOLDOWN: "COOLDOWN" };
   const qa = q.availability || {}, na = k => qa[k] === "unsupported";
   const st = ok && q.status === "live" ? q.state : null;
   // landed, the screen shows the maintenance list instead: it stays lit whatever the drive does.
@@ -3415,18 +3492,25 @@ function renderQuantum(q, ok) {
   const nav = !isNA("master_mode") && vals().master_mode === "NAVIGATION";
   screenPower(Q.sec, ok && !isLanded() && (st === "OFF" && !nav || scm || isOff("power_powerplants")));
   // aligned on the target and calibrated (100 %), the drive is locked: ready to jump
-  const pct = ok ? q.calibration_percent : null, locked = st === "ALIGNING" && num(pct) && pct >= 99.5;
-  Q.pill.textContent = q.status === "unsupported" ? "n/a" : locked ? "LOCK" : states[st] || "—";
-  Q.pill.style.color = locked ? COL.green : { ALIGNING: COL.amber, TRAVELING: COL.green }[st] || "var(--dim)";
-  Q.pill.classList.toggle("flash", st === "ALIGNING");
+  // (`locked` comes from the backend). The game still says IDLE while it calibrates.
+  const locked = ok && q.status === "live" && q.locked === true, aligning = !locked && (st === "ALIGNING" || st === "IDLE" && q.calibration_percent > 0);
+  Q.pill.textContent = q.status === "unsupported" ? "n/a" : locked ? "LOCK" : aligning ? states.ALIGNING : st === "IDLE" && q.target_set ? "TARGET SET" : states[st] || "—";
+  Q.pill.style.color = locked || st === "TRAVELING" ? COL.green : aligning ? COL.amber : "var(--dim)";
+  Q.pill.classList.toggle("flash", locked || aligning);
   const get = k => ok ? q[k] : null;
   const set = (node, k, text) => { node.classList.toggle("na", na(k)); node.textContent = na(k) ? "n/a" : text == null ? "—" : text; };
   const bar = (b, k, x) => { set(b.v, k, x == null ? null : x + "%"); b.f.style.width = (x ?? 0) + "%"; };
   bar(Q.spool, "spool_ratio", get("spool_percent"));
   bar(Q.cal, "calibration_ratio", get("calibration_percent"));
-  set(Q.dv, "destination", get("destination"));
+  // the game names the target only as the jump starts: before, the name an earlier jump taught (scfm/jump_eta.py)
+  // a base on the ground: the game gives its planet only, until its own name is known
+  const base = get("surface") && !get("target") ? "Surface base" : null, there = get("destination");
+  const aimed = there ? there + (base ? " · " + base.toLowerCase() : "") : get("target_set") && (get("target") || base);
+  if (aimed) { Q.dv.classList.remove("na"); Q.dv.textContent = aimed; } else set(Q.dv, "destination", null);
   const p = get("progress_percent");
-  set(Q.eta, "eta_seconds", get("time_remaining"));
+  // before the jump: the time it will take, learned from earlier ones (scfm/jump_eta.py). It does not count down
+  const soon = locked && q.jump_time;
+  if (soon) { Q.eta.classList.remove("na"); Q.eta.textContent = "≈ " + soon; } else set(Q.eta, "eta_seconds", get("time_remaining"));
   set(Q.dist, "remaining_distance_m", get("distance_remaining"));
   Q.pc.style.width = (na("progress") || !num(p) ? 0 : Math.max(0, Math.min(100, p))) + "%";
   Q.tb.setAttribute("aria-valuenow", num(p) ? p : 0);

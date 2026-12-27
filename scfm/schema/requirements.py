@@ -135,6 +135,7 @@ COCKPIT = (
     _scalar("VehicleFlightInstruments", "speed", "float"),
     _scalar("VehicleFlightInstruments", "altitude", "float", presence=True),
     _scalar("VehicleFlightInstruments", "vertical_speed_indicator", "float"),
+    _scalar("VehicleFlightInstruments", "atmospheric_density", "float"),
     _scalar("VehicleFlightInstruments", "heading", "float"),
     _msg("VehicleFlightInstruments", "g_meter", "Gauge"),
     _scalar("Gauge", "current", "float"),

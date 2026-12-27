@@ -363,3 +363,31 @@ def test_a_fault_turns_red_without_a_new_frame_and_starts_over_when_the_link_dro
     core.on_link("live")
     core.on_frame(fault)
     assert red() == []
+
+
+def test_in_atmosphere_near_a_planet_only_and_without_flicker():
+    from scfm.ui.cockpit import AirWatch
+    air = AirWatch()
+
+    def seen(density, altitude=3000.0, link="live"):
+        view = CockpitState(atmospheric_density=density, altitude=altitude if altitude is UNKNOWN else Known(altitude))
+        out = cockpit_status(ShipState(), view, link, air=air)
+        return out["values"]["in_atmosphere"], out["availability"]["in_atmosphere"]
+
+    assert seen(Known(7.5e-5)) == (False, "known")
+    assert seen(Known(.007)) == (False, "known")
+    assert seen(Known(.02)) == (True, "known")
+    assert seen(Known(.007)) == (True, "known")                     # between the two limits: as before
+    assert seen(Known(.004)) == (False, "known")
+    assert seen(Known(1.2), UNKNOWN) == (False, "known")            # the air of a hangar in space
+    assert seen(UNKNOWN) == (None, "unknown")
+    assert seen(UNSUPPORTED) == (None, "unsupported")
+    assert seen(Known(1.2), link="down")[0] is None
+
+
+def test_the_air_density_is_read_from_the_flight_instruments():
+    data = json.loads(json.dumps(FULL))
+    data["vehicle"]["state"]["flight"]["instruments"]["atmospheric_density"] = 1.19
+    ship, cockpit = snapshot(data)
+    assert cockpit.atmospheric_density == Known(pytest.approx(1.19))
+    assert cockpit_status(ship, cockpit, "live")["values"]["in_atmosphere"] is True

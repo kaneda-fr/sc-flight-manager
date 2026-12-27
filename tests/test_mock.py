@@ -60,7 +60,8 @@ def test_scenario_is_deterministic(recording, tmp_path):
 
 def test_gamelog_lines_hold_no_player_handle_or_id(events):
     lines = [p for _, kind, p in events if kind == "gamelog"]
-    assert lines and not any("Player" in line for line in lines)
+    # the route lines say "Player Selected Quantum Target" and "Player has selected": words, not a handle
+    assert lines and not any("Player[" in line or "PlayerId" in line or "Handle" in line for line in lines)
 
 
 def _dedup(values):
@@ -140,7 +141,8 @@ def test_the_quantum_drive_holds_its_lock_before_the_jump(events):
     """Calibrated but not gone yet, for a few seconds: long enough to see LOCK on the page."""
     held = [t for t, kind, msg in events if kind == "frame"
             for v in [translate(msg, set())]
-            if v.quantum_state.value == "ALIGNING" and v.quantum_calibration_ratio.value == 1]
+            if v.quantum_state.value == "IDLE" and v.quantum_calibration_ratio.value == 1
+            and t < scenario.TRAVEL[0]]
     assert held and scenario.TRAVEL[0] - held[0] >= 3
 
 

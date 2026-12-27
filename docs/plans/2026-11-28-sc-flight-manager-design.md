@@ -82,7 +82,7 @@ The travel card adds:
 
 | Path under `vehicle.state` | Contract | Presentation |
 |---|---|---|
-| `quantum_travel.state` | `QuantumTravelState` enum | OFF / IDLE / ALIGNING / TRAVELING / COOLDOWN |
+| `quantum_travel.state` | `QuantumTravelState` enum | OFF / IDLE / ALIGNING / TRAVELING / COOLDOWN. IDLE lasts through calibration and lock; ALIGNING only the last 0.1 s (one real jump, 2026-12-27) |
 | `quantum_travel.destination` | Optional `LocationName` | Localized `display_name`, stable `id` fallback |
 | `quantum_travel.eta_seconds` | Optional float | Time remaining; only displayed while traveling |
 | `quantum_travel.remaining_distance_m` | Optional double | Remaining path distance; only displayed while traveling |

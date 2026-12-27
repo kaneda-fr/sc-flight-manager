@@ -186,6 +186,8 @@ _SPECS: dict[str, _Spec] = {
     "altitude": _leaf(_INSTRUMENTS, "VehicleFlightInstruments", "altitude", _optional_finite),
     "vertical_speed": _leaf(_INSTRUMENTS, "VehicleFlightInstruments",
                             "vertical_speed_indicator", _finite),
+    "atmospheric_density": _leaf(_INSTRUMENTS, "VehicleFlightInstruments",
+                                 "atmospheric_density", _finite),
     "heading": _leaf(_INSTRUMENTS, "VehicleFlightInstruments", "heading", _heading),
     "g_meter": _spec(_INSTRUMENTS, "VehicleFlightInstruments", "g_meter", _gauge,
                      (P + "Gauge", "current"), (P + "Gauge", "max")),
@@ -244,6 +246,7 @@ class CockpitState:
     speed: Tri = UNKNOWN                   # m/s
     altitude: Tri = UNKNOWN                # m above sea level, only near a planet
     vertical_speed: Tri = UNKNOWN          # m/s
+    atmospheric_density: Tri = UNKNOWN     # kg/m3, of the air around the ship (a hangar's too)
     heading: Tri = UNKNOWN                 # degrees 0..360
     g_meter: Tri = UNKNOWN                 # Known(Gauge(current, peak))
     boost_engaged: Tri = UNKNOWN

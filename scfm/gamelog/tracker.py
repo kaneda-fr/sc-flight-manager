@@ -4,10 +4,11 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
-from scfm.mission import classify, scu_progress
+from scfm.mission import MISSION_TYPES, classify, contract_key, scu_progress
 
 from scfm.gamelog.events import (Accepted, Ended, Event, Leg, Marker, MissionTag,
                                  ObjectiveState, Reward)
+from scfm.gamelog.payments import Payments
 
 MAX_ENDED_SHOWN = 10
 MAX_ENDED_KEPT = 200
@@ -256,15 +257,21 @@ class Tracker:
         self._objective_owner: dict[str, str] = {}       # objective id -> mission id
         self._last_ended: _Mission | None = None
         self._said = 0
+        self._payments = Payments()
 
     def _mission(self, mission_id: str) -> _Mission:
         return self._missions.setdefault(mission_id, _Mission(mission_id))
 
     # ---- events ----
 
-    def apply(self, event: Event, where: str | None = None) -> None:
+    def balance(self, value: int | None, now: float) -> bool:
+        """The wallet, None while unknown. True when it paid a finished mission."""
+        return self._payments.balance(value, now)
+
+    def apply(self, event: Event, where: str | None = None, now: float | None = None) -> None:
         """`where` is the player's innermost location as the event happens; None for old
-        lines read back from the log. A pickup leg that completes keeps it."""
+        lines read back from the log. A pickup leg that completes keeps it. `now` is the clock
+        given to `balance`, None for old lines too: what they paid is not known."""
         if isinstance(event, Accepted):
             m = self._mission(event.mission_id)
             if m.title is None:
@@ -297,7 +304,11 @@ class Tracker:
             if m.status is None:
                 m.status, m.ended_at = event.status, event.time
                 self._last_ended = m
+                if now is not None and m.status == "complete":
+                    self._payments.completed(m, now)
                 self._prune()
+            elif m.status == "failed" and event.status == "abandoned":
+                m.status = "abandoned"           # the second of the two lines says it better
         elif isinstance(event, Reward):
             m = self._last_ended
             if m is not None and m.reward is None:
@@ -342,6 +353,29 @@ class Tracker:
         app never saw it active (it read the log after the hand-in)."""
         ended = [m for m in self._missions.values() if m.known and m.status and m.ended_at]
         return max(ended, key=lambda m: _seconds(m.ended_at) or 0).accepted_at if ended else None
+
+    def earnings(self, override=lambda key: None) -> dict:
+        """{earned_auec, types: [{type, count, earned_auec, unknown}]} of the completed missions, best
+        type first. `unknown`: how many of them have no known amount. `override`: the pilot's type
+        for a contract key (scfm/mission.py), if any."""
+        types: dict[str, dict] = {}
+        for m in self._missions.values():
+            if not (m.known and m.status == "complete"):
+                continue
+            kind = override(contract_key(m.definition_id, m.title)) or classify(m.title, None) \
+                or (m.kind() if m.kind() in MISSION_TYPES and m.kind() != "other" else None) \
+                or classify((m.contract or "").replace("_", " "), None) or "other"
+            row = types.setdefault(kind, {"type": kind, "count": 0, "earned_auec": 0, "unknown": 0})
+            row["count"] += 1
+            row["earned_auec"] += m.reward or 0
+            row["unknown"] += m.reward is None
+        rows = sorted(types.values(), key=lambda r: (-r["earned_auec"], -r["count"], r["type"]))
+        return {"earned_auec": sum(r["earned_auec"] for r in rows), "types": rows}
+
+    def outcomes(self) -> dict:
+        """How many missions ended each way: {complete, failed, abandoned}."""
+        ended = [m.status for m in self._missions.values() if m.known and m.status]
+        return {status: ended.count(status) for status in ("complete", "failed", "abandoned")}
 
     def ended_since(self, stamp: str | None) -> tuple:
         """(SCU delivered, contracts completed) by the contracts that ended at or after

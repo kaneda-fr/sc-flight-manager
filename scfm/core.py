@@ -17,6 +17,7 @@ import asyncio
 import contextlib
 import datetime as dt
 import logging
+import math
 import os
 import re
 import time
@@ -28,10 +29,13 @@ from scfm.cargo import CargoBook, load_book, load_table, save_book
 from scfm.flight_log import FlightLog
 from scfm.landing import LandingGuide, load_brakes, save_brakes
 from scfm.gamelog import LogTail, Tracker, parse_line
+from scfm.gamelog.notices import Notices
 from scfm.mission import MissionOverrides, MissionUnavailable, contract_key, resolve
 from scfm.policy import POSITIONS, evaluate, to_configs
 from scfm.policy.led import off
 from scfm.policy.evaluate import PAGES
+from scfm.jump_eta import JumpEta, load_jumps, save_jumps
+from scfm.mission_eta import MissionEta, load_eta, save_eta
 from scfm.qt_fuel import QtFuelMeter, load_rates, save_rates
 from scfm.state import StateStore, translate, translate_cockpit
 from scfm.state.cockpit import ContractDetails
@@ -41,8 +45,8 @@ from scfm.telemetry.actions import (ALLOWLIST, LOCAL_MIN_INTERVAL, ActionClient,
 from scfm.telemetry.client import TelemetryClient
 from scfm.telemetry.profile import channel_name, channel_root, find_profile, profile_stamp, valid_passphrase
 from scfm.telemetry.recording import replay_events
-from scfm.ui.cockpit import SlowAlarms, cockpit_status
-from scfm.ui.quantum import quantum_status
+from scfm.ui.cockpit import AirWatch, SlowAlarms, cockpit_status
+from scfm.ui.quantum import duration, quantum_status
 from scfm.vkb.device import LedWriter, ScannedDevice, open_device
 from scfm.vkb.inventory import KNOWN_PIDS, SEM_LEDS
 from scfm.vkb.ledmap import EVO_SLOTS, SEM_SLOTS, LedMap, channel as slot_channel, label as slot_label
@@ -207,7 +211,7 @@ class Core:
                  profile_finder=find_profile, profile_stamper=profile_stamp,
                  actions_factory=ActionClient.for_pool,
                  cargo_path=None, mission_path=None, cargo_table: dict | None = None,
-                 qt_fuel_path=None, landing_path=None,
+                 qt_fuel_path=None, landing_path=None, eta_path=None, jump_path=None,
                  recording=None, replay_file: Path | None = None, mock: bool = False,
                  log_listener=None, dev=None,
                  wall_clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)) -> None:
@@ -241,6 +245,16 @@ class Core:
         self.landing = LandingGuide(fixed_brakes=mock)       # WP38: approach speed and PULL UP
         self._landing_path = landing_path
         self._landing_published: object = _NEVER
+        self.eta = MissionEta()             # WP40: time left to finish the tracked delivery
+        self._eta_path = eta_path
+        self._eta_published = None
+        self.jump_eta = JumpEta()           # WP41: time of the selected jump, before it starts
+        self._jump_path = jump_path
+        self._jumped = False                # out of a jump, its calibration not cleared yet
+        self._air = AirWatch()
+        self.notices = Notices()            # WP42: ship delivery, restricted area, impound
+        self._notices_published = None
+        self._earnings_published = None
         self._slow_alarms = SlowAlarms()    # caution lamps that turn red after a while
         self._learned_lock = asyncio.Lock()
         self._learned_saves: set[asyncio.Task] = set()
@@ -366,6 +380,9 @@ class Core:
             if self._link == "live":
                 landed = state.is_landed
                 self.flight.observe(landed.value if isinstance(landed, Known) else None, now)
+            uec = view.uec_balance
+            # published by the refresh below
+            self._tracker.balance(uec.value if isinstance(uec, Known) and self._link == "live" else None, now)
             self._measure_qt_fuel(state, view)
             self._guide_landing(state, view, now)
             self.refresh()
@@ -438,6 +455,7 @@ class Core:
             self.qt_fuel.abandon()
             self.landing.abandon()
             self.flight.unlink()
+            self._tracker.balance(None, self._clock())
         if state == "live" and previous != "live":
             self._refresh_actions()
         elif state != "live" and self._actions is not None and previous == "live":
@@ -513,6 +531,8 @@ class Core:
         await self.missions.load(self._mission_path)
         await load_rates(self.qt_fuel, self._qt_fuel_path)
         await load_brakes(self.landing, self._landing_path)
+        await load_eta(self.eta, self._eta_path)
+        await load_jumps(self.jump_eta, self._jump_path)
         self._publish_cargo()
         self.refresh()
 
@@ -549,15 +569,20 @@ class Core:
         self._notify_log("line", _LOG_STAMP.sub(f"<{now}Z>", line, count=1))
         if self._dev is not None:
             self._dev.gamelog((line,))
+        self.jump_eta.line(line)
+        self.notices.line(line, self._clock())
         event = parse_line(line)
         if event is not None:
-            self._tracker.apply(event, where=self._live_place())
+            self._tracker.apply(event, where=self._live_place(), now=self._clock())
             self._publish_missions()
 
     def replay_loop(self) -> None:
         """Replay mode: the recording starts over, so does what it built."""
         self._notify_log("reset")
         self._tracker.reset()
+        self.eta.reset()
+        self.jump_eta.reset()
+        self.notices.reset()
         self._last_run = None
         self._dest_name = None
         self.qt_fuel.abandon()
@@ -610,6 +635,51 @@ class Core:
             self._missions_published = payload
             self.hub.publish(missions=payload)
             self._publish_flight()
+        earnings = {**self._tracker.earnings(self.missions.get), "outcomes": self._tracker.outcomes()}
+        if earnings != self._earnings_published:
+            self._earnings_published = earnings
+            self.hub.publish(earnings=earnings)
+
+    def _publish_eta(self, tracked: dict | None, quantum: dict, now: float) -> None:
+        try:
+            learned = self.eta.observe(self._missions_published, tracked, quantum, now,
+                                       self._log_caught_up or self._replay_file is not None)
+        except Exception:  # noqa: BLE001 - the estimate must not cost the LEDs
+            log.exception("the mission ETA failed")
+            return
+        if learned:
+            self._save_learned(save_eta, self.eta, self._eta_path)
+        status = self.eta.status()
+        if status != self._eta_published:
+            self._eta_published = status
+            self.hub.publish(mission_eta=status)
+
+    def _predict_jump(self, quantum: dict, view) -> None:
+        """Adds `locked` (on the target and calibrated) and, then, the time the jump will take."""
+        # The game says IDLE while it calibrates and once it is done; ALIGNING lasts 0.1 s, just before the jump
+        phase, ready = quantum["state"], (quantum["calibration_ratio"] or 0) >= .995
+        self._jumped = phase == "TRAVELING" or self._jumped and ready
+        quantum["locked"] = phase in ("IDLE", "ALIGNING") and ready and not self._jumped
+        quantum["jump_seconds"] = quantum["jump_time"] = quantum["target"] = None
+        quantum["target_set"] = quantum["surface"] = False
+        try:
+            name = getattr(view, "vehicle_class_name", None)
+            learned = self.jump_eta.observe(quantum, name.value if isinstance(name, Known) else None)
+            seconds = self.jump_eta.seconds() if quantum["locked"] else None
+            chosen, quantum["target"] = self.jump_eta.target
+            quantum["surface"] = self.jump_eta.surface
+            if quantum["destination"] and quantum["surface"] and quantum["target"]:
+                quantum["destination"] = quantum["target"]          # the game gives only the planet
+            # it calibrates only on a target; IDLE alone does not say that there is none
+            quantum["target_set"] = phase in ("IDLE", "ALIGNING") and not self._jumped and (
+                chosen or (quantum["calibration_ratio"] or 0) > 0)
+        except Exception:  # noqa: BLE001 - the estimate must not cost the LEDs
+            log.exception("the jump time failed")
+            return
+        if learned:
+            self._save_learned(save_jumps, self.jump_eta, self._jump_path)
+        if seconds is not None:
+            quantum["jump_seconds"], quantum["jump_time"] = math.ceil(seconds), duration(seconds)
 
     def _tracked_for_missions(self) -> dict | None:
         details = self._tracked_contract()
@@ -630,6 +700,9 @@ class Core:
         """Forget every tracked contract; the log is read on from its current end."""
         async with self._mission_lock:
             self._tracker.reset()
+            self.eta.reset()
+            self.jump_eta.reset()
+            self.notices.reset()
             self._last_run = None
             self._dest_name = None
             if self._log_tail is not None:
@@ -661,6 +734,9 @@ class Core:
                 self.flight.reset()
             self._log_seen = True
             self._tracker.reset()
+            self.eta.reset()
+            self.jump_eta.reset()
+            self.notices.reset()
             self._last_run = None
             self._recorded_reset()
             self._log_path, self._log_tail = path, LogTail(path)
@@ -677,6 +753,9 @@ class Core:
         if reset:
             self.flight.reset()
             self._tracker.reset()
+            self.eta.reset()
+            self.jump_eta.reset()
+            self.notices.reset()
             self._last_run = None
             self._recorded_reset()
             self._log_caught_up = False
@@ -688,9 +767,11 @@ class Core:
         for line in lines:
             if live:
                 self._notify_log("line", line)
+                self.notices.line(line, self._clock())
+            self.jump_eta.line(line, live)
             event = parse_line(line)
             if event is not None:
-                self._tracker.apply(event, where=where)
+                self._tracker.apply(event, where=where, now=self._clock() if live else None)
             pairs.append((line, event is not None))
         if self._recording is not None:
             # batches: a very long first poll must not overflow the writer's queue
@@ -718,6 +799,9 @@ class Core:
         if path is None and self._log_path is not None:
             self._log_path = self._log_tail = None
             self._tracker.reset()
+            self.eta.reset()
+            self.jump_eta.reset()
+            self.notices.reset()
             self._last_run = None
             self._recorded_reset()
         self._log_status = status
@@ -875,20 +959,29 @@ class Core:
         quantum = quantum_status(state, self._link, self._frame_received_at)
         (quantum["fuel_per_gm"], quantum["fuel_samples"],
          quantum["fuel_rate_live"]) = self.qt_fuel.estimate()
+        view = self.store.cockpit_snapshot()
+        self._predict_jump(quantum, view)
         if quantum != self._quantum_published:
             self._quantum_published = quantum
             self.hub.publish(quantum=quantum)
+        notices = self.notices.status(now)
+        if notices != self._notices_published:
+            self._notices_published = notices
+            self.hub.publish(notices=notices)
         landing = self.landing.status()
         if landing != self._landing_published:
             self._landing_published = landing
             self.hub.publish(landing=landing)
-        view = self.store.cockpit_snapshot()
         self._follow_ship(view)
         self._update_destination(quantum, now)
         self._publish_missions()
         self._publish_flight()
+        details = self._tracked_contract()
+        self._publish_eta(None if details is None else
+                          {"title": details.title, "completed": details.completed}, quantum, now)
         cockpit = cockpit_status(state, view, self._link, self._frame_received_at,
-                                 self._mission_override(), slow=self._slow_alarms, now=now)
+                                 self._mission_override(), slow=self._slow_alarms, now=now,
+                                 air=self._air)
         if cockpit != self._cockpit_published:
             self._cockpit_published = cockpit
             self.hub.publish(cockpit=cockpit)

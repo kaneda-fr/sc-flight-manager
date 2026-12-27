@@ -21,7 +21,7 @@ _FROM_SHIP = ("is_landed", "door_open", "gear", "transformation", "radar_altitud
               "quantum_fuel", "decoys", "noise")
 # CockpitState fields shown as-is; annunciators are assembled separately
 _FROM_COCKPIT = tuple(f.name for f in dc_fields(CockpitState) if not f.name.startswith("ann_"))
-VALUE_KEYS = _FROM_SHIP + _FROM_COCKPIT
+VALUE_KEYS = tuple("in_atmosphere" if k == "atmospheric_density" else k for k in _FROM_SHIP + _FROM_COCKPIT)
 
 
 def _plain(value):
@@ -91,6 +91,21 @@ class SlowAlarms:
         return {name for name, since in self._since.items() if now - since >= SLOW_S}
 
 
+class AirWatch:
+    """In the air of a planet or not. The game gives an altitude only near one: without it, the air is a
+    hangar's. Between the two limits the answer stays what it was, so that the lamp does not flicker."""
+    ENTER, LEAVE = 0.01, 0.005              # kg/m3; placeholders: 0.00007 measured in space, 0.69 at 5 km
+
+    def __init__(self) -> None:
+        self._inside = False
+
+    def inside(self, density: float | None, altitude: float | None) -> bool | None:
+        if density is None:
+            return None
+        self._inside = altitude is not None and density > (self.LEAVE if self._inside else self.ENTER)
+        return self._inside
+
+
 def _critical(values: dict, slow: SlowAlarms, now: float) -> list[str]:
     """The warnings shown red whatever level the game gives them; one the game does not light stays dark.
 
@@ -113,8 +128,9 @@ def _critical(values: dict, slow: SlowAlarms, now: float) -> list[str]:
 
 def cockpit_status(ship: ShipState | None, cockpit: CockpitState | None, link: str,
                    received_at: float | None = None, mission_override: str | None = None, *,
-                   slow: SlowAlarms | None = None, now: float = 0.0) -> dict:
-    """`slow` remembers, from one call to the next, since when (`now`) a fault has lasted."""
+                   slow: SlowAlarms | None = None, now: float = 0.0, air: AirWatch | None = None) -> dict:
+    """`slow` remembers, from one call to the next, since when (`now`) a fault has lasted; `air`, whether
+    the ship was in an atmosphere."""
     ship, view = ship or ShipState(), cockpit or CockpitState()
     live = link == "live"
     raw = {**{k: getattr(ship, k) for k in _FROM_SHIP},
@@ -123,10 +139,13 @@ def cockpit_status(ship: ShipState | None, cockpit: CockpitState | None, link: s
                     for a in ANNUNCIATORS}
     values = {k: _plain(v) if live and isinstance(v, Known) else None for k, v in raw.items()}
     values["tracked_contract"] = _typed(values["tracked_contract"], mission_override)
+    density = values.pop("atmospheric_density")
+    values["in_atmosphere"] = (air or AirWatch()).inside(density, values["altitude"])
     values["view"] = _view(view) if live and cockpit is not None else None
     values["annunciators"] = {a: v.value if live and isinstance(v, Known) else None
                               for a, v in annunciators.items()}
     availability = {k: _availability(v) for k, v in raw.items()}
+    availability["in_atmosphere"] = availability.pop("atmospheric_density")
     availability["annunciators"] = {a: _availability(v) for a, v in annunciators.items()}
     status = ("auth_required" if link == "auth_required" else
               "stale" if link == "waiting" else "disconnected" if not live else

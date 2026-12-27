@@ -82,7 +82,8 @@ def make_files(*, legacy=False, cockpit=True, actions=False):
                  ("ifcs_proximity_assist", 8, "message", "Availability"))
         extra_instruments = (("g_meter", 4, "message", "Gauge", "optional"),
                              ("boost", 5, "message", "VehicleThrusterBoost"),
-                             ("vertical_speed_indicator", 8, "float"), ("heading", 10, "float"))
+                             ("vertical_speed_indicator", 8, "float"), ("heading", 10, "float"),
+                             ("atmospheric_density", 11, "float"))
         extra_flight = (("settings", 2, "message", "VehicleFlightSettings"),)
     _message(types, "VehicleFlightInstruments",
              ("speed", 1, "float"), ("hydrogen_fuel", 2, "float"),

@@ -1031,7 +1031,7 @@ small projector built into the panel would show it.
 - **Quantum key** (user, 2026-12-24): a grey key like the others, in a plate with slanted slots cut around it. DISENGAGE is
   engraved on it for good. A light behind shows through the letters and the slots, and only the light changes: off when the
   key does nothing; green when ready to jump, with DIS left dark so that it reads ENGAGE; red, the whole word, in quantum.
-  The pill and the bars say why it is off. The IDLE pill reads NO TARGET.
+  The pill and the bars say why it is off. The IDLE pill read NO TARGET until WP44.
 
 ## WP34 — shield as a holo bubble (prototype)
 
@@ -1113,7 +1113,7 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 - It also runs with no game connected. The keys send nothing meanwhile, because what they show is not their state; a touch
   ends the test. Skipped when the system asks for reduced motion.
 - On the page only: the LEDs of the VKB devices do not take part.
-- **Quantum pill** (user, 2026-12-24): ALIGNING flashes amber; once calibrated (100 %) and until the jump it says LOCK,
+- **Quantum pill** (user, 2026-12-24; the state behind it corrected in WP41): ALIGNING flashes amber; once calibrated (100 %) and until the jump it says LOCK,
   flashing green, while ENGAGE is available; TRAVELING is steady green. The travel bar is violet like the
   rest of the screen, and turns green just before arrival: the last 5 s, or the last 5 % without an ETA. The screen is
   titled QUANTUM TRAVEL (QUANTUM DRIVE before).
@@ -1220,3 +1220,79 @@ speed and altitude tapes, a side profile and an angle display)
 - The active contracts and the route's distance and time (in TRADE: the lap's profit and time, or the ledger's profit
   and hold) are on a small display of their own beside the keys; dark glass when there is nothing to say.
 - Same on foot.
+
+## WP40 — time left to finish a delivery mission (prototype)
+
+- The MISSION screen says DONE IN "≈ 7 min" for the tracked contract when all its objectives are pickups and drop-offs (user,
+  2026-12-27: a courier mission). It is an estimate, in whole minutes, apart from the contract's own deadline.
+- `scfm/mission_eta.py`, published as `mission_eta`. In a jump: the game's time for that jump, plus the usual time from its end
+  to the hand-over. After it: that usual time, counting down. Otherwise: the usual time of one objective, less the time already
+  spent. Each further objective adds one.
+- The usual times are learned from the player's own deliveries and saved in `mission_eta.json`; an objective already begun when
+  the app started, an abandoned contract or a pause of hours teaches nothing. Before any: 15 min per objective, 5 min after the jump. Both are guesses.
+- A route of several jumps is not known: the game gives the current jump only, so the estimate is short until the last one.
+- Checked by replaying a real courier flight up to its arrival; the hand-over itself has not been recorded yet.
+- The HAUL panel, which replaces MISSION for cargo contracts, does not show it (HAUL is frozen until real data).
+- After a reconnection the new log lists the contract with nothing done: the HUD's own count of objectives is used when it is higher.
+
+## WP41 — LOCK, time of the jump, ATMO, change of authority (prototype)
+
+- **LOCK corrected.** On a real jump the game said IDLE during the calibration and for the 19 s it was locked; ALIGNING, with the
+  destination, came 0.1 s before the jump. The page waited for ALIGNING, so LOCK and ENGAGE never lit. `quantum.locked` now means
+  calibrated (99.5 %) in IDLE or ALIGNING; the calibration left over just after a jump does not count. The mock does the same.
+- **Time of the jump at LOCK** (user, 2026-12-27): "≈ 01:24" beside ETA, which does not count down; the live time takes over in the
+  jump. The telemetry gives neither time nor distance before it. Game.log gives the route's fuel cost when a target is selected,
+  proportional to the distance. `scfm/jump_eta.py` learns per ship class, at each jump: cost per Gm, cruise speed, time; saved in
+  `jumps.json`. Nothing before a ship's first jump, for a route of several jumps, or for one too short to compare.
+  Checked by replaying one real jump twice: 01:24 said, 01:24 given by the game. Other distances are not verified. A new
+  quantum drive in the same ship makes it wrong until its next jump.
+- **ATMO lamp** in the header of the flight screen, lit in the air of a planet: `atmospheric_density` over 0.01 kg/m3 (off under 0.005)
+  and an altitude, which the game gives only near a planet: a hangar in space has air too. Measured: 0.00007 in space, 0.69 at 5 km,
+  1.2 in a hangar. The limits are guesses until a whole entry is recorded. Hidden while landed.
+- **Change of authority**: "ENTERING People's Alliance" for 8 s over the speed curve of FLIGHT DATA, never over a figure. The authority
+  stays in the top bar, so it is not repeated all the time. Not shown on the landing screens.
+
+## WP42 — What Game.log announces: ship delivery, restricted area, impound (prototype)
+
+`scfm/gamelog/notices.py`, published as `notices`, from new lines only (never from the log's past). Telemetry gives none of it.
+
+- **Ship delivery**, on foot, in the ENVIRONMENT screen: SHIP ARRIVING with six steps, then SHIP READY for 90 s. The elevator that
+  starts down within 2 s of the request is ours; others are logged too, some under the same name, so "open" counts only after
+  "raising". Replayed on the real log: 5 deliveries of 5, 53 to 58 s. In 2 other requests no elevator was logged: nothing is shown.
+  Known for one small hangar only.
+- **Restricted area**, in a ship: the IMPOUND lamp beside DOORS flashes red. Seen once, 30 s before the impound, so no countdown.
+  It goes out on "Leaving Restricted Area", at the impound, or after 5 min; how it ends after a real exit is not known.
+- **Impound**, on foot, in the same screen: SHIP IMPOUNDED with the reason, for 60 s. Seen once.
+
+## WP43 — Earnings of the session by mission type (prototype; user, 2026-12-27)
+
+On foot, an EARNINGS screen under JURISDICTION: the wallet (moved there), what the missions finished in this game session paid, then
+one row per type: count and amount, best first (more than three types: the last ones are added up as MORE).
+
+- **The game says the amount nowhere**: no "Awarded … aUEC" line in the real Game.log (WP7 relied on it, so every "earned" figure of
+  the app stayed at 0), and no reward in the telemetry. `scfm/gamelog/payments.py` gives a finished mission the first rise of the
+  wallet, from 5 s before its line is read to 30 s after. Those times are guesses: no payment was recorded yet. The
+  earned figures of FLIGHT DATA and HAUL are corrected by the same source.
+- **"≥" or "—"**: a mission that ended before the app started, or whose payment was not seen. Nothing is saved.
+- **Limits**: a sale made in those seconds is taken for the payment; two missions paid in one movement: the second has no amount.
+- **How they ended** (user: "a counter of missions completed, failed and abandoned"): three counts above the types, of the
+  missions accepted in this game session. Only completed ones are in the real recordings: the words the game writes for a failed or
+  an abandoned one ("Fail", "Abandon") are not confirmed; an ending in unknown words counts as failed.
+- **Type**: the pilot's choice, else the title, else the contract's name, else OTHER. A new game launch starts from zero.
+
+## WP44 — The quantum target before the jump (prototype; user, 2026-12-27)
+
+"I have a target and the QT says no target", then "the target only shows when I jump". In the real recordings the game says IDLE with
+a target chosen, names it 0.1 s before the jump, and calibrates only while the nose is on it.
+
+- **Pill**: TARGET SET when a route was chosen in the map (Game.log), ALIGNING while it calibrates, LOCK as before. Otherwise IDLE,
+  no longer NO TARGET: a target taken in the HUD and not yet faced is in neither source.
+- **Name**: `scfm/jump_eta.py` learns it at the first jump, by ship class, with the start and the route's cost (89,285 and 89,283 for
+  the same trip in two sessions), and by the point's number within one session. Shown from the selection on. Two places at the same
+  cost from the same start: no name. First time to a place: no name before the jump, as before.
+- **Base on the ground** ("QT to a ground base does not show the destination"): the telemetry names only the planet ("Nyx I" for a
+  jump to Devera's Square). Game.log says "surface location" with the base's number, and names some forty bases with their numbers
+  as the ship comes near the planet (`InitializeSlotMetadata_Success`, 9 s before the arrival). From then on the base's name
+  replaces the planet's, also in the missions' destination. Until then: "Surface base", and "Nyx I · surface base" in the jump.
+- **Limits**: a target taken in the HUD after a route was chosen in the map may show the route's name. A target chosen before the
+  app started is not known until it calibrates.

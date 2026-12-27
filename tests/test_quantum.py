@@ -132,3 +132,28 @@ def test_progress_is_published_for_the_current_leg_and_null_when_not_live():
     core.on_link("waiting")
     assert hub.snapshot()["quantum"]["progress"] is None
     json.dumps(hub.snapshot()["quantum"], allow_nan=False)
+
+
+def quantum_of(core_hub, *args, **fields):
+    core, hub = core_hub
+    core.on_frame(travel(*args, **fields))
+    return hub.snapshot()["quantum"]
+
+
+def test_locked_is_a_full_calibration_even_while_the_game_still_says_idle():
+    """Seen on a real jump: IDLE during the calibration and the lock, ALIGNING for the last 0.1 s only."""
+    hub = StatusHub()
+    core = Core(hub)
+    core.on_link("live")
+    both = core, hub
+    assert quantum_of(both, "IDLE", spool_ratio=1)["locked"] is False
+    assert quantum_of(both, "IDLE", spool_ratio=1, calibration_ratio=.6)["locked"] is False
+    assert quantum_of(both, "IDLE", spool_ratio=1, calibration_ratio=1)["locked"] is True
+    assert quantum_of(both, "ALIGNING", spool_ratio=1, calibration_ratio=1)["locked"] is True
+    assert quantum_of(both, "TRAVELING", spool_ratio=1, calibration_ratio=1)["locked"] is False
+    # just out of the jump the old calibration is still there for a moment
+    assert quantum_of(both, "IDLE", spool_ratio=1, calibration_ratio=1)["locked"] is False
+    assert quantum_of(both, "COOLDOWN")["locked"] is False
+    assert quantum_of(both, "IDLE", spool_ratio=1, calibration_ratio=1)["locked"] is True
+    core.on_link("down")
+    assert hub.snapshot()["quantum"]["locked"] is False

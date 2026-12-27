@@ -86,6 +86,13 @@ def _gamelog(started_at: dt.datetime, hauls: tuple) -> list[tuple[float, str]]:
 
     state(11.0, _M[0], _objective("pickup", 0))              # loaded while parked at Lorville
     state(13.0, _M[1], _objective("pickup", 1))
+    nav = "<{0}> [ItemNavigation][CL][1] | NOT AUTH | MOCK[1]|CSCItemNavigation::{1} [Team_CGP4][QuantumTravel]"
+    add(60.0, nav.format("Player Selected Quantum Target - Local", "OnPlayerSelectedQuantumTarget|Player has "
+                         "selected point 9 as their destination, routing locally"))
+    add(60.1, nav.format("Calculate Route!", "CalculateRoute|Adding surface location 9 to end of route. "
+                         "New final index 1"))
+    add(60.2, nav.format("Calculate Route", "CalculateRoute|Successfully calculated route to 9 fuel estimate "
+                         f"{DISTANCE_M / 1e9 * 5_000:.6f}"))
     waste, quartz = hauls[0][2][0][1], hauls[1][2][0][1]
     note(138.0, f"New Objective: Deliver {waste}/{waste} SCU of Waste to Area18", _M[0],
          _objective("dropoff", 0))
@@ -209,8 +216,10 @@ def _quantum(t: float) -> dict:
     if NAV[0] <= t < start:                          # the drive spools as soon as the ship is in NAV, target or not
         out["spool_ratio"] = _curve(t, (NAV[0], 0), (NAV[0] + 9, 1))
     if 60 <= t < start:
-        out.update(state="ALIGNING", destination=target,
-                   calibration_ratio=_curve(t, (60, 0), (66, 1)))
+        # as the game does: IDLE and no destination until the last moment
+        out.update(calibration_ratio=_curve(t, (60, 0), (66, 1)))
+        if t >= start - 0.5:
+            out.update(state="ALIGNING", destination=target)
     elif start <= t < end:
         out.update(state="TRAVELING", destination=target, spool_ratio=1, calibration_ratio=1,
                    eta_seconds=end - t,
@@ -219,6 +228,10 @@ def _quantum(t: float) -> dict:
         out["state"] = "COOLDOWN"
     out["state"] = "QUANTUM_TRAVEL_STATE_" + out["state"]
     return out
+
+
+def _air(height: float) -> float:
+    return 1.2 * math.exp(-max(0.0, height) / 8_500)
 
 
 def _gear(t: float) -> str:
@@ -285,6 +298,7 @@ def _frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
     }
     if altitude is not None:
         instruments["altitude"] = altitude + PAD_M
+        instruments["atmospheric_density"] = _air(altitude)
     annunciators = {name: "ANNUNCIATOR_STATE_NOMINAL" for name in
                     ("pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl")}
     if not engines:
@@ -373,7 +387,7 @@ def _loop_frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
     out = _frame(_TOP, sequence, ends_at_ms, hauls)
     height, speed, sink = _FROM_HIGH[round((_TOP + HIGH_S - t) / _STEP)]
     out["vehicle"]["state"]["flight"]["instruments"].update(
-        altitude=height + PAD_M, radar_altitude=0, speed=speed, vertical_speed_indicator=-sink)
+        altitude=height + PAD_M, atmospheric_density=_air(height), radar_altitude=0, speed=speed, vertical_speed_indicator=-sink)
     return out
 
 
