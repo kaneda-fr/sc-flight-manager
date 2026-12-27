@@ -46,7 +46,10 @@ _IPV6 = re.compile(r"(?<![\w:.])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?![\w
 # never learned: they would blank ordinary words everywhere
 _COMMON = frozenset({"unknown", "none", "null", "true", "false", "known", "unsupported",
                      "success", "failed", "player", "invalid", "local", "live", "replay", "mock",
-                     "public", "default", "user", "admin"})
+                     "public", "default", "user", "admin",
+                     # placeholders for a name, and the states this app publishes
+                     "unavailable", "disconnected", "connected", "stale", "waiting", "down",
+                     "auth_required", "no_game", "unreadable", "error", "off", "idle"})
 _MIN_LENGTH, _MIN_DIGITS = 3, 5
 
 
@@ -70,7 +73,7 @@ class Redactor:
         self._lock = threading.Lock()
 
     def learn(self, value: str) -> None:
-        value = (value or "").strip()
+        value = (value or "").strip().strip("<>")
         if (len(value) < _MIN_LENGTH or value.lower() in _COMMON
                 or value.isdigit() and len(value) < _MIN_DIGITS or value in self._learned):
             return

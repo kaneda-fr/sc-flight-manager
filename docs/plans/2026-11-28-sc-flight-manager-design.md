@@ -834,6 +834,10 @@ on its own. *Show token* (`POST /api/dev/connection`) gives this computer's priv
 token, only on request: the token is never in the hub snapshot or the log, nor on screen by default
 (*Copy token* puts it on the clipboard without showing it). Both routes have the status server's loopback, Host and Origin checks.
 
+**Redaction and placeholders:** with 5.0.205 the quantum status "unavailable" was served as "-": a
+placeholder had been learned as the player's name. Placeholders and the app's own state words are never
+learned; the name field itself is always masked.
+
 **Not verified:** on Windows, the firewall prompt on first start and the token file's
 permissions; a real Game.log.
 

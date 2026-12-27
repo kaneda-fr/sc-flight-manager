@@ -1,4 +1,6 @@
 """Dev mode D1: redaction of everything stored or served. Handles and ids are invented."""
+from types import SimpleNamespace
+
 import pytest
 
 from scfm.telemetry.redact import Redactor
@@ -122,3 +124,14 @@ def test_another_players_name_and_a_windows_user_are_masked_but_not_learned():
     assert "Cargo" not in r.text("Cargo has started to QT to your current location")
     assert "Star" not in r.text(r"Executable: C:\Users\Star\Bin64\x.exe")
     assert r.text("Star Citizen Cargo Box Data:") == "Star Citizen Cargo Box Data:"
+
+
+@pytest.mark.parametrize("word", ["unavailable", "<unavailable>", "Disconnected", "stale", "auth_required"])
+def test_a_placeholder_sent_as_the_player_name_does_not_blank_the_apps_own_states(word):
+    # seen with 5.0.205: the quantum status "unavailable" was served as "-"
+    r = Redactor()
+    status = word.strip("<>").lower()
+    out = r.snapshot({"cockpit": {"values": {"player_name": word}}, "quantum": {"status": status}})
+    assert out["quantum"]["status"] == status and out["cockpit"]["values"]["player_name"] == "-"
+    data = r.frame({"actor": {"state": {"player_name": word}}}, SimpleNamespace(fields_by_name={}))
+    assert data["actor"]["state"]["player_name"] == "-"
