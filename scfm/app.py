@@ -24,8 +24,8 @@
                          recordings carry their schema, so no game and no --exe are needed
   scfm --replay-speed X  replay X times faster than real time (default 1)
   scfm --sem-pid 0x2204  drive the LEDs of this PID instead of guessing the SEM
-  scfm --dev             open the read-only debug port on the home network (token printed
-                         here; `python -m scfm.dev` is the client). --dev-port, default 9242
+  scfm --dev             start with dev mode on (also a switch in the window): a read-only
+                         debug port on the home network (token printed here; `python -m scfm.dev` is the client). --dev-port, default 9242
 """
 from __future__ import annotations
 
@@ -40,9 +40,8 @@ import time
 from pathlib import Path
 
 from scfm.core import Core, ReplayClient
-from scfm.dev.server import PORT as DEV_PORT, serve_dev
-from scfm.dev.tap import DevTap, capture_app_log
-from scfm.dev.token import load_or_create_token
+from scfm.dev.mode import DevMode, DevUnavailable
+from scfm.dev.server import PORT as DEV_PORT
 from scfm.haul_route import UEX_OFF, RouteUnavailable, UexDistances
 from scfm.mock import scenario, trading
 from scfm.mock.actions import MockActions
@@ -160,21 +159,22 @@ def main(argv=None) -> None:
                  else RecordingManager(args.cache / "recordings", forced_path=args.record,
                                        total_limit=int(args.record_limit_gb * 1024 ** 3),
                                        redactor=redactor))
-    tap = DevTap(redactor) if args.dev else None
-    if tap is not None:
-        capture_app_log(tap)
     factory = ((lambda pool, on_frame, on_link: ReplayClient(
                    args.replay, pool, on_frame, on_link, on_gamelog=core.replay_gamelog,
                    on_loop=core.replay_loop, speed=args.replay_speed))
                if args.replay else TelemetryClient)
     trade_log = TradeLog(state_dir / "trade_guids.json")
     core = Core(hub, client_factory=factory, sem_pid=args.sem_pid, recording=recording,
-                replay_file=args.replay, mock=mock, log_listener=trade_log, dev=tap,
+                replay_file=args.replay, mock=mock, log_listener=trade_log,
                 **({"actions_factory": lambda _pool: MockActions()} if mock else {}),
                 ledmap=LedMap(args.cache / "led_map.json"),
                 passphrase=os.environ.get("SCFM_TELEMETRY_PASSPHRASE", ""),
                 cargo_path=state_dir / "cargo.json", mission_path=state_dir / "missions.json",
                 qt_fuel_path=state_dir / "qt_fuel.json", landing_path=state_dir / "landing.json")
+    dev = DevMode(hub, redactor, args.cache / "dev-token", args.cache / "recordings",
+                  mode="mock" if mock else "replay" if args.replay else "live",
+                  port=args.dev_port, set_tap=core.set_dev,
+                  recording_dropped=lambda: recording.dropped if recording else 0)
     sup = Supervisor(hub, args.cache, PHASE_A + COCKPIT + ACTOR + ACTIONS,
                      find_exe=(lambda: args.exe) if args.exe else running_exe,
                      on_level=lambda level: shell.set_level(level) if shell else None,
@@ -196,30 +196,26 @@ def main(argv=None) -> None:
                                   on_missions_reset=core.reset_missions,
                                   trade_path=state_dir / "trade.json",
                                   trade_log=trade_log,
-                                  uex_path=uex_path)
+                                  uex_path=uex_path, dev=dev)
+        if args.dev:                # before the first frame: its rings miss nothing
+            await start_dev()
         loop.create_task(core.load_state())
         loop.create_task(core.run_tick())
         loop.create_task(core.run_missions())
         loop.create_task(trade_log.run(hub))
         loop.create_task(sup.run_forever())
-        if tap is not None:
-            await start_dev()
         return port
 
     async def start_dev() -> None:
-        token_file = args.cache / "dev-token"
         try:
-            token = await asyncio.to_thread(load_or_create_token, token_file)
-            _dev_runner, dev_port = await serve_dev(
-                tap, hub, token_file, args.cache / "recordings", port=args.dev_port,
-                mode="mock" if mock else "replay" if args.replay else "live",
-                recording_dropped=lambda: recording.dropped if recording else 0)
-        except OSError as e:        # the app is useful without it
-            print(f"SC Flight Manager: dev port not opened: {e}", flush=True)
+            await dev.set(True)
+            connection = await dev.connection()
+        except DevUnavailable as e:        # the app is useful without it
+            print(f"SC Flight Manager: dev mode is not on: {e}", flush=True)
             return
         # the console only: the token is never written to the app log
-        print(f"SC Flight Manager DEV port {dev_port} is open to the local network "
-              f"(read only, plain HTTP).\nDev token: {token}", flush=True)
+        print(f"SC Flight Manager DEV port {connection["port"]} is open to the local network "
+              f"(read only, plain HTTP).\nDev token: {connection["token"]}", flush=True)
 
     port = asyncio.run_coroutine_threadsafe(start(), loop).result(timeout=15)
     url = f"http://127.0.0.1:{port}/"

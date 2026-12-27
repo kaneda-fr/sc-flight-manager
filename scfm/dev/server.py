@@ -270,7 +270,8 @@ async def serve_dev(tap: DevTap, hub, token_file: Path, directory: Path, *, mode
     """Listen on the network (port 0 picks a free one). Returns (runner, port)."""
     app = make_dev_app(tap, hub, token_file, directory, mode=mode, port=port,
                        recording_dropped=recording_dropped)
-    runner = web.AppRunner(app, access_log=None, handler_cancellation=True)
+    runner = web.AppRunner(app, access_log=None, handler_cancellation=True,
+                           shutdown_timeout=2)      # a slow download must not hold the port
     await runner.setup()
     site = web.TCPSite(runner, host, port,
                        reuse_address=True if os.name == "posix" else None)

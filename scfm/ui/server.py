@@ -21,6 +21,7 @@ from aiohttp import web
 
 from scfm.auto_route import AutoRoute
 from scfm.cargo import CargoUnavailable
+from scfm.dev.mode import DevMode, DevUnavailable
 from scfm.haul_route import RouteUnavailable, UexDistances, uex_enabled
 from scfm.mission import MissionUnavailable
 from scfm.ship_art import SLUGS
@@ -158,7 +159,8 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
              on_missions_reset: Callable[[], Awaitable[dict]] | None = None,
              distances: UexDistances | None = None,
              on_trade: Callable[[object, object], Awaitable[dict]] | None = None,
-             on_uex: Callable[[bool], Awaitable[dict]] | None = None) -> web.Application:
+             on_uex: Callable[[bool], Awaitable[dict]] | None = None,
+             dev: DevMode | None = None) -> web.Application:
     haul_distances = distances or UexDistances()
 
     async def page(_request):
@@ -300,6 +302,22 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
             raise web.HTTPBadRequest(text='expected {"enabled": true|false}')
         return web.json_response(await on_uex(body["enabled"]))
 
+    async def dev_mode(request):
+        body = await _json_body(request, dev is not None)
+        if not isinstance(body.get("enabled"), bool):
+            raise web.HTTPBadRequest(text='expected {"enabled": true|false}')
+        try:
+            return web.json_response(await dev.set(body["enabled"]))
+        except DevUnavailable as e:
+            raise web.HTTPConflict(text=str(e)) from None
+
+    async def dev_connection(request):
+        await _json_body(request, dev is not None)
+        try:
+            return web.json_response(await dev.connection(), headers={"Cache-Control": "no-store"})
+        except DevUnavailable as e:
+            raise web.HTTPConflict(text=str(e)) from None
+
     async def haul_route(request):
         if await _json_body(request, True):
             raise web.HTTPBadRequest(text="expected an empty JSON object")
@@ -326,6 +344,7 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
                     web.post("/api/missions/reset", missions_reset),
                     web.post("/api/haul/route", haul_route),
                     web.post("/api/trade", trade), web.post("/api/uex", uex),
+                    web.post("/api/dev", dev_mode), web.post("/api/dev/connection", dev_connection),
                     web.post("/api/check", check)])
     return app
 
@@ -342,7 +361,8 @@ async def serve(hub: StatusHub, port: int = 0,
                 on_missions_reset: Callable[[], Awaitable[dict]] | None = None,
                 trade_path: Path | None = None,
                 trade_log=None,
-                uex_path: Path | None = None
+                uex_path: Path | None = None,
+                dev: DevMode | None = None
                 ) -> tuple[web.AppRunner, int]:
     """Start on 127.0.0.1; port 0 picks a free one. Returns (runner, port)."""
     distances = UexDistances()
@@ -358,7 +378,7 @@ async def serve(hub: StatusHub, port: int = 0,
         trade_log.attach(trade_cargo)
     app = make_app(hub, on_page, on_identify, on_ledmap, on_passphrase, on_action,
                    on_check, on_cargo, on_mission, on_missions_reset, distances,
-                   trade_ops(trade, trade_loops, trade_cargo), setting.set)
+                   trade_ops(trade, trade_loops, trade_cargo), setting.set, dev)
 
     async def uex_watchers(_app):
         # here, not in make_app: only the running app may contact UEX on its own

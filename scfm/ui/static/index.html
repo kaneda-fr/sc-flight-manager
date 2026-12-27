@@ -73,7 +73,10 @@
   #travel-note { margin-bottom:0; }
   .switch { display:inline-flex; align-items:center; gap:10px; min-height:32px; margin-bottom:6px; cursor:pointer; }
   .switch input { width:18px; height:18px; margin:0; accent-color:var(--ok); }
-  #uex-note { max-width:70ch; font-size:14px; margin:0; } #uex-message { font-size:14px; margin:8px 0 0; color:var(--warn); }
+  #uex-note, #dev-note { max-width:70ch; font-size:14px; margin:0; }
+  #uex-message, #dev-message { font-size:14px; margin:8px 0 0; color:var(--warn); }
+  #dev-show { margin-top:12px; min-height:32px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 12px; font:inherit; cursor:pointer; }
+  #dev-connection { font-size:14px; margin:12px 0 0; } #dev-connection dd { font-size:16px; font-family:ui-monospace,Consolas,monospace; overflow-wrap:anywhere; } #dev-token { user-select:all; }
   #credentials { margin-top:16px; border-top:1px solid var(--line); padding-top:12px; }
   #credentials summary { cursor:pointer; font-size:12px; }
   #credentials label { display:block; margin:10px 0 6px; font-size:12px; }
@@ -161,6 +164,15 @@
       <p class="hint" id="uex-note">UEX is a community website: it gives trade prices, station services and distances for the cargo
         route. Off, SCFM never contacts it, and everything else keeps working.</p>
       <p class="hint" id="uex-message" role="status" hidden></p>
+    </section>
+    <section aria-labelledby="dev-title">
+      <h2 id="dev-title">Troubleshooting</h2>
+      <label class="switch"><input id="dev-mode" type="checkbox" disabled aria-describedby="dev-note"> Dev mode</label>
+      <p class="hint" id="dev-note">Lets another computer on your home network read what SCFM receives, with a token. It cannot
+        change anything. Windows may ask to allow it: private networks only. Always off when SCFM starts.</p>
+      <button id="dev-show" type="button" aria-expanded="false" aria-controls="dev-connection" hidden>Show token</button>
+      <dl id="dev-connection" hidden><dt>address</dt><dd id="dev-address">—</dd><dt>token</dt><dd id="dev-token">—</dd></dl>
+      <p class="hint" id="dev-message" role="status" hidden></p>
     </section>
     <section>
       <h2>Game schema</h2>
@@ -354,6 +366,38 @@ uexBox.onchange = async () => {
   } catch (e) { note.textContent = `Not changed: ${e.message}`; note.hidden = false; }
   finally { uexPending = false; renderUex(last.uex); }
 };
+const devBox = document.getElementById("dev-mode"), devShow = document.getElementById("dev-show");
+let devPending = false;
+function showConnection(c) {            // null hides it: the token leaves the page too
+  document.getElementById("dev-connection").hidden = !c;
+  document.getElementById("dev-address").textContent = !c ? "—"
+    : (c.addresses.length ? c.addresses : ["this computer's address"]).map(a => `${a}:${c.port}`).join("  or  ");
+  document.getElementById("dev-token").textContent = c ? c.token : "—";
+  devShow.textContent = c ? "Hide token" : "Show token";
+  devShow.setAttribute("aria-expanded", String(!!c));
+}
+function renderDev(d) {
+  document.getElementById("dev").hidden = !d;
+  if (devPending) return;
+  devBox.disabled = false; devBox.checked = !!d; devShow.hidden = !d;
+  if (!d) showConnection(null);
+}
+async function askDev(url, body) {
+  const note = document.getElementById("dev-message");
+  devPending = true; devBox.disabled = devShow.disabled = true; note.hidden = true;
+  try {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error((await r.text()) || r.statusText);
+    return await r.json();
+  } catch (e) { note.textContent = e.message; note.hidden = false; return null; }
+  finally { devPending = false; devShow.disabled = false; renderDev(last.dev); }
+}
+devBox.onchange = () => askDev("/api/dev", { enabled: devBox.checked });
+devShow.onclick = async () => {
+  if (!document.getElementById("dev-connection").hidden) return showConnection(null);
+  const c = await askDev("/api/dev/connection", {});
+  if (c && last.dev) showConnection(c);
+};
 let checkPending = null;          // request number the last press is waiting for
 function renderCheck(c) {
   const btn = document.getElementById("check-now"), note = document.getElementById("checked-at");
@@ -398,7 +442,7 @@ function render(s) {
   tl.textContent = (s.link ? `telemetry ${s.link}` : "telemetry —") + (mock ? " · MOCK" : "");
   renderQuantum(s.quantum);
   renderUex(s.uex);
-  document.getElementById("dev").hidden = !s.dev;
+  renderDev(s.dev);
   document.getElementById("auth-source").textContent = `Passphrase source: ${s.passphrase_source || "none"}`;
   const rec = s.recording || {};
   document.getElementById("rec-state").textContent = "Recording: " + (

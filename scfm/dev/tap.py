@@ -1,5 +1,5 @@
 """What the dev port can show: rings of the last frames, Game.log lines and app log
-records, and the live subscribers. Only exists with --dev.
+records, and the live subscribers. Only exists while dev mode is on.
 
 Items are (kind, unix time, payload) and keep what arrived; they are converted and
 redacted only when somebody asks (`record`)."""
@@ -10,6 +10,7 @@ import collections
 import json
 import logging
 import time
+from collections.abc import Callable
 
 from google.protobuf import json_format
 
@@ -165,12 +166,20 @@ class TapHandler(logging.Handler):
             self.handleError(record)
 
 
-def capture_app_log(tap: DevTap) -> None:
-    """Send the app's log to the tap too, without changing what the console shows."""
+def capture_app_log(tap: DevTap) -> Callable[[], None]:
+    """Send the app's log to the tap too, without changing what the console shows.
+    Returns what stops it."""
     root = logging.getLogger()
     if not root.handlers:           # any handler silences Python's console fallback
         console = logging.StreamHandler()
         console.setLevel(logging.WARNING)
         root.addHandler(console)
-    root.addHandler(TapHandler(tap))
-    logging.getLogger("scfm").setLevel(logging.INFO)
+    handler, scfm = TapHandler(tap), logging.getLogger("scfm")
+    level = scfm.level
+    root.addHandler(handler)
+    scfm.setLevel(logging.INFO)
+
+    def release() -> None:
+        root.removeHandler(handler)
+        scfm.setLevel(level)
+    return release

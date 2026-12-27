@@ -42,8 +42,9 @@ Python 3.12, managed with uv. Add dependencies with `uv add`, never by hand-edit
 - **The status server stays loopback-only.** Keep the Host-header check in
   `scfm/ui/server.py`; never bind to anything but 127.0.0.1.
 - **One exception, requested by the user: the dev port** (`scfm/dev/`, design doc §11.4). Off
-  unless `--dev`; GET routes only; a token is required; private or loopback peers only; no
-  `Origin`. Never give it a callback that acts (game action, passphrase, settings).
+  unless `--dev` or the window's *Dev mode* switch, which is never saved; GET routes only; a
+  token is required; private or loopback peers only; no `Origin`. Never give it a
+  callback that acts (game action, passphrase, settings).
 - **Redact before storing or serving.** Game.log lines, frames and app log records go through
   `scfm/telemetry/redact.py`. A new way out of the app must use it.
 - **The core never blocks the event loop.** Blocking work (file probe, HID, process scan)

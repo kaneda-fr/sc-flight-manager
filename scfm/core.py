@@ -258,7 +258,8 @@ class Core:
         self._mock = mock                    # the replay file is synthetic (mock mode)
         self._utcnow = wall_clock
         self._log_listener = log_listener    # .line(str) for new lines, .reset()
-        self._dev = dev                      # DevTap with --dev, else None
+        self._dev = dev                      # DevTap while dev mode is on, else None
+        self._listed = None                  # (client, status, names): the game's last action list
         self._recording_published = None
         self._mission_lock = asyncio.Lock()
         self._dest_name: str | None = None      # last quantum destination, kept after arrival
@@ -455,10 +456,17 @@ class Core:
             self._actions_task.cancel()
         self._actions_task = loop.create_task(self._list_actions(self._actions))
 
+    def set_dev(self, tap) -> None:
+        """Dev mode turned on (its DevTap) or off (None) while the app runs."""
+        self._dev = tap
+        if tap is not None and self._listed is not None and self._listed[0] is self._actions:
+            tap.actions_listed(*self._listed[1:])
+
     async def _list_actions(self, client) -> None:
         status, names = await client.list_actions()
         if client is not self._actions:
             return
+        self._listed = (client, status, names)
         if self._dev is not None:
             self._dev.actions_listed(status, names)     # everything the game lists
         self._publish_actions(status, names & ALLOWLIST if status == "ok" else set())

@@ -810,7 +810,7 @@ place but not remembered: they may be another player's or an ordinary word. **Li
 other players can still appear in free text (chat, notifications). The Game.log forms come from a
 public catalogue and are not yet checked against a real log.
 
-**Dev port** (`--dev`, `--dev-port`, default 9242): a second aiohttp app and listener on the home
+**Dev port** (dev mode; `--dev-port`, default 9242): a second aiohttp app and listener on the home
 network, for reading the app from another machine. GET only, and it is given no action, passphrase
 or settings callback. Every request needs `Authorization: Bearer <token>` (`<cache>/dev-token`,
 owner-only where the OS supports it; deleting it revokes it, a restart makes a new one), a private
@@ -819,6 +819,13 @@ not encrypted, as Node's inspector is. Both pages show DEV while it is open (`de
 snapshot). Routes: `/dev/info`, `snapshot`, `schema`, `actions`, `recent`, `stream`,
 `recordings[/{name}]`. A recording made before redaction existed (no `"redacted": true` in its
 header) is listed but not served. Client: `python -m scfm.dev`.
+
+**Turning it on** (`scfm/dev/mode.py`): the *Dev mode* switch of the status page (`POST /api/dev
+{"enabled": true|false}`), or `--dev` at start. It works while the app runs: off, nothing listens,
+streams end and the rings are dropped. The choice is never saved, so a network port cannot come back
+on its own. *Show token* (`POST /api/dev/connection`) gives this computer's private addresses
+(likeliest first, point-to-point VPN links left out), the port and the
+token, only on request: the token is never in the hub snapshot or the log, nor on screen by default. Both routes have the status server's loopback, Host and Origin checks.
 
 **Not verified:** on Windows, the firewall prompt on first start and the token file's
 permissions; a real Game.log.

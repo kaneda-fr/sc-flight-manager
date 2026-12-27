@@ -210,9 +210,11 @@ Recordings contain the game's telemetry schema and your session data. They are g
 
 ## Dev mode (read the app from another machine)
 
-On the gaming PC, start the app with `--dev`. It opens a read-only port (9242, `--dev-port`) on
-the home network and prints a token. Windows may ask to allow it through the firewall (private
-networks only). On the other machine, from this repo:
+On the gaming PC, tick *Dev mode* under *Troubleshooting* in the SCFM window (versions after 0.1.1).
+It opens a read-only port (9242, `--dev-port`) on the home network; *Show token* gives the address
+and the token to type on the other machine (several addresses: try them in order).
+It is off again each time SCFM starts; `--dev` starts with it on and prints the token. Windows may
+ask to allow it through the firewall (private networks only). On the other machine, from this repo:
 
 ```
 uv run python -m scfm.dev connect 192.168.1.20     # asks for the token once, saves it (0600)
@@ -225,7 +227,7 @@ uv run python -m scfm.dev pull 20261223-203000.jsonl.gz    # to ~/.cache/scfm/re
 Output is JSON lines. Kinds: `frame`, `gamelog`, `app`, `state`. The port only answers GET
 requests with the token, from private or loopback addresses; it cannot press a key or change a
 setting. It is **plain HTTP, not encrypted** (as Node's inspector): use it on a network you trust,
-and leave `--dev` off otherwise. To revoke the token, delete `dev-token` in the cache folder; a
+and leave dev mode off otherwise. To revoke the token, delete `dev-token` in the cache folder; a
 restart makes a new one. The status page and cockpit show DEV while the port is open.
 
 ## Tests
@@ -279,8 +281,8 @@ It uses the internet for two things:
   That component shows SCFM's windows and follows
   [Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement).
 
-[Dev mode](#dev-mode-read-the-app-from-another-machine) is off unless you start SCFM with `--dev`. It then lets
-another machine on your private network read the app's data, with a token.
+[Dev mode](#dev-mode-read-the-app-from-another-machine) is off unless you turn it on, in the SCFM window
+or with `--dev`. It then lets another machine on your private network read the app's data, with a token.
 
 ## Licence
 
