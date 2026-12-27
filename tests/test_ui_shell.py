@@ -112,7 +112,8 @@ def test_no_tray_ignores_minimized(webview, caplog):
 def test_no_tray_late_xeneon_opens_the_cockpit_once_started(webview, monkeypatch):
     s = shell()
     monkeypatch.setattr("scfm.ui.shell.threading.Thread",
-                        lambda target, **_: NS(start=target))
+                        lambda target, args=(), **_: NS(start=lambda: target(*args)))
+    monkeypatch.setattr("scfm.ui.fill_screen.fill_screen", lambda window: None)     # started on Windows
     webview.during_start = lambda: s.update_xeneon(STATUS)
     s.run()
     assert len(webview.windows) == 2 and webview.windows[1].kwargs["x"] == 1728

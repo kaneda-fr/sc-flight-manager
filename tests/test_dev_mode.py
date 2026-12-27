@@ -220,10 +220,10 @@ def test_performance_is_measured_only_while_on(tmp_path):
         assert env.hub.snapshot().get("perf") is None
         await env.dev.set(True)
         token = (await env.dev.connection())["token"]
-        for _ in range(400):
+        for _ in range(160):
             if env.hub.snapshot().get("perf"):
                 break
-            await asyncio.sleep(0.01)
+            await asyncio.sleep(0.05)
         assert env.hub.snapshot()["perf"]["now"]["scfm"]["memory_mb"] > 1
         status, answer = await env.get(client, "perf", token)
         assert status == 200 and answer["samples"]

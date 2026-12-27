@@ -154,11 +154,11 @@ def test_running_publishes_samples_and_a_failing_probe_does_not_stop_it():
 
     async def body():
         hub, perf, probe = StatusHub(), PerfMonitor(), Probe()
-        task = asyncio.create_task(perf.run(hub.publish, probe, interval=0.05, tick=0.01))
-        for _ in range(300):
+        task = asyncio.create_task(perf.run(hub.publish, probe, interval=0.05, tick=0.02))
+        for _ in range(200):        # naps above 16 ms: Windows' clock step, under which they do not wait
             if len(perf.samples) >= 3:
                 break
-            await asyncio.sleep(0.01)
+            await asyncio.sleep(0.05)
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
         return hub.snapshot()["perf"], list(perf.samples)
