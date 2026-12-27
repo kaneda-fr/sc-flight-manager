@@ -619,3 +619,62 @@ def test_the_window_leaves_quantum_travel_to_the_cockpit_and_keeps_the_passphras
     assert "Quantum travel" not in window and 'id="destination"' not in window
     assert 'id="passphrase"' in window and "telemetry stale" in window
     assert "quantum travel" in (static / "cockpit.html").read_text(encoding="utf-8").lower()
+
+
+# ---- the pages redraw only what changed ----
+
+@pytest.mark.parametrize("name", ["index.html", "cockpit.html"])
+def test_a_page_loads_the_quiet_writes_before_its_own_script(name):
+    page = (Path(__file__).parents[1] / "scfm/ui/static" / name).read_text(encoding="utf-8")
+    assert page.count('<script src="/static/quiet.js"></script>') == 1
+    assert page.index("/static/quiet.js") < page.index("<script>")
+
+
+def test_the_quiet_writes_are_served():
+    status, ctype, body = get_raw("/static/quiet.js")
+    assert status == 200 and "javascript" in ctype and "replaceChildren" in body
+
+
+def test_the_hub_knows_which_pages_are_open():
+    async def body():
+        hub = StatusHub()
+        async with TestClient(TestServer(make_app(hub))) as c:
+            r = await c.get("/api/events?page=cockpit")
+            await r.content.readline()
+            other = await c.get("/api/events?page=anything")
+            await other.content.readline()
+            seen = dict(hub.pages)
+            r.close()
+            for _ in range(100):
+                hub.publish(n=1)
+                if not hub.pages["cockpit"]:
+                    break
+                await asyncio.sleep(0.02)
+            return seen, hub.pages["cockpit"]
+    assert asyncio.run(body()) == ({"cockpit": 1}, 0)
+
+
+@pytest.mark.parametrize("query, most", [("?page=cockpit", 8), ("", 4)])
+def test_a_page_gets_fewer_updates_than_the_game_sends_and_always_the_last(query, most):
+    async def body():
+        hub, seen = StatusHub(), []
+        async with TestClient(TestServer(make_app(hub))) as c:
+            r = await c.get("/api/events" + query)
+
+            async def read():
+                async for line in r.content:
+                    if line.startswith(b"data:"):
+                        seen.append(json.loads(line[5:]).get("n"))
+            reader = asyncio.create_task(read())
+            for n in range(25):
+                hub.publish(n=n)
+                await asyncio.sleep(0.02)
+            for _ in range(100):
+                if seen and seen[-1] == 24:
+                    break
+                await asyncio.sleep(0.02)
+            reader.cancel()
+            r.close()
+            return seen
+    seen = asyncio.run(body())
+    assert seen[-1] == 24 and 2 <= len(seen) <= most + 2

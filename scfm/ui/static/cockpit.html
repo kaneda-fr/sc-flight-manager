@@ -739,6 +739,7 @@
   <div id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
+<script src="/static/quiet.js"></script>
 <script>
 "use strict";
 // Every button maps to one allowlisted action (scfm/telemetry/actions.py). A press is one tap; nothing is optimistic.
@@ -1137,7 +1138,7 @@ function mkHero() {
 function paintHero(h, D, known, peak) {
   const free = known && D.free != null ? fmtScu(Math.abs(D.free)) : "—", over = known && D.over;
   const cap = D.capN == null ? "—" : fmtScu(D.capN);
-  h.free.replaceChildren(...(over ? [warnIco()] : []), free, ...(over && h.word ? [el("small", null, "over capacity")] : []));
+  swap(h.free, ...(over ? [warnIco()] : []), free, ...(over && h.word ? [el("small", null, "over capacity")] : []));
   h.free.setAttribute("aria-label", !known || D.free == null ? "Free space unknown" : over ? `Over capacity by ${free}` : `Free ${free}`);
   const right = num(peak) ? peak : D.used;
   h.amt.textContent = known ? `${fmtScu(right)} / ${cap}` : "—";
@@ -1182,9 +1183,9 @@ function paintFields(fields) {                              // returns the vital
 }
 function valueUnit(node, text, na, unit) {                  // value, then a small unit; "36.9 °C" is split when no unit is given
   node.classList.toggle("na", na);
-  if (na || text == null) return node.replaceChildren(na ? "n/a" : "—");
+  if (na || text == null) return swap(node, na ? "n/a" : "—");
   const i = unit == null ? text.lastIndexOf(" ") : -1, v = i < 0 ? text : text.slice(0, i), u = unit ?? (i < 0 ? "" : text.slice(i + 1));
-  node.replaceChildren(v, ...(u ? [el("small", null, u)] : []));
+  swap(node, v, ...(u ? [el("small", null, u)] : []));
 }
 
 /* ---------- mission block (layout follows the contract type) ---------- */
@@ -1564,7 +1565,7 @@ function paintRail(v, ship, link, linkTitle) {       // link: live, wait or lost
     if (v.jurisdiction) nodes.push(sep("·"), el("span", null, v.jurisdiction));
     if (v.armistice_zone) nodes.push(sep("·"), el("span", "arm", "ARMISTICE"));
   }
-  R.crumbs.replaceChildren(...nodes);
+  swap(R.crumbs, ...nodes);
   R.live.className = "lamp " + { live: "gn", wait: "am flash", lost: "rd" }[link]; R.link.title = ok ? "Live" : linkTitle; R.link.setAttribute("aria-label", "Telemetry: " + (ok ? "live" : linkTitle.toLowerCase()));
 }
 
@@ -1785,7 +1786,7 @@ function paintGround() {
   paintLanding();
   if (!on) return;
   const f = snap.flight_log, since = num(f.landed_for_s) ? f.landed_for_s + (Date.now() - flAt) / 1000 : null;
-  const set = (node, s) => { const [text, unit] = fmtDur(s); node.replaceChildren(text, ...(unit ? [el("small", null, unit)] : [])); };
+  const set = (node, s) => { const [text, unit] = fmtDur(s); swap(node, text, ...(unit ? [el("small", null, unit)] : [])); };
   set(S.fd.landed, since); set(S.fd.airborne, f.airborne_s);
   const started = Date.parse(f.run_started_at), ended = f.run_over ? Date.parse(f.run_ended_at) : NaN;
   set(S.fd.run, Number.isNaN(started) ? null : ((Number.isNaN(ended) ? Date.now() : ended) - started) / 1000);   // frozen once handed in
@@ -1864,7 +1865,7 @@ function paintMaint(v) {
     s.innerHTML = `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
     return s;
   };
-  Q.maint.replaceChildren(...rows.map(r => {
+  swap(Q.maint, ...rows.map(r => {
     const row = el("div", "mrow " + (r.status || "")), [word, color] = CHIPS[r.status] || [r.note, ""], st = el("span", "mst", word);
     if (color) st.style.setProperty("--c", color);
     row.append(draw(r.d), el("span", "lbl", r.name));
@@ -3203,7 +3204,7 @@ function render() {
   $("banner").hidden = ok || link !== "auth_required";
   $("devmark").hidden = !snap.dev;
   const [bt, bs] = booting ? BANNERS.waiting : BANNERS[link] || BANNERS.down;
-  if (!$("banner").hidden) $("banner").replaceChildren(bt, ...(bs ? [el("small", null, bs)] : []));
+  if (!$("banner").hidden) swap($("banner"), bt, ...(bs ? [el("small", null, bs)] : []));
   $("view-ship").hidden = view !== "ship"; $("view-foot").hidden = view !== "on_foot";
   paintRail(v, view === "ship", message || link === "auth_required" ? "wait" : ok ? "live" : "lost", message ? BANNERS.waiting[0] : bt);
   if (view === "ship") renderShip(v, a, q, ok); else renderFoot(v);
@@ -3385,7 +3386,7 @@ function allScreensOff() {
 }
 let retuned = 0;
 function retune(sec, page, alarm) {           // another page on the same screen: a short flicker, never in front of an alarm
-  const changed = sec.dataset.page && sec.dataset.page !== page; sec.dataset.page = page;
+  const changed = sec.dataset.page && sec.dataset.page !== page; if (sec.dataset.page !== page) sec.dataset.page = page;
   if (alarm) return sec.classList.remove("retune");
   if (!changed || !screenSeen(sec) || $("stage").matches(".wake")) return;
   sec.classList.add("retune"); clearTimeout(retuned); retuned = setTimeout(() => sec.classList.remove("retune"), 320);
@@ -3424,7 +3425,7 @@ function renderQuantum(q, ok) {
   Q.unl.hidden = !md || !num(md.scu) || haulActive();   // with a cargo contract the HAUL panel shows it
   if (md && num(md.scu)) {   // unload icon + amount, no unit text
     const n = new Set((md.items || []).map(i => i.mission_id)).size || (md.items || []).length;
-    Q.unl.replaceChildren(ico("unload"), el("span", "num", fmtScu(md.scu)), el("span", null, "to unload here" + (n ? ` · ${n} contract${n > 1 ? "s" : ""}` : "")));
+    swap(Q.unl, ico("unload"), el("span", "num", fmtScu(md.scu)), el("span", null, "to unload here" + (n ? ` · ${n} contract${n > 1 ? "s" : ""}` : "")));
   }
   const abort = st === "TRAVELING";                  // DISENGAGE only once in quantum (the same toggle)
   const can = canPress("v_toggle_qdrive_engagement");
@@ -3470,7 +3471,7 @@ function runSelfTest() {
   requestAnimationFrame(step);
   setTimeout(() => { if (selfTest.on) showSelfTest(TEST.end); }, TEST.end + 1000);   // slow or no frames: the keys come back all the same
 }
-const es = new EventSource("/api/events");   // same stream as the status page
+const es = new EventSource("/api/events?page=cockpit");   // same stream as the status page
 es.onopen = () => { connected = everConnected = true; render(); };
 es.onerror = () => { connected = false; render(); };
 es.onmessage = ev => {

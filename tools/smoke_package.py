@@ -25,7 +25,8 @@ from pathlib import Path
 ROOT = Path(__file__).parents[1]
 WINDOWS = sys.platform == "win32"
 EXE = ".exe" if WINDOWS else ""
-PAGES = {"/": b"<html", "/cockpit": b"<html", "/static/ships/crus-c2-hercules.svg": b"<svg",
+PAGES = {"/": b"<html", "/cockpit": b"<html", "/static/quiet.js": b"swap",
+         "/static/ships/crus-c2-hercules.svg": b"<svg",
          "/static/ships3d/crus-c2-hercules.glb": b"glTF"}
 QUIET = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
 

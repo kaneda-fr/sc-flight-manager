@@ -172,6 +172,7 @@
     </section>
   </div>
 </main>
+<script src="/static/quiet.js"></script>
 <script>
 // Slot layout per device kind; slots come from the `hardware` payload (scfm/vkb/ledmap.py).
 const EVO_ROWS = [["Grip", ["GRIP_OVAL", "GRIP_ROUND"]], ["Base", ["BASE_1", "BASE_2"]]];
@@ -264,13 +265,13 @@ function renderDetail(s) {
   D.state.textContent = `${l.color} ${l.pattern}  ·  ${l.reason}`;
 }
 function list(node, items, render) {
-  node.replaceChildren(...(items.length ? items.map(render) : [el("li", "empty", "none")]));
+  swap(node, ...(items.length ? items.map(render) : [el("li", "empty", "none")]));
 }
 function renderXeneon(x) {
   const box = document.getElementById("xeneon");
   const d = x && x.display, touch = !!(x && x.touch);
-  box.replaceChildren(el("h3", null, "Corsair Xeneon Edge"));
-  if (!d && !touch) { box.append(el("p", "empty", "Not detected")); return; }
+  const title = el("h3", null, "Corsair Xeneon Edge");
+  if (!d && !touch) return swap(box, title, el("p", "empty", "Not detected"));
   const dl = document.createElement("dl");
   const rows = d ? [["display", d.name], ["resolution", `${d.width}×${d.height}`],
     ["position", `${d.x}, ${d.y}`], ["primary", d.primary ? "yes" : "no"],
@@ -278,7 +279,7 @@ function renderXeneon(x) {
     : [["display", "Not detected"]];
   rows.push(["touch", touch ? "connected" : "not connected"]);
   for (const [k, v] of rows) dl.append(el("dt", null, k), el("dd", null, v));
-  box.append(dl);
+  swap(box, title, dl);
 }
 function renderTelemetry(q = {}) {
   // An open SSE connection can freeze without firing onerror (e.g. suspended app).
@@ -355,7 +356,7 @@ function renderPerf(p) {
   document.getElementById("perf").hidden = !p;
   if (!p) return;
   const show = (v, [, , , unit, digits, scale]) => v == null ? "—" : `${(v / (scale || 1)).toFixed(digits)} ${unit}`;
-  document.getElementById("perf-rows").replaceChildren(...PERF_ROWS.map(row => {
+  swap(document.getElementById("perf-rows"), ...PERF_ROWS.map(row => {
     const tr = el("tr", row.length === 1 ? "group" : null), th = el("th", null, row.length === 1 ? row[0] : row[2]);
     if (row.length === 1) { th.colSpan = 3; th.scope = "rowgroup"; tr.append(th); return tr; }
     th.scope = "row";
@@ -424,7 +425,7 @@ function render(s) {
     frameReceipt = s.quantum?.received_at;
     frameSeenAt = performance.now();
   }
-  document.getElementById("pages").replaceChildren(...PAGES.map(([id, label, unbuilt]) => {
+  swap(document.getElementById("pages"), ...PAGES.map(([id, label, unbuilt]) => {
     const b = el("button", s.page === id ? "on" : "", label);
     if (unbuilt) b.append(el("small", null, "not built"));
     b.onclick = () => setPage(id); return b;
@@ -458,12 +459,12 @@ function render(s) {
     el("li", d.led_interface ? "ok" : "", `${d.pid}  ${d.known_as}${d.led_interface ? "  (LEDs)" : ""}`));
 
   const sc = s.schema || {};
-  const dl = document.getElementById("schema");
-  dl.replaceChildren();
+  const facts = [];
   const rows = sc.error ? [["error", sc.error]] :
     [["exe", sc.exe], ["channel", sc.channel], ["version", sc.version], ["fingerprint", sc.fingerprint],
      ["source", sc.source === "cache" ? "cache (exe unchanged)" : sc.source]];
-  for (const [k, v] of rows) if (v != null) dl.append(el("dt", null, k), el("dd", null, v));
+  for (const [k, v] of rows) if (v != null) facts.push(el("dt", null, k), el("dd", null, v));
+  swap(document.getElementById("schema"), ...facts);
 
   list(document.getElementById("checks"), sc.checks || [], c => el("li", c.ok ? "ok" : "bad", c.ok ? c.name : `${c.name} — ${c.reason}`));
   list(document.getElementById("changes"), sc.changes || [], c => el("li", null, c));

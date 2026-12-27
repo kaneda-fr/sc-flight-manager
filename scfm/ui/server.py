@@ -10,6 +10,7 @@ Origin). That matters most once phase B adds endpoints that inject game input.
 from __future__ import annotations
 
 import asyncio
+import collections
 import json
 import logging
 import time
@@ -32,6 +33,10 @@ from scfm.trade.service import AutoTrade
 from scfm.uex_setting import UexSetting
 
 STATIC = Path(__file__).parent / "static"
+PAGE_NAMES = {"cockpit"}            # what /api/events?page= may name
+# Shortest time between two updates of a page. The game sends about 20 frames a second, and drawing
+# each of them costs the computer the game runs on; a page always gets the latest state.
+COCKPIT_GAP_S, PAGE_GAP_S = 0.1, 0.25
 _LOOPBACK = {"127.0.0.1", "localhost", "[::1]"}
 _LOOPBACK_NAMES = {"127.0.0.1", "localhost", "::1"}   # urlsplit strips the brackets
 
@@ -42,6 +47,7 @@ class StatusHub:
     def __init__(self) -> None:
         self._state: dict = {}
         self._subs: set[asyncio.Queue] = set()
+        self.pages: collections.Counter[str] = collections.Counter()    # open pages, by name
 
     def snapshot(self) -> dict:
         return dict(self._state)
@@ -169,6 +175,10 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
     async def cockpit(_request):
         return web.FileResponse(STATIC / "cockpit.html", headers={"Cache-Control": "no-cache"})
 
+    async def quiet(_request):
+        return web.FileResponse(STATIC / "quiet.js", headers={"Content-Type": "text/javascript",
+                                                              "Cache-Control": "no-cache"})
+
     async def ship_art(request):
         slug = request.match_info["slug"]
         if slug not in SLUGS:                        # never a path built from unchecked input
@@ -191,14 +201,21 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
                                            "Cache-Control": "no-cache"})
         await resp.prepare(request)
         q = hub.subscribe()
+        name = request.query.get("page")
+        known = name in PAGE_NAMES
+        if known:
+            hub.pages[name] += 1
         try:
             while True:
                 snap = await q.get()
                 await resp.write(f"data: {json.dumps(snap)}\n\n".encode())
+                await asyncio.sleep(COCKPIT_GAP_S if known else PAGE_GAP_S)     # the queue keeps the latest only
         except (ConnectionResetError, asyncio.CancelledError):
             pass
         finally:
             hub.unsubscribe(q)
+            if known:
+                hub.pages[name] -= 1
         return resp
 
     async def set_page(request):
@@ -333,6 +350,7 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
 
     app = web.Application(middlewares=[_loopback_only])
     app.add_routes([web.get("/", page), web.get("/cockpit", cockpit),
+                    web.get("/static/quiet.js", quiet),
                     web.get("/static/ships/{slug}.svg", ship_art),
                     web.get("/static/ships3d/{slug}.glb", ship_model),
                     web.get("/api/status", status),

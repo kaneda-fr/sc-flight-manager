@@ -843,6 +843,13 @@ views (child processes) and is a share of the whole computer; "delay" is how lat
 "work per telemetry frame" the time `Core.on_frame` took. When one part takes 80 % or more of a frame the
 page names it. Limit: a main thread that waits (a frame-rate cap, a game in the background) may count as busy.
 
+**Drawing cost** (`scfm/ui/static/quiet.js`): the pages paint every value at each frame, and the browser redraws
+whatever is written, even with the same value. On a recording of the user's (landed, 2026-12-27) the cockpit made
+about 220 writes per frame, over 99 % of them identical. `quiet.js`, loaded first by both pages, drops writes that
+change nothing; `swap` does the same for new nodes nobody keeps a reference to. `/api/events` also sends a page at
+most 10 updates a second (cockpit) or 4 (status page), always ending with the latest state. Whether this was what
+slowed the game is not verified.
+
 **Redaction and placeholders:** with 5.0.205 the quantum status "unavailable" was served as "-": a
 placeholder had been learned as the player's name. Placeholders and the app's own state words are never
 learned; the name field itself is always masked.
