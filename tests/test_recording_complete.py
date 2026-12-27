@@ -178,6 +178,7 @@ def test_first_poll_of_a_100_000_line_log_drops_no_frame_and_no_line(tmp_path):
     core = Core(StatusHub(), recording=m, cargo_table={})
     core._exe = root / "Bin64" / "StarCitizen.exe"
     m.on_link("live")
+    writing = m._writer._thread
 
     async def go():
         for i in range(1, 51):
@@ -189,6 +190,8 @@ def test_first_poll_of_a_100_000_line_log_drops_no_frame_and_no_line(tmp_path):
 
     asyncio.run(go())
     m.close()
+    writing.join(60)                          # close() gives up after 3 s; a busy machine needs more
+    assert not writing.is_alive()
     recs = [r for p in files(tmp_path) for r in lines(p)]
     assert m.dropped == 0
     assert [r["gamelog"] for r in recs if "gamelog" in r] == body
