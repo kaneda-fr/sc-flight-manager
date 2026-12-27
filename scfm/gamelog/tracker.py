@@ -420,8 +420,9 @@ class Tracker:
                if k in m.words or k in names or m.legs[k].place]
         legs = []
         for key in ids:
-            leg = m.legs.get(key)
-            legs.append({"action": leg.action if leg else _action_of(key), "place": leg.place if leg else None,
+            leg, said = m.legs.get(key), _DELIVER.match(m.words.get(key, ""))
+            legs.append({"action": leg.action if leg else _action_of(key),
+                         "place": (leg.place if leg else None) or (said[2] if said else None),
                          "goods": (leg.goods if leg else None) or names.get(key), "done": bool(leg and leg.done),
                          "text": m.words.get(key)})
         return {"id": m.id, "title": m.title or m.contract or "Unknown contract", "giver": _giver(m.generator),

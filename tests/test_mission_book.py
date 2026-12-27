@@ -266,3 +266,40 @@ def test_a_kept_mission_tracked_after_a_relaunch_is_not_listed_twice():
     see(book, Tracker(), tracked_as("Courier", "Deliver HLX99 Processors To Levski", 4))
     assert [(r["id"], r["tracked"], r["current"], len(r["parcels"])) for r in book.status()] == [(M1, True, True, 2), (M2, False, False, 0)]
     assert book.clear(None) and titles(book) == ["Courier"]
+
+
+def courier(mid, title, thing, src, dst, sec=1):
+    n = mid[0]
+    return [accepted(sec, mid, title), talk(sec, mid, f"pickup_{n}_0", f"Collect Food Supplies From {src}"),
+            talk(sec, mid, f"dropoff_{n}_0", f"Deliver Food Supplies To {dst}"),
+            item(sec, mid, FOOD[:-1] + thing, f"pickup_{n}_0", f"dropoff_{n}_0")]
+
+
+def shared(book):
+    return {r["title"]: r["shared"] for r in book.status()}
+
+
+def test_other_missions_with_a_pickup_or_drop_off_of_the_tracked_one_are_flagged():
+    book = MissionBook()
+    lines = [*courier(M1, "Now", "1", "Levski", "Devera's Square"), *courier(M2, "Same start", "2", "levski", "Elsewhere"),
+             *courier(M3, "Same end", "3", "Nowhere", "Devera's Square")]
+    see(book, log(*lines), tracked_as("Now"))
+    none = {"pickup": [], "dropoff": []}
+    assert shared(book) == {"Now": none, "Same start": {"pickup": ["Levski"], "dropoff": []},
+                            "Same end": {"pickup": [], "dropoff": ["Devera's Square"]}}
+    # the tracked parcel is on board: another one may still wait at the same place
+    lines += [upserted(5, M1, "pickup_1_0")]
+    see(book, log(*lines), tracked_as("Now"))
+    assert shared(book)["Same start"]["pickup"] == ["Levski"]
+    see(book, log(*lines, upserted(6, M2, "pickup_2_0")), tracked_as("Now"))
+    assert shared(book)["Same start"] == none                # nothing left to do there
+    see(book, log(*lines, upserted(6, M1, "dropoff_1_0")), tracked_as("Now"))
+    assert shared(book)["Same start"] == shared(book)["Same end"] == none
+    see(book, log(*lines))
+    assert shared(book)["Same end"] == none                  # nothing tracked
+
+
+def test_a_place_the_game_did_not_write_flags_nothing():
+    book = MissionBook()
+    see(book, log(*two_parcels(M1, "Now"), *two_parcels(M2, "Other")), tracked_as("Now"))
+    assert shared(book)["Other"] == {"pickup": [], "dropoff": []}

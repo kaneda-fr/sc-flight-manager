@@ -1305,7 +1305,8 @@ a target chosen, names it 0.1 s before the jump, and calibrates only while the n
 - Why: the log starts again with each game launch and does not list the open contracts again (seen in the
   recordings of 2026-12-27), and the telemetry gives the tracked contract only.
 - MISSION panel: the others under the tracked one, with what comes next and the pickups and drop-offs done.
-  Dim title: not seen yet in this game session. CLEAR (all but the tracked one) and ✕ (one) take two taps.
+  One thin line each, with the green progress squares. Dim title: not seen yet in this game session.
+  CLEAR brings, for 8 s, touch-size ✕ keys (one mission) and CLEAR ALL (all but the tracked one).
   A cleared mission comes back if the game tracks it. While HAUL replaces MISSION, the list is not shown.
 - "New Objective" texts that are not hauling legs are read for this list only. The log ends hidden phases,
   not these objectives, so they have no count and the last one announced is shown.
@@ -1314,6 +1315,11 @@ a target chosen, names it 0.1 s before the jump, and calibrates only while the n
   places and the good names come from the "New Objective" texts, which the game does not always write; else
   the item's class name is tidied up. Entity ids are neither published nor saved. Between missions with the
   same title, the count of objectives then the words decide; if two still fit, no item is shown.
+- The tracked mission takes two lines (title, deadline, DONE IN; giver, progress), then one line per item. The
+  objective is written only when no item says it already. The hold is in the header.
+- Same places: a lit ↑ or ↓ on another mission says that it still has something to pick up, or to drop off,
+  where an item of the tracked mission is (until that item is delivered). On the item, +n counts them. A
+  place the game did not write flags nothing.
 - Limits: a mission that ended while SCFM was closed, in a log since replaced, stays until cleared. A
   contract accepted again under another id with the same title and stops takes the old one's place. Whether
   an id survives a relaunch, and the words of a failed or abandoned mission, are not verified.
