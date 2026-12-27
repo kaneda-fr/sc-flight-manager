@@ -35,6 +35,7 @@ from scfm.policy import POSITIONS, evaluate, to_configs
 from scfm.policy.led import off
 from scfm.policy.evaluate import PAGES
 from scfm.jump_eta import JumpEta, load_jumps, save_jumps
+from scfm.mission_book import MissionBook, load_missions, save_missions
 from scfm.mission_eta import MissionEta, load_eta, save_eta
 from scfm.qt_fuel import QtFuelMeter, load_rates, save_rates
 from scfm.state import StateStore, translate, translate_cockpit
@@ -211,7 +212,7 @@ class Core:
                  profile_finder=find_profile, profile_stamper=profile_stamp,
                  actions_factory=ActionClient.for_pool,
                  cargo_path=None, mission_path=None, cargo_table: dict | None = None,
-                 qt_fuel_path=None, landing_path=None, eta_path=None, jump_path=None,
+                 qt_fuel_path=None, landing_path=None, eta_path=None, jump_path=None, book_path=None,
                  recording=None, replay_file: Path | None = None, mock: bool = False,
                  log_listener=None, dev=None,
                  wall_clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)) -> None:
@@ -255,6 +256,9 @@ class Core:
         self.notices = Notices()            # WP42: ship delivery, restricted area, impound
         self._notices_published = None
         self._earnings_published = None
+        self.book = MissionBook()           # WP45: every mission seen, until it ends
+        self._book_path = book_path
+        self._book_published = None
         self._slow_alarms = SlowAlarms()    # caution lamps that turn red after a while
         self._learned_lock = asyncio.Lock()
         self._learned_saves: set[asyncio.Task] = set()
@@ -533,6 +537,8 @@ class Core:
         await load_brakes(self.landing, self._landing_path)
         await load_eta(self.eta, self._eta_path)
         await load_jumps(self.jump_eta, self._jump_path)
+        if self._replay_file is None:
+            await load_missions(self.book, self._book_path)
         self._publish_cargo()
         self.refresh()
 
@@ -580,6 +586,7 @@ class Core:
         """Replay mode: the recording starts over, so does what it built."""
         self._notify_log("reset")
         self._tracker.reset()
+        self.book.reset()
         self.eta.reset()
         self.jump_eta.reset()
         self.notices.reset()
@@ -639,6 +646,28 @@ class Core:
         if earnings != self._earnings_published:
             self._earnings_published = earnings
             self.hub.publish(earnings=earnings)
+        self._publish_book()
+
+    def _publish_book(self) -> None:
+        details = self._tracked_contract()
+        tracked = None if details is None else {
+            **self._tracked_for_missions(),
+            **{key: value if type(value) is int else None
+               for key, value in (("completed", details.completed), ("total", details.total))}}
+        if self.book.observe(self._tracker.open_missions(), self._tracker.ended_missions(), tracked):
+            self._save_learned(save_missions, self.book, self._book_path)
+        status = self.book.status()
+        if status != self._book_published:
+            self._book_published = status
+            self.hub.publish(open_missions=status)
+
+    async def clear_missions(self, mission_id: str | None) -> dict:
+        """Take one mission off the list, or with None all but the tracked one."""
+        cleared = self.book.clear(mission_id)
+        if cleared:
+            self._save_learned(save_missions, self.book, self._book_path)
+        self._publish_book()
+        return {"cleared": cleared}
 
     def _publish_eta(self, tracked: dict | None, quantum: dict, now: float) -> None:
         try:

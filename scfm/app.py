@@ -173,7 +173,8 @@ def main(argv=None) -> None:
                 cargo_path=state_dir / "cargo.json", mission_path=state_dir / "missions.json",
                 qt_fuel_path=state_dir / "qt_fuel.json", landing_path=state_dir / "landing.json",
                 eta_path=state_dir / "mission_eta.json",
-                jump_path=state_dir / "jumps.json")
+                jump_path=state_dir / "jumps.json",
+                book_path=state_dir / "open_missions.json")
     dev = DevMode(hub, redactor, args.cache / "dev-token", args.cache / "recordings",
                   mode="mock" if mock else "replay" if args.replay else "live",
                   port=args.dev_port, set_tap=core.set_dev,
@@ -198,7 +199,7 @@ def main(argv=None) -> None:
                                   on_action=core.trigger_action,
                                   on_check=sup.check_now, on_cargo=core.cargo_op,
                                   on_mission=core.set_mission_type,
-                                  on_missions_reset=core.reset_missions,
+                                  on_missions_reset=core.reset_missions, on_missions_clear=core.clear_missions,
                                   trade_path=state_dir / "trade.json",
                                   trade_log=trade_log,
                                   uex_path=uex_path, dev=dev, xeneon=xeneon)

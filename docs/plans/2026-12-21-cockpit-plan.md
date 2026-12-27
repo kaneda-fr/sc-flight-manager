@@ -1296,3 +1296,24 @@ a target chosen, names it 0.1 s before the jump, and calibrates only while the n
   replaces the planet's, also in the missions' destination. Until then: "Surface base", and "Nyx I · surface base" in the jump.
 - **Limits**: a target taken in the HUD after a route was chosen in the map may show the route's name. A target chosen before the
   app started is not known until it calibrates.
+
+## WP45 — Every mission seen, until it ends (prototype; user, 2026-12-27)
+
+- `scfm/mission_book.py` keeps each mission seen in Game.log or tracked in the telemetry until the log
+  writes its end (completed, failed, abandoned) or the pilot clears it. Published as `open_missions`, saved
+  in `<cache>/open_missions.json` (titles, places and mission ids only; never from a replay).
+- Why: the log starts again with each game launch and does not list the open contracts again (seen in the
+  recordings of 2026-12-27), and the telemetry gives the tracked contract only.
+- MISSION panel: the others under the tracked one, with what comes next and the pickups and drop-offs done.
+  Dim title: not seen yet in this game session. CLEAR (all but the tracked one) and ✕ (one) take two taps.
+  A cleared mission comes back if the game tracks it. While HAUL replaces MISSION, the list is not shown.
+- "New Objective" texts that are not hauling legs are read for this list only. The log ends hidden phases,
+  not these objectives, so they have no count and the last one announced is shown.
+- Items: `<SMarkerHandler_Hauling::OnItemRegistered>` names each thing to carry with its pickup and drop-off
+  objective. For the tracked mission they replace STOPS: name, ↑ pickup, ↓ drop-off, ticked when done. The
+  places and the good names come from the "New Objective" texts, which the game does not always write; else
+  the item's class name is tidied up. Entity ids are neither published nor saved. Between missions with the
+  same title, the count of objectives then the words decide; if two still fit, no item is shown.
+- Limits: a mission that ended while SCFM was closed, in a log since replaced, stays until cleared. A
+  contract accepted again under another id with the same title and stops takes the old one's place. Whether
+  an id survives a relaunch, and the words of a failed or abandoned mission, are not verified.

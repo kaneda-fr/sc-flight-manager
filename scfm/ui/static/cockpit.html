@@ -322,7 +322,7 @@
   .mrow.rec { background:linear-gradient(90deg, #0000 35%, #FFB23F1F); } .mrow.needed { background:linear-gradient(90deg, #0000 35%, #FF4D4D30); }
 
   /* ---------- mission ---------- */
-  .mbox { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:16px; }
+  .mbox { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; gap:16px; }
   .mbox.two { grid-template-columns:repeat(2, minmax(0,1fr)); }
   .mcol { display:flex; flex-direction:column; gap:10px; min-width:0; min-height:0; overflow:hidden; }
   .mtitle { font-size:22px; font-weight:600; color:var(--hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -332,7 +332,30 @@
   .stops b { flex:none; width:18px; color:var(--mute); }
   .stops .done { color:var(--dim); } .stops .done b { color:var(--green); }
   .stops .cur { color:var(--hi); } .stops .cur b { color:var(--cyan); }
+  /* one parcel: what, where it is picked up, where it goes (snap.open_missions[].parcels) */
+  .stops .parcel { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0 12px; padding:5px 0; border-top:1px solid #10283A; }
+  .stops .parcel:first-child { border-top:0; }
+  .stops .parcel > b { grid-column:1/-1; width:auto; font-size:18px; font-weight:600; color:var(--hi); overflow:hidden; text-overflow:ellipsis; }
+  .stops .parcel > span { display:flex; gap:6px; min-width:0; color:var(--dim); } .stops .parcel > span i { flex:none; font-style:normal; font-weight:700; }
+  .stops .parcel > span em { font-style:normal; overflow:hidden; text-overflow:ellipsis; }
+  .stops .parcel > .ok i { color:var(--green); } .stops .parcel > .now { color:var(--hi); } .stops .parcel > .now i { color:var(--cyan); }
   .stops .more { color:var(--mute); font-size:16px; }
+  /* the other missions seen, until they end or are cleared (snap.open_missions) */
+  .mbox.idle { grid-template-rows:auto minmax(0,1fr); }
+  .mcol > :not(.stops) { flex-shrink:0; }
+  .mopen { grid-column:1/-1; min-height:0; max-height:226px; display:flex; flex-direction:column; border-top:1px solid var(--line); padding-top:8px; }
+  .idle .mopen { max-height:none; }
+  .mopen[hidden] { display:none; }
+  .mopen > .kv { flex:none; align-items:center; }
+  .mopen .btn { flex:none; min-width:56px; height:48px; padding:0 14px; }
+  .mopen .btn.arm { background:#33230A !important; color:#FFD08A !important; border-color:var(--amber) !important; box-shadow:inset 0 0 0 1px var(--amber) !important; }
+  .mopen .rows { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
+  .mopen .rows > div { display:flex; align-items:center; gap:12px; min-height:56px; border-top:1px solid #10283A; }
+  .mopen .rows > div:first-child { border-top:0; }
+  .mopen .what { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .mopen .what > * { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mopen .what b { font-size:18px; font-weight:600; color:var(--hi); } .mopen .what span { font-size:16px; color:#A9CFD8; }
+  .mopen .old .what b { color:var(--dim); } .mopen .rows .num { flex:none; font-size:22px; }
   .hstrip { flex:none; display:flex; align-items:center; gap:12px; border-top:1px solid var(--line); padding-top:10px; margin-top:auto; color:var(--dim); }
   .hstrip .num { font-size:22px; color:var(--hi); white-space:nowrap; }
   .hstrip .grow { font-size:16px; }
@@ -1212,9 +1235,9 @@ function mkMission(panel) {   // panel = mfd(); the type chip goes in its header
   const scuRow = el("div", "kv"), scuV = el("span", "num"), scuS = segs(20, "var(--cyan)"), scuP = el("div", "kv"), scuPV = el("span", "num");
   scuRow.append(el("span", null, "DELIVERED"), scuV); scuP.append(el("span", null, "COLLECTED"), scuPV);
   const scuWrap = el("div"); scuWrap.style.cssText = "display:flex;flex-direction:column;gap:4px"; scuWrap.append(scuRow, scuS, scuP);
-  const list = el("div", "stops"); side.append(el("div", "lbl", "STOPS"), list);
+  const list = el("div", "stops"); const sideL = el("div", "lbl", "STOPS"); side.append(sideL, list);
   const left = el("div", "kv"), leftV = el("span", "num"); left.append(el("span", null, "DONE IN"), leftV); left.hidden = true;
-  main.append(title, meta, objL, obj, prog, ps, left, scuWrap); box.append(main, side); panel.body.append(box);
+  main.append(title, meta, objL, obj, prog, ps, left, scuWrap); const open = mkOpenMissions(); box.append(main, side, open.box); panel.body.append(box);
   // type chip + picker
   const chip = el("button", "btn chip"); chip.type = "button"; const chipT = el("span"), chipS = el("small"); chip.append(chipT, chipS);
   chip.setAttribute("aria-haspopup", "true"); panel.head.append(chip);
@@ -1226,7 +1249,48 @@ function mkMission(panel) {   // panel = mfd(); the type chip goes in its header
     picker.append(b); return b;
   });
   chip.onclick = () => { picker.hidden = !picker.hidden; };
-  return { box, main, side, title, giver, eta, left, leftV, obj, objL, pc, ps, scuWrap, scuRow, scuV, scuS, scuP, scuPV, list, chip, chipT, chipS, picker, pbtns };
+  return { box, main, side, sideL, title, giver, eta, left, leftV, obj, objL, pc, ps, scuWrap, scuRow, scuV, scuS, scuP, scuPV, list, chip, chipT, chipS, picker, pbtns, open };
+}
+// ↑ pickup, ↓ drop-off: a tick once done, lit when it is the next thing to do with this parcel.
+function paintParcels(list, parcels) {
+  const rows = [...parcels].sort((a, b) => a.dropped - b.dropped), draw = n => {
+    const step = (arrow, word, place, ok, now) => {
+      const s = el("span", ok ? "ok" : now ? "now" : ""); s.append(el("i", null, arrow + (ok ? " ✓" : ""))); if (place) s.append(el("em", null, place));
+      s.setAttribute("role", "img"); s.setAttribute("aria-label", `${word}${place ? " " + place : ""}: ${ok ? "done" : "to do"}`); return s; };
+    const out = rows.slice(0, n).map(p => { const d = el("div", "parcel");
+      d.append(el("b", null, p.name + (p.count > 1 ? ` ×${p.count}` : "")), step("↑", "Pick up", p.from, p.picked, !p.picked), step("↓", "Drop off", p.to, p.dropped, p.picked && !p.dropped)); return d; });
+    if (rows.length > n) out.push(el("div", "more", `+${rows.length - n} more`));
+    list.replaceChildren(...out);
+  };
+  let n = Math.min(rows.length, 8); draw(n);
+  while (n > 1 && overflows(list)) draw(--n);
+}
+// Every other mission seen, until it ends or is cleared (scfm/mission_book.py). Clearing takes two taps.
+function mkOpenMissions() {
+  const o = { box: el("div", "mopen"), n: el("span", "num"), all: el("button", "btn", "CLEAR"), rows: el("div", "rows"), armed: "", timer: 0, key: "" };
+  const head = el("div", "kv"), name = o.name = el("span", "lbl grow"); o.all.type = "button"; o.all.onclick = () => clearOpen(o, null);
+  head.append(name, o.n, o.all); o.box.append(head, o.rows); o.box.hidden = true; return o;
+}
+async function clearOpen(o, id) {
+  const key = id ?? "all", sure = o.armed === key;
+  clearTimeout(o.timer); o.armed = sure ? "" : key; paintOpenMissions(o);
+  if (!sure) { o.timer = setTimeout(() => { o.armed = ""; paintOpenMissions(o); }, 5000); return; }
+  try { await postJson("/api/missions/clear", { id }); } catch (e) { toast(`Clear failed: ${e.message}`, true); }
+}
+function paintOpenMissions(o) {
+  const rows = (Array.isArray(snap.open_missions) ? snap.open_missions : []).filter(r => !r.tracked);
+  o.box.hidden = !rows.length; o.name.textContent = vals().tracked_contract ? "OTHERS OPEN" : "OPEN";
+  const key = JSON.stringify([rows, o.armed, connected]); if (key === o.key) return; o.key = key;
+  o.n.textContent = rows.length;
+  o.all.disabled = !connected; o.all.classList.toggle("arm", o.armed === "all"); o.all.textContent = o.armed === "all" ? "CONFIRM CLEAR" : "CLEAR";
+  const top = o.rows.scrollTop;
+  o.rows.replaceChildren(...rows.map(r => {
+    const d = el("div", r.current ? "" : "old"), w = el("div", "what"), x = el("button", "btn", o.armed === r.id ? "CONFIRM" : "✕");
+    w.append(el("b", null, r.title)); if (r.next) w.append(el("span", null, r.next));
+    x.type = "button"; x.disabled = !connected; x.classList.toggle("arm", o.armed === r.id); x.setAttribute("aria-label", `Clear ${r.title}`); x.onclick = () => clearOpen(o, r.id);
+    d.append(w); if (r.total) d.append(el("span", "num", `${r.done}/${r.total}`)); d.append(x); return d;
+  }));
+  o.rows.scrollTop = top;
 }
 function fmtCountdown(ms) {
   if (ms <= 0) return "EXPIRED";
@@ -1250,14 +1314,17 @@ function paintMission(m) {
   const v = vals(), c = v.tracked_contract, na = isNA("tracked_contract");
   const type = missionType(c), L = MLAYOUT[type];
   m.title.classList.toggle("na", na);
-  paintMissionEta(m);
+  paintMissionEta(m); paintOpenMissions(m.open);
   m.chip.disabled = !c || !connected;
   m.chipT.textContent = c ? type.toUpperCase() : "TYPE";
   m.chipS.textContent = !c ? "" : c.type_source === "override" ? "set" : "auto";
   m.chip.setAttribute("aria-label", c ? `Mission type ${type}, ${c.type_source === "override" ? "set by you" : "automatic"}. Change` : "Mission type");
   m.pbtns.forEach(b => b.setAttribute("aria-pressed", String(!!c && (c.type_source === "override" ? b.dataset.type === type : b.dataset.type === ""))));
   if (!c) m.picker.hidden = true;
-  m.side.hidden = !c || !L.stops; m.box.classList.toggle("two", !m.side.hidden);
+  const mine = c && (Array.isArray(snap.open_missions) ? snap.open_missions : []).find(r => r.tracked), parcels = mine && mine.parcels || [];
+  m.side.hidden = !c || !(L.stops || parcels.length); m.sideL.textContent = parcels.length ? "ITEMS" : "STOPS"; m.box.classList.toggle("two", !m.side.hidden);
+  const idle = !c && !m.open.box.hidden;               // nothing tracked: the room goes to the others
+  m.box.classList.toggle("idle", idle); [m.objL, m.obj, m.pc.parentNode, m.ps].forEach(n => { n.hidden = idle; n.style.display = idle ? "none" : ""; });
   m.objL.textContent = L.bounty ? "TARGET" : "OBJECTIVE";
   m.obj.style.fontSize = L.bounty ? "22px" : "20px"; m.obj.style.color = L.bounty ? "var(--hi)" : "#A9CFD8";
   if (!c) {
@@ -1279,7 +1346,8 @@ function paintMission(m) {
     m.scuP.hidden = !cl;
     if (cl) m.scuPV.textContent = `${fmtScu(cl.done)}/${fmtScu(cl.total)}`;
   }
-  if (L.stops) {
+  if (parcels.length) paintParcels(m.list, parcels);     // they say all that the stops do
+  else if (L.stops) {
     const stops = Array.isArray(c.stops) ? c.stops : [];
     const draw = n => {                                // the latest n stops
     const shown = stops.slice(-n), hidden = stops.length - shown.length;

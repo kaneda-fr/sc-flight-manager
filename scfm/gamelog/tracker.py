@@ -6,8 +6,8 @@ from datetime import datetime
 
 from scfm.mission import MISSION_TYPES, classify, contract_key, scu_progress
 
-from scfm.gamelog.events import (Accepted, Ended, Event, Leg, Marker, MissionTag,
-                                 ObjectiveState, Reward)
+from scfm.gamelog.events import (Accepted, Ended, Event, Item, Leg, Marker, MissionTag,
+                                 Objective, ObjectiveState, Reward)
 from scfm.gamelog.payments import Payments
 
 MAX_ENDED_SHOWN = 10
@@ -106,6 +106,8 @@ class _Mission:
         self.definition_id: str | None = None
         self.tag_kind: str | None = None
         self.legs: dict[str, _Leg] = {}
+        self.words: dict[str, str] = {}          # objective id -> its text, for scfm/mission_book.py
+        self.items: dict[str, Item] = {}         # entity id -> what to carry; the id stays here
         self.status: str | None = None
         self.ended_at: str | None = None
         self.reward: int | None = None
@@ -248,6 +250,30 @@ def _stations(entries: list, matched: set, progress: dict | None) -> dict:
     return {"stations": result, "pickups_unplaced": rows(unplaced)}
 
 
+_DELIVER = re.compile(r"^deliver\s+(.+?)\s+to\s+(.+)$", re.I)
+
+
+def _parcels(m: _Mission) -> tuple[list[dict], dict[str, str]]:
+    """What the mission has to carry, like things of one pickup and drop-off together, and the
+    name of what each objective moves."""
+    groups: dict[tuple, dict] = {}
+    names: dict[str, str] = {}
+    for item in m.items.values():
+        up, down = m.legs.get(item.pickup_id), m.legs.get(item.dropoff_id)
+        said = _DELIVER.match(m.words.get(item.dropoff_id, ""))
+        name = (up.commodity if up else None) or (said[1] if said else None) or item.name
+        dropped = bool(down and down.done)
+        row = groups.setdefault((name, item.pickup_id, item.dropoff_id), {
+            "name": name, "count": 0, "from": up.place if up else None,
+            "to": (down.place if down else None) or (said[2] if said else None),
+            "picked": dropped or bool(up and up.done), "dropped": dropped})
+        row["count"] += 1
+        for key in (item.pickup_id, item.dropoff_id):
+            if key:
+                names.setdefault(key, name)
+    return list(groups.values()), names
+
+
 class Tracker:
     def __init__(self) -> None:
         self.reset()
@@ -288,6 +314,12 @@ class Tracker:
             self._mission(event.mission_id).tag_kind = event.mission_type
         elif isinstance(event, Leg):
             self._apply_leg(event, where)
+        elif isinstance(event, Objective):
+            self._mission(event.mission_id).words[event.objective_id] = event.text
+        elif isinstance(event, Item):
+            items = self._mission(event.mission_id).items
+            if event.pickup_id or event.item_id not in items:       # it is written twice, first without
+                items[event.item_id] = event
         elif isinstance(event, ObjectiveState):
             m = self._mission(event.mission_id)
             leg = m.leg(event.objective_id, None) if m else None
@@ -371,6 +403,29 @@ class Tracker:
             row["unknown"] += m.reward is None
         rows = sorted(types.values(), key=lambda r: (-r["earned_auec"], -r["count"], r["type"]))
         return {"earned_auec": sum(r["earned_auec"] for r in rows), "types": rows}
+
+    def open_missions(self) -> list[dict]:
+        """The missions this log says are open, in order, for scfm/mission_book.py."""
+        return [self._brief(m) for m in self._missions.values() if m.known and m.status is None]
+
+    def ended_missions(self) -> list[dict]:
+        """All that ended, even those accepted in an earlier log: these have no title."""
+        return [self._brief(m) for m in self._missions.values() if m.status]
+
+    @staticmethod
+    def _brief(m: _Mission) -> dict:
+        parcels, names = _parcels(m)
+        # only what the game put into words or gave a parcel: it also makes objectives it never shows
+        ids = [k for k in dict.fromkeys([*m.words, *m.legs, *names])
+               if k in m.words or k in names or m.legs[k].place]
+        legs = []
+        for key in ids:
+            leg = m.legs.get(key)
+            legs.append({"action": leg.action if leg else _action_of(key), "place": leg.place if leg else None,
+                         "goods": (leg.goods if leg else None) or names.get(key), "done": bool(leg and leg.done),
+                         "text": m.words.get(key)})
+        return {"id": m.id, "title": m.title or m.contract or "Unknown contract", "giver": _giver(m.generator),
+                "definition_id": m.definition_id, "accepted_at": m.accepted_at, "legs": legs, "parcels": parcels}
 
     def outcomes(self) -> dict:
         """How many missions ended each way: {complete, failed, abandoned}."""

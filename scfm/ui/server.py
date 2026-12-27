@@ -164,6 +164,7 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
              on_cargo: Callable[[str, object], Awaitable[dict]] | None = None,
              on_mission: Callable[[str | None], Awaitable[dict]] | None = None,
              on_missions_reset: Callable[[], Awaitable[dict]] | None = None,
+             on_missions_clear: Callable[[str | None], Awaitable[dict]] | None = None,
              distances: UexDistances | None = None,
              on_trade: Callable[[object, object], Awaitable[dict]] | None = None,
              on_uex: Callable[[bool], Awaitable[dict]] | None = None,
@@ -307,6 +308,12 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
         await _json_body(request, on_missions_reset is not None)
         return web.json_response(await on_missions_reset())
 
+    async def missions_clear(request):
+        body = await _json_body(request, on_missions_clear is not None)
+        if "id" not in body or not (body["id"] is None or isinstance(body["id"], str)):
+            raise web.HTTPBadRequest(text='expected {"id": "<mission id>" | null}')
+        return web.json_response(await on_missions_clear(body["id"]))
+
     async def trade(request):
         body = await _json_body(request, on_trade is not None)
         try:
@@ -371,6 +378,7 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
                     web.post("/api/action", trigger_action),
                     web.post("/api/cargo", cargo), web.post("/api/mission", mission),
                     web.post("/api/missions/reset", missions_reset),
+                    web.post("/api/missions/clear", missions_clear),
                     web.post("/api/haul/route", haul_route),
                     web.post("/api/trade", trade), web.post("/api/uex", uex),
                     web.post("/api/xeneon", xeneon_control),
@@ -389,6 +397,7 @@ async def serve(hub: StatusHub, port: int = 0,
                 on_cargo: Callable[[str, object], Awaitable[dict]] | None = None,
                 on_mission: Callable[[str | None], Awaitable[dict]] | None = None,
                 on_missions_reset: Callable[[], Awaitable[dict]] | None = None,
+                on_missions_clear: Callable[[str | None], Awaitable[dict]] | None = None,
                 trade_path: Path | None = None,
                 trade_log=None,
                 uex_path: Path | None = None,
@@ -408,7 +417,7 @@ async def serve(hub: StatusHub, port: int = 0,
     if trade_log is not None:
         trade_log.attach(trade_cargo)
     app = make_app(hub, on_page, on_identify, on_ledmap, on_passphrase, on_action,
-                   on_check, on_cargo, on_mission, on_missions_reset, distances,
+                   on_check, on_cargo, on_mission, on_missions_reset, on_missions_clear, distances,
                    trade_ops(trade, trade_loops, trade_cargo), setting.set, dev, xeneon)
 
     async def uex_watchers(_app):
