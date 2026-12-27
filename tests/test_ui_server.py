@@ -684,3 +684,10 @@ def test_the_live_lamp_is_on_the_metal_beside_the_top_screen():
     page = (Path(__file__).parents[1] / "scfm/ui/static/cockpit.html").read_text(encoding="utf-8")
     assert '$("rail").lastElementChild.append(R.link);' in page and "R.crumbs, R.link" not in page
     assert '<section id="rail"><div class="mod screen"><i class="screws"></i><div class="scr"></div></div><div class="mod"></div></section>' in page
+
+
+def test_every_operator_mode_of_the_game_has_a_key():
+    page = (Path(__file__).parents[1] / "scfm/ui/static/cockpit.html").read_text(encoding="utf-8")
+    keys = page[page.index("const OPERATOR ="):page.index("const POWER =")]
+    modes = ("FLIGHT", "COMBAT", "MISSILE", "SCANNING", "MINING", "QUANTUM_NAVIGATION", "REFUEL", "SALVAGE")
+    assert all(f'"{mode}"' in keys for mode in modes)       # TURRET: a gunner's seat, shown as text

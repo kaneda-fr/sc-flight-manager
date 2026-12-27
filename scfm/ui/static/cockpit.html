@@ -248,7 +248,7 @@
   #view-ship .sw.big .cap b { font-size:16px; line-height:16px; }
   .sw .bar { width:min(56%, 60px); height:7px; border-radius:2px; background:linear-gradient(180deg, #121618, #262C30); box-shadow:inset 0 1px 2px #000D, 0 1px 0 #FFFFFF26; }
   .sw[aria-pressed="true"] .bar { background:var(--lit); box-shadow:inset 0 1px 1px #FFFFFF99, 0 0 8px var(--lit), 0 0 16px var(--lit); }
-  .btn.sw:disabled:not([aria-pressed="true"]) { --tape:#2F363B; --edge:#2C3237; } .sw:disabled .cap b { color:#7C878D; } .sw:disabled .cap { filter:brightness(.7); } .sw:disabled[aria-pressed="true"] .cap { filter:none; }
+  .btn.sw:disabled:not([aria-pressed="true"]) { --tape:#2F363B; --edge:#2C3237; } .sw:disabled .cap b { color:#7C878D; } .sw:disabled .cap { filter:brightness(.7); } .sw:disabled[aria-pressed="true"] .cap { filter:none; } .sw:not(.ro):disabled[aria-pressed="true"] .cap b { color:#FFF; }
   /* a system that can be cut: two touches to cut (the first opens the guard), one to restore */
   .btn.gk { --tape:#B8913C; --lit:#3BE07F; }
   /* a system the game gives no command for: same switch, shows its state, cannot be pressed */
@@ -748,7 +748,7 @@ const MASTER = [["NAV", "NAVIGATION", "v_master_mode_set_nav"], ["SCM", "SCM", "
 const OPERATOR = [["FLIGHT", "FLIGHT", "v_set_flight_mode"], ["GUNS", "COMBAT", "v_set_guns_mode"],
   ["QT", "QUANTUM_NAVIGATION", "v_set_quantum_mode"], ["SCAN", "SCANNING", "v_set_scan_mode"],
   ["MINE", "MINING", "v_set_mining_mode"], ["SALV", "SALVAGE", "v_set_salvage_mode"],
-  ["REFUEL", "REFUEL", "v_set_refuel_mode"]];
+  ["REFUEL", "REFUEL", "v_set_refuel_mode"], ["MISSILE", "MISSILE", null]];      // the game reports missile mode, but has no action to set it
 const POWER = [["POWER", "power_powerplants", "v_power_toggle"], ["ENGINES", "power_engines", "v_power_toggle_thrusters"],
   ["WEAPONS", "power_weapons", "v_power_toggle_weapons"], ["SHIELDS", "power_shield_generators", "v_power_toggle_shields"],
   ["COOLERS", "power_coolers", null], ["LIFE SUPPORT", "power_life_support", null], ["GRAVITY", "power_gravity_generators", null],
@@ -3252,7 +3252,7 @@ function renderShip(v, a, q, ok) {
   MASTER.forEach(([, value, action], i) => paint(S.masterBtns[i], { pressed: v.master_mode == null ? null : v.master_mode === value,
     enabled: canPress(action), label: action ? undefined : "Stealth master mode (read only)" }));
   OPERATOR.forEach(([l, value, action], i) => paint(S.operBtns[i], { pressed: v.operator_mode == null ? null : v.operator_mode === value,
-    enabled: canPress(action), label: `Operator mode ${l}` }));
+    enabled: canPress(action), label: `Operator mode ${l}${action ? "" : " (read only)"}` }));
   // the pressed button names the mode; text only for a mode without a button, or unknown
   const known = OPERATOR.some(([, value]) => value === v.operator_mode);
   show(S.opLabel, "operator_mode", known ? "" : v.operator_mode == null ? null : String(v.operator_mode).replaceAll("_", " "));
