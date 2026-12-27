@@ -1,6 +1,7 @@
 """`python -m scfm.dev`: ask a running `scfm --dev` what is happening. JSON lines on stdout.
 
   python -m scfm.dev connect HOST[:PORT]    ask for the token once, save both
+      [--token=TOKEN]                       do not ask; the shell may keep it in its history
   python -m scfm.dev info | snapshot | schema | actions | recordings
   python -m scfm.dev recent [--kind K] [--grep TEXT] [--limit N]
   python -m scfm.dev tail [--kind K] [--grep TEXT] [--hz N]
@@ -142,7 +143,7 @@ def run(args) -> None:
         raise ClientError(f"{args.name!r} is not a recording name")
     if command == "connect":
         host, port = parse_host(args.target)
-        token = getpass.getpass("Token: ").strip()
+        token = (args.token if args.token is not None else getpass.getpass("Token: ")).strip()
         Api(host, port, token).get("/dev/info")          # nothing is saved if this fails
         save(host, port, token)
         _print({"connected": f"{host}:{port}", "saved": str(config_path())})
@@ -180,7 +181,9 @@ def main(argv=None) -> int:
                                 formatter_class=argparse.RawDescriptionHelpFormatter,
                                 parents=[host])
     sub = p.add_subparsers(dest="command", required=True)
-    sub.add_parser("connect").add_argument("target", metavar="HOST[:PORT]")
+    connect = sub.add_parser("connect")
+    connect.add_argument("target", metavar="HOST[:PORT]")
+    connect.add_argument("--token", help="as --token=TOKEN; without it, asked for and not shown")
     for name in ("info", "snapshot", "schema", "actions", "recordings"):
         sub.add_parser(name, parents=[host])
     for name in ("recent", "tail"):

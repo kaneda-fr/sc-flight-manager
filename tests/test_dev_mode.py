@@ -153,9 +153,9 @@ def test_addresses_leave_out_vpns_and_put_the_likeliest_first():
             "vpn": [nic("172.20.154.208", ptp="172.20.154.208")], "off": [nic("192.168.7.7")],
             "bare": [nic("169.254.3.4")], "public": [nic("8.8.8.8")],
             "hostonly": [nic("192.168.56.1")],
-            "wifi": [nic("fe80::1", family=socket.AF_INET6), nic("192.168.100.227")]}
+            "wifi": [nic("fe80::1", family=socket.AF_INET6), nic("192.168.1.27")]}
     up = set(nics) - {"off"}
-    assert home_addresses(nics, up, routed="192.168.100.227") == ["192.168.100.227", "192.168.56.1", "10.211.55.2"]
+    assert home_addresses(nics, up, routed="192.168.1.27") == ["192.168.1.27", "192.168.56.1", "10.211.55.2"]
     # the VPN has the default route: its address is still not one the other computer can use
     assert "172.20.154.208" not in home_addresses(nics, up, routed="172.20.154.208")
 
@@ -204,3 +204,12 @@ def test_the_page_has_the_switch_and_hides_the_token_until_asked():
     assert 'id="dev-mode"' in html and "/api/dev" in html
     [tag] = [line for line in html.splitlines() if 'id="dev-connection"' in line]
     assert "hidden" in tag
+
+
+def test_the_page_can_copy_the_token_without_showing_it():
+    html = PAGE.read_text(encoding="utf-8")
+    [tag] = [line for line in html.splitlines() if 'id="dev-copy"' in line]
+    assert ">Copy token<" in tag and "hidden" in tag            # hidden while dev mode is off
+    copy = html[html.index("devCopy.onclick"):]
+    copy = copy[:copy.index("\n};")]
+    assert "/api/dev/connection" in copy and "showConnection" not in copy

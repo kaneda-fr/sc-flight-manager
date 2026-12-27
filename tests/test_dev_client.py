@@ -84,6 +84,18 @@ def test_connect_saves_host_and_token_then_commands_print_json_lines(server, hom
     assert os.listdir(pulled.parent) == [pulled.name]
 
 
+def test_the_token_can_be_given_on_the_command_line(server, home, capsys, monkeypatch):
+    def ask(prompt=""):
+        raise AssertionError("asked for the token")
+    monkeypatch.setattr("getpass.getpass", ask)
+    target = f"127.0.0.1:{server.port}"
+    code, out, err = cli(capsys, "connect", target, "--token=-wrong")       # a token may start with -
+    assert code != 0 and "401" in err and not (home / ".config" / "scfm" / "dev.json").exists()
+    code, out, err = cli(capsys, "connect", target, f"--token={server.token}")
+    assert code == 0 and server.token not in out + err
+    assert client.credentials(None)[2] == server.token
+
+
 def test_tail_prints_the_stream(server, home, capsys, monkeypatch):
     monkeypatch.setattr("getpass.getpass", lambda prompt="": server.token)
 

@@ -830,7 +830,8 @@ header) is listed but not served. Client: `python -m scfm.dev`.
 streams end and the rings are dropped. The choice is never saved, so a network port cannot come back
 on its own. *Show token* (`POST /api/dev/connection`) gives this computer's private addresses
 (likeliest first, point-to-point VPN links left out), the port and the
-token, only on request: the token is never in the hub snapshot or the log, nor on screen by default. Both routes have the status server's loopback, Host and Origin checks.
+token, only on request: the token is never in the hub snapshot or the log, nor on screen by default
+(*Copy token* puts it on the clipboard without showing it). Both routes have the status server's loopback, Host and Origin checks.
 
 **Not verified:** on Windows, the firewall prompt on first start and the token file's
 permissions; a real Game.log.

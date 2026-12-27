@@ -75,7 +75,7 @@
   .switch input { width:18px; height:18px; margin:0; accent-color:var(--ok); }
   #uex-note, #dev-note { max-width:70ch; font-size:14px; margin:0; }
   #uex-message, #dev-message { font-size:14px; margin:8px 0 0; color:var(--warn); }
-  #dev-show { margin-top:12px; min-height:32px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 12px; font:inherit; cursor:pointer; }
+  #dev-show, #dev-copy { margin:12px 8px 0 0; min-height:32px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 12px; font:inherit; cursor:pointer; }
   #dev-connection { font-size:14px; margin:12px 0 0; } #dev-connection dd { font-size:16px; font-family:ui-monospace,Consolas,monospace; overflow-wrap:anywhere; } #dev-token { user-select:all; }
   #credentials { margin-top:16px; border-top:1px solid var(--line); padding-top:12px; }
   #credentials summary { cursor:pointer; font-size:12px; }
@@ -171,6 +171,7 @@
       <p class="hint" id="dev-note">Lets another computer on your home network read what SCFM receives, with a token. It cannot
         change anything. Windows may ask to allow it: private networks only. Always off when SCFM starts.</p>
       <button id="dev-show" type="button" aria-expanded="false" aria-controls="dev-connection" hidden>Show token</button>
+      <button id="dev-copy" type="button" hidden>Copy token</button>
       <dl id="dev-connection" hidden><dt>address</dt><dd id="dev-address">—</dd><dt>token</dt><dd id="dev-token">—</dd></dl>
       <p class="hint" id="dev-message" role="status" hidden></p>
     </section>
@@ -366,7 +367,8 @@ uexBox.onchange = async () => {
   } catch (e) { note.textContent = `Not changed: ${e.message}`; note.hidden = false; }
   finally { uexPending = false; renderUex(last.uex); }
 };
-const devBox = document.getElementById("dev-mode"), devShow = document.getElementById("dev-show");
+const devBox = document.getElementById("dev-mode"), devShow = document.getElementById("dev-show"),
+      devCopy = document.getElementById("dev-copy");
 let devPending = false;
 function showConnection(c) {            // null hides it: the token leaves the page too
   document.getElementById("dev-connection").hidden = !c;
@@ -379,24 +381,38 @@ function showConnection(c) {            // null hides it: the token leaves the p
 function renderDev(d) {
   document.getElementById("dev").hidden = !d;
   if (devPending) return;
-  devBox.disabled = false; devBox.checked = !!d; devShow.hidden = !d;
+  devBox.disabled = false; devBox.checked = !!d; devShow.hidden = devCopy.hidden = !d;
   if (!d) showConnection(null);
 }
 async function askDev(url, body) {
   const note = document.getElementById("dev-message");
-  devPending = true; devBox.disabled = devShow.disabled = true; note.hidden = true;
+  devPending = true; devBox.disabled = devShow.disabled = devCopy.disabled = true; note.hidden = true;
   try {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error((await r.text()) || r.statusText);
     return await r.json();
   } catch (e) { note.textContent = e.message; note.hidden = false; return null; }
-  finally { devPending = false; devShow.disabled = false; renderDev(last.dev); }
+  finally { devPending = false; devShow.disabled = devCopy.disabled = false; renderDev(last.dev); }
 }
 devBox.onchange = () => askDev("/api/dev", { enabled: devBox.checked });
 devShow.onclick = async () => {
   if (!document.getElementById("dev-connection").hidden) return showConnection(null);
   const c = await askDev("/api/dev/connection", {});
   if (c && last.dev) showConnection(c);
+};
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* refused: the older way */ }
+  const box = el("textarea"); box.value = text; box.style.cssText = "position:fixed;opacity:0";
+  document.body.append(box); box.select();
+  try { return document.execCommand("copy"); } catch { return false; } finally { box.remove(); }
+}
+devCopy.onclick = async () => {         // works with the token hidden: it need not be on screen
+  const c = await askDev("/api/dev/connection", {}), note = document.getElementById("dev-message");
+  if (!c) return;
+  if (await copyText(c.token)) {
+    devCopy.textContent = "Copied";
+    setTimeout(() => { devCopy.textContent = "Copy token"; }, 2000);
+  } else { note.textContent = "Not copied. Use Show token and copy it by hand."; note.hidden = false; }
 };
 let checkPending = null;          // request number the last press is waiting for
 function renderCheck(c) {
