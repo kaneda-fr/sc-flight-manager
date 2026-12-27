@@ -99,6 +99,21 @@ def check_window(folder: Path, setup: Path | None = None) -> None:
             print("ok: the installer refuses while the app runs", flush=True)
 
 
+def picture_of_setup(setup: Path) -> None:
+    """The installer's first page as it looks on Windows, for a person to judge: dist/setup-page.png."""
+    from PIL import ImageGrab
+    find = "(Get-Process | Where-Object MainWindowTitle -like 'Setup - SC Flight Manager*').MainWindowTitle"
+    process = subprocess.Popen([setup])
+    try:
+        wait_for("the installer shows its window", lambda: subprocess.run(
+            ["powershell", "-NoProfile", "-Command", find], capture_output=True, text=True, timeout=30).stdout.strip())
+        time.sleep(1)
+        ImageGrab.grab().save(ROOT / "dist" / "setup-page.png")
+    finally:
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True, timeout=30)
+        process.wait(10)
+
+
 def check_setup(setup: Path) -> None:
     local, roaming = Path(os.environ["LOCALAPPDATA"]), Path(os.environ["APPDATA"])
     app, data = local / "Programs" / "SC Flight Manager", local / "scfm"
@@ -110,6 +125,7 @@ def check_setup(setup: Path) -> None:
     def install(*options: str) -> None:
         subprocess.run([setup, *QUIET, f"/LOG={ROOT / 'dist' / 'setup.log'}", *options], check=True, timeout=300)
 
+    picture_of_setup(setup)
     install()
     if not shortcut.exists() or autostart.exists():
         raise SystemExit("FAILED: the Start menu needs its shortcut, Windows start-up must have none")

@@ -25,10 +25,10 @@ import sys
 import threading
 from collections.abc import Callable
 
+from scfm.ui.icon import draw
+
 log = logging.getLogger(__name__)
 
-_COLOURS = {"ok": (62, 207, 110), "degraded": (255, 179, 64), "down": (255, 92, 92),
-            "starting": (108, 122, 136)}
 _TITLES = {"ok": "running", "degraded": "degraded — open for details",
            "down": "no game link — open for details", "starting": "starting"}
 
@@ -36,13 +36,6 @@ _TITLES = {"ok": "running", "degraded": "degraded — open for details",
 def use_tray(platform: str) -> bool:
     """`platform`: sys.platform. See the module docstring for why only Windows."""
     return platform == "win32"
-
-
-def _dot(level: str):
-    from PIL import Image, ImageDraw
-    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-    ImageDraw.Draw(img).ellipse((6, 6, 58, 58), fill=_COLOURS.get(level, _COLOURS["starting"]))
-    return img
 
 
 class Shell:
@@ -69,7 +62,7 @@ class Shell:
             return
         self._level = level
         if self._icon is not None:
-            self._icon.icon = _dot(level)
+            self._icon.icon = draw(level, 32)
             self._icon.title = f"SC Flight Manager — {_TITLES.get(level, level)}"
 
     def quit(self) -> None:
@@ -177,7 +170,7 @@ class Shell:
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Quit", lambda *_: self.quit()),
         )
-        self._icon = pystray.Icon("scfm", _dot(self._level),
+        self._icon = pystray.Icon("scfm", draw(self._level, 32),
                                   f"SC Flight Manager — {_TITLES[self._level]}", menu)
         self._icon.run_detached()
 

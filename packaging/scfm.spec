@@ -9,11 +9,13 @@ from PyInstaller.utils.hooks import copy_metadata
 
 ROOT = Path(SPECPATH).parent
 sys.path.insert(0, str(ROOT))
-from scfm.ui.shell import _dot      # the tray's own dot is the program icon
+from scfm.ui.icon import draw, save_ico      # the tray's own icon is the program's
 
 ICON = ROOT / "build" / "scfm.ico"
 ICON.parent.mkdir(exist_ok=True)
-_dot("ok").save(ICON)
+save_ico(ICON)
+for size in (58, 97, 124, 159):             # the installer's small picture, for 100 to 250 % scaling
+    draw("ok", size).save(ICON.with_name(f"setup-small-{size}.png"))
 
 a = Analysis(
     [str(ROOT / "scfm" / "__main__.py")],

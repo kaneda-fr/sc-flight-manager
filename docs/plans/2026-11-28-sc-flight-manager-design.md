@@ -686,7 +686,8 @@ in HTML inside it. **`pywebview`** hosts the page in **WebView2** (Edge Chromium
 control Microsoft's own apps use; it can even host it in a **WinUI 3** window
 (`gui="winui3"`). No browser is involved and none needs to be open.
 
-- **Tray icon** (`pystray`). Colour = overall state: green running, amber degraded (some
+- **Tray icon** (`pystray`): a gauge around a ship (`scfm/ui/icon.py`, user, 2026-12-27), also the program's and the
+  installer's icon. Its arc's colour and length = overall state: green running, amber degraded (some
   field `Unsupported`), red no link or no SEM. Menu: open window, reprobe, quit.
 - **Main window** opens at launch (you just started the app) or from the tray —
   `--minimized` starts it in the tray only. **It never raises itself** — no focus grabs on
@@ -746,6 +747,8 @@ Why WebView2 inside a native window rather than native widgets:
 - `packaging/scfm.iss`, Inno Setup, one-file per-user installer. Program in `%LOCALAPPDATA%\Programs\SC Flight Manager`,
   user data in `%LOCALAPPDATA%\scfm`. "Start with Windows" is off by default. It downloads Microsoft's WebView2
   installer only when the runtime is missing.
+- The installer is dark, with our own cockpit picture on its first and last pages (`packaging/setup-panel.svg`) and the
+  icon on the others (user, 2026-12-27). The build keeps a picture of its first page (`setup-page`) to look at.
 - The app holds the mutex `SCFlightManager`, so the installer asks the user to quit it: killing it would leave LEDs lit.
 - `tools/smoke_package.py` tries both in mock mode, then installs, updates and uninstalls. Not covered: the game, VKB
   devices, the Xeneon. Not signed: SmartScreen warns and Smart App Control blocks.

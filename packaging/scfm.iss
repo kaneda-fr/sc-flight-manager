@@ -28,7 +28,19 @@ SetupIconFile=build\scfm.ico
 UninstallDisplayIcon={app}\scfm.exe
 Compression=lzma2
 SolidCompression=yes
-WizardStyle=modern
+; dark like the cockpit: needs Inno Setup 6.6 or later (the build machine has 6.7.1)
+WizardStyle=modern dark
+DisableWelcomePage=no
+; the large picture is on the first and last pages, the small one (made by scfm.spec) on the others
+WizardImageFile=packaging\setup-panel-202.png,packaging\setup-panel-336.png,packaging\setup-panel-430.png,packaging\setup-panel-534.png
+WizardSmallImageFile=build\setup-small-58.png,build\setup-small-97.png,build\setup-small-124.png,build\setup-small-159.png
+
+[Messages]
+WelcomeLabel1=Welcome aboard
+WelcomeLabel2=This installs [name/ver]: a cockpit for your second screen and lights for your VKB sticks, driven by Star Citizen's own telemetry.%n%nFor your account only. No administrator rights needed.%n%nUnofficial fan-made app, not affiliated with Cloud Imperium Games or VKB.
+FinishedHeadingLabel=Ready for flight
+FinishedLabel=[name] is installed. Start it before or after the game: it connects by itself.
+FinishedLabelNoIcons=[name] is installed. Start it before or after the game: it connects by itself.
 
 [Tasks]
 Name: autostart; Description: "Start with Windows (in the tray)"; Flags: unchecked
