@@ -842,6 +842,11 @@ the time on its main thread, and a game left in the background is the likely, un
 views (child processes) and is a share of the whole computer; "delay" is how late the event loop ran,
 "work per telemetry frame" the time `Core.on_frame` took. When one part takes 80 % or more of a frame the
 page names it. Limit: a main thread that waits (a frame-rate cap, a game in the background) may count as busy.
+The graphics card's use by the game, by SCFM and in all comes from Windows' "GPU Engine" counters (PDH), as in
+the Task Manager; SCFM's processor use is split between telemetry and LEDs, pages (renderer processes) and
+drawing (the web view's GPU process). Each sample says whether the cockpit is open; after 10 usable samples of
+each, `cockpit_effect` gives the median frame rate with it open and closed. What SCFM costs merely by reading
+telemetry cannot be measured by SCFM: compare with the game's own display while SCFM is closed.
 
 **Drawing cost** (`scfm/ui/static/quiet.js`): the pages paint every value at each frame, and the browser redraws
 whatever is written, even with the same value. On a recording of the user's (landed, 2026-12-27) the cockpit made
@@ -854,7 +859,7 @@ slowed the game is not verified.
 placeholder had been learned as the player's name. Placeholders and the app's own state words are never
 learned; the name field itself is always masked.
 
-**Not verified:** on Windows, the performance figures, the firewall prompt on first start and the token file's
+**Not verified:** on Windows with the game, the performance figures (graphics card included), the firewall prompt on first start and the token file's
 permissions; a real Game.log.
 
 ## 12. Testing

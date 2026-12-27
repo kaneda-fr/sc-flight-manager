@@ -98,7 +98,8 @@ class DevMode:
             raise DevUnavailable(f"Port {self._asked_port} {why}.") from error
         self._tap, self._release_log = tap, capture_app_log(tap)
         self._set_tap(tap)
-        self._perf_task = asyncio.create_task(tap.perf.run(self._hub.publish))
+        self._perf_task = asyncio.create_task(tap.perf.run(
+            self._hub.publish, cockpit_open=lambda: self._hub.pages["cockpit"] > 0))
         log.info("dev mode is on, port %s", self._port)
 
     async def _close(self) -> None:

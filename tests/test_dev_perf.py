@@ -1,13 +1,15 @@
 """Performance monitoring of dev mode: the game's own figures, SCFM's cost, the computer."""
 import asyncio
+import sys
 import threading
+import time
 from types import SimpleNamespace
 
 import pytest
 
 from phase_a_schema import PKG, frame, make_files, make_pool
 from scfm.core import Core
-from scfm.dev.perf import PERF_READS, Machine, PerfMonitor, game_in_front, read_game
+from scfm.dev.perf import PERF_READS, GpuCounters, Machine, PerfMonitor, game_in_front, gpu_shares, read_game
 from scfm.dev.tap import DevTap
 from scfm.schema.pool import load_pool
 from scfm.schema.requirements import PERF
@@ -101,8 +103,12 @@ def test_the_history_is_bounded():
 
 
 class Proc:
-    def __init__(self, pid, seconds, rss, kids=()):
+    def __init__(self, pid, seconds, rss, kids=(), kind=""):
         self.pid, self.seconds, self.rss, self.kids, self.gone = pid, seconds, rss, list(kids), False
+        self.kind = kind
+
+    def cmdline(self):
+        return ["msedgewebview2.exe", f"--type={self.kind}"]
 
     def children(self, recursive=False):
         return self.kids
@@ -199,3 +205,74 @@ def test_the_game_is_known_by_its_process_name():
 
 def test_asking_the_real_system_does_not_fail():
     assert game_in_front() in (True, False, None)
+
+
+def engine(pid, number, kind="3D"):
+    return f"pid_{pid}_luid_0x00000000_0x0000D3A1_phys_0_eng_{number}_engtype_{kind}"
+
+
+def test_the_graphics_card_is_shared_between_the_game_scfm_and_the_others():
+    rows = [(engine(1, 0), 50.0), (engine(2, 0), 10.0), (engine(3, 0), 5.0), (engine(2, 4, "VideoDecode"), 12.0),
+            (engine(9, 0), 1.0), ("_Total", 78.0)]
+    assert gpu_shares(rows, app={2, 3}, game={1}) == {
+        "pc_gpu_percent": 66.0, "app_gpu_percent": 15.0, "game_gpu_percent": 50.0}     # the busiest engine
+    assert gpu_shares([], {2}, {1}) == {} and gpu_shares([("_Total", 1.0)], {2}, {1}) == {}
+
+
+def test_the_apps_cost_is_split_between_its_parts():
+    now = [0.0]
+    kids = [Proc(2, 0.0, 1, kind="renderer"), Proc(3, 0.0, 1, kind="gpu-process"), Proc(4, 0.0, 1, kind="utility")]
+    me = Proc(1, 0.0, 1, kids)
+    gpu = SimpleNamespace(read=lambda: [(engine(2, 0), 7.0), (engine(77, 0), 60.0)], close=lambda: None)
+    machine = Machine(me, clock=lambda: now[0], cores=lambda: [(now[0], 0)], gpu=gpu, game_pids=lambda: {77})
+    machine.read()
+    now[0], me.seconds = 10.0, 1.0
+    for kid, seconds in zip(kids, (4.0, 2.0, 0.5)):
+        kid.seconds = seconds
+    out = machine.read()
+    assert [round(out[f"app_{p}cpu_percent"], 6) for p in ("core_", "pages_", "drawing_", "other_", "")] == [10, 40, 20, 5, 75]
+    sample = monitor().sample(out, 2.0)
+    assert sample["scfm"]["gpu_percent"] == 7 and sample["game"]["gpu_percent"] == 60 and sample["pc"]["gpu_percent"] == 67
+
+
+def test_the_real_graphics_card_counters_never_fail(capsys):
+    counters = GpuCounters()
+    counters.read()
+    time.sleep(0.2)
+    rows = counters.read()
+    counters.close()
+    assert all(isinstance(name, str) and value >= 0 for name, value in rows) and counters.read() == []
+    if sys.platform == "win32":
+        with capsys.disabled():
+            print(f"\ngraphics card counters: {len(rows)} engines, broken={counters._broken}, {rows[:2]}")
+
+
+def watched(perf, samples):
+    for fps, is_open, front in samples:
+        perf.handled(msg(fps=fps), 0.001, set())
+        perf.sample({"cockpit": is_open, "front": front}, 2.0)
+    return perf.status()["cockpit_effect"]
+
+
+def test_the_frame_rate_with_and_without_the_cockpit():
+    perf = monitor()
+    assert watched(perf, [(40, True, True)] * 12) is None
+    assert watched(perf, [(41, False, True)] + [(5, False, False)] * 5 + [(60, False, True)] * 9) is None
+    assert watched(perf, [(60, False, True)] * 3) == {"open_fps": 40, "closed_fps": 60}
+
+
+def test_a_sample_says_whether_the_cockpit_is_open():
+    async def body():
+        perf = PerfMonitor()
+        machine = SimpleNamespace(read=dict, closed=False)
+        machine.close = lambda: setattr(machine, "closed", True)
+        task = asyncio.create_task(perf.run(lambda **_: None, machine, interval=0.02, tick=0.02,
+                                            cockpit_open=lambda: True))
+        for _ in range(100):
+            if perf.samples:
+                break
+            await asyncio.sleep(0.05)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        return perf.samples[0]["cockpit"], machine.closed
+    assert asyncio.run(body()) == (True, True)

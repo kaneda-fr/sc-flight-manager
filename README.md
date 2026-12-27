@@ -216,7 +216,8 @@ and the token to type on the other machine (several addresses: try them in order
 *Copy token* puts the token on the clipboard without showing it.
 While it is on, the same section shows **performance**, now and the worst of the last 5 minutes: the
 figures the game reports about itself (frame rate, processor and graphics time per frame, video memory,
-ping, server), what SCFM uses, and how busy the computer is.
+ping, server), what SCFM uses (graphics card on Windows, processor by part), and how busy the computer
+is. Close the cockpit for a minute and it also compares the frame rate with and without it.
 It is off again each time SCFM starts; `--dev` starts with it on and prints the token. Windows may
 ask to allow it through the firewall (private networks only). On the other machine, from this repo:
 

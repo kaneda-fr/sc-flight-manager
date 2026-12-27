@@ -70,7 +70,7 @@
   #perf { margin-top:16px; max-width:70ch; font-size:14px; } #perf table { width:100%; border-collapse:collapse; }
   #perf th { text-align:left; font-weight:500; color:var(--dim); padding:4px 0; } #perf thead th { font-size:14px; }
   #perf tr > :not(:first-child) { text-align:right; font-variant-numeric:tabular-nums; width:9em; }
-  #perf .group th { color:var(--ink); font-weight:600; padding-top:12px; } #perf-slowest, #perf-front { margin:12px 0 0; } #perf-front { color:var(--warn); }
+  #perf .group th { color:var(--ink); font-weight:600; padding-top:12px; } #perf-slowest, #perf-cockpit, #perf-front { margin:12px 0 0; } #perf-front { color:var(--warn); }
   #credentials summary { cursor:pointer; font-size:14px; }
   #credentials label { display:block; margin:10px 0 6px; font-size:12px; }
   #credentials form > div { display:flex; gap:8px; flex-wrap:wrap; }
@@ -155,6 +155,7 @@
         <table><thead><tr><th scope="col">Performance</th><th scope="col">now</th><th scope="col">worst, 5 min</th></tr></thead>
           <tbody id="perf-rows"></tbody></table>
         <p id="perf-slowest"></p>
+        <p id="perf-cockpit"></p>
         <p id="perf-front" hidden>Another window is in front of the game: it may run slower until you go back to it.</p>
       </div>
     </section>
@@ -341,15 +342,17 @@ const PERF_ROWS = [
   ["Star Citizen"],
   ["game", "fps", "Frame rate", "fps", 0], ["game", "frame_ms", "Time per frame", "ms", 0],
   ["game", "main_ms", "Main thread (processor)", "ms", 0], ["game", "render_ms", "Render thread (processor)", "ms", 0],
-  ["game", "gpu_ms", "Graphics card", "ms", 0], ["game", "vram_used_mb", "Video memory", "GB", 1, 1024],
+  ["game", "gpu_ms", "Graphics card, per frame", "ms", 0], ["game", "gpu_percent", "Graphics card", "%", 0], ["game", "vram_used_mb", "Video memory", "GB", 1, 1024],
   ["game", "ping_ms", "Ping", "ms", 0], ["game", "loss_percent", "Packet loss", "%", 1],
   ["game", "server_fps", "Server frame rate", "fps", 0],
   ["SCFM"],
-  ["scfm", "cpu_percent", "Processor", "%", 1], ["scfm", "memory_mb", "Memory", "MB", 0],
+  ["scfm", "gpu_percent", "Graphics card", "%", 1], ["scfm", "cpu_percent", "Processor", "%", 1],
+  ["scfm", "core_cpu_percent", "– telemetry and LEDs", "%", 1], ["scfm", "pages_cpu_percent", "– pages", "%", 1],
+  ["scfm", "drawing_cpu_percent", "– drawing", "%", 1], ["scfm", "memory_mb", "Memory", "MB", 0],
   ["scfm", "handle_ms", "Work per telemetry frame", "ms", 1], ["scfm", "lag_ms", "Delay", "ms", 0],
   ["scfm", "frames_per_s", "Telemetry received", "/s", 0],
   ["This computer"],
-  ["pc", "cpu_percent", "Processor", "%", 0], ["pc", "core_percent", "Busiest core", "%", 0],
+  ["pc", "gpu_percent", "Graphics card", "%", 0], ["pc", "cpu_percent", "Processor", "%", 0], ["pc", "core_percent", "Busiest core", "%", 0],
   ["pc", "memory_percent", "Memory", "%", 0]];
 const PERF_PART = { main: "the game's main thread (processor)", render: "the game's render thread (processor)", gpu: "the graphics card" };
 function renderPerf(p) {
@@ -365,6 +368,10 @@ function renderPerf(p) {
   }));
   document.getElementById("perf-slowest").textContent = PERF_PART[p.slowest]
     ? `Most of each frame goes to ${PERF_PART[p.slowest]}.` : "";
+  const e = p.cockpit_effect;
+  document.getElementById("perf-cockpit").textContent = e
+    ? `Frame rate with the cockpit open: ${e.open_fps.toFixed(0)} fps; closed: ${e.closed_fps.toFixed(0)} fps.`
+    : "Close the cockpit for a minute to compare the frame rate with and without it.";
   const front = document.getElementById("perf-front");
   front.hidden = p.now.front !== false;
 }
