@@ -1,4 +1,5 @@
 import asyncio
+import sys
 import threading
 
 import pytest
@@ -112,3 +113,13 @@ def test_supervisor_publishes_xeneon_off_loop(tmp_path):
     asyncio.run(s.tick())
     assert s.hub.snapshot()["xeneon"] == payload
     assert seen and seen[0] != main
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="asks Windows")
+def test_windows_gives_each_screen_the_monitors_own_name(capsys):
+    names, displays = xeneon._windows_names(), xeneon._enum_windows()
+    with capsys.disabled():
+        print(f"\nscreen names: {names}, {displays}")
+    assert displays and all(d.name for d in displays)
+    assert all(device.startswith("\\\\.\\DISPLAY") for device in names)
+    assert not names or {d.name for d in displays} & set(names.values())

@@ -703,6 +703,8 @@ screen, because macOS keeps a normal window below that screen's menu bar.
 border, which leaves it about 16 × 39 pixels too small (seen on the user's Xeneon, 2026-12-27). Once
 shown, the cockpit window is placed over the display's exact bounds, without taking the focus
 (`scfm/ui/fill_screen.py`). A test opens a real window on the Windows CI machine.
+The display is recognised by the monitor's own name, "XENEON EDGE", read with `QueryDisplayConfig`;
+`EnumDisplayDevicesW` only said "Generic PnP Monitor" (user's PC, 2026-12-27). Its size, 2560 × 720, stays the fallback.
 
 **Mock mode.** The game never runs on a Mac, so on macOS the app starts in mock mode unless
 `--replay`, `--exe` or `--no-mock` is given (`--mock` forces it on any OS). Each launch

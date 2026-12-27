@@ -4,8 +4,9 @@ USB HID touch device.
 On macOS (development only) monitors come from CoreGraphics, which is thread-safe and
 gives no monitor name, so only the geometry match applies there.
 
-NOTE: the ctypes calls in `_enum_windows` are UNTESTED on Windows (no Windows here) and
-the ones in `_enum_macos` have no automated test; everything else is tested with injected fakes.
+NOTE: the ctypes calls in `_enum_windows` and `_windows_names` are tested on the Windows build
+machine, which has no Xeneon; the ones in `_enum_macos` have no automated test; everything else
+is tested with injected fakes.
 """
 from __future__ import annotations
 
@@ -31,8 +32,60 @@ class Display:
     match: str  # "name" | "geometry" | ""
 
 
+def _windows_names() -> dict[str, str]:
+    """GDI device name (\\\\.\\DISPLAY1) -> the name the monitor gives itself, as in Windows' display settings.
+    EnumDisplayDevicesW gives the driver's name instead: "Generic PnP Monitor" for the Xeneon Edge."""
+    import ctypes
+    from ctypes import wintypes
+
+    uint32, uint16, wchar = ctypes.c_uint32, ctypes.c_uint16, wintypes.WCHAR
+
+    class LUID(ctypes.Structure):
+        _fields_ = [("low", uint32), ("high", ctypes.c_int32)]
+
+    class PATH(ctypes.Structure):           # DISPLAYCONFIG_PATH_INFO, 72 bytes
+        _fields_ = [("source_adapter", LUID), ("source_id", uint32), ("source_rest", uint32 * 2),
+                    ("target_adapter", LUID), ("target_id", uint32), ("target_rest", uint32 * 9),
+                    ("flags", uint32)]
+
+    class MODE(ctypes.Structure):           # DISPLAYCONFIG_MODE_INFO, 64 bytes, not read
+        _fields_ = [("bytes", ctypes.c_uint64 * 8)]
+
+    header = [("type", uint32), ("size", uint32), ("adapter", LUID), ("id", uint32)]
+
+    class SOURCE_NAME(ctypes.Structure):    # DISPLAYCONFIG_SOURCE_DEVICE_NAME, 84 bytes
+        _fields_ = [*header, ("name", wchar * 32)]
+
+    class TARGET_NAME(ctypes.Structure):    # DISPLAYCONFIG_TARGET_DEVICE_NAME, 420 bytes
+        _fields_ = [*header, ("flags", uint32), ("technology", uint32), ("edid", uint16 * 2),
+                    ("connector", uint32), ("name", wchar * 64), ("path", wchar * 128)]
+
+    active_paths, source_name, target_name = 2, 1, 2
+    user32 = ctypes.WinDLL("user32")        # its own copy: argtypes are per copy
+
+    def ask(kind, what: int, adapter: LUID, number: int) -> str:
+        box = kind(type=what, size=ctypes.sizeof(kind), adapter=adapter, id=number)
+        return "" if user32.DisplayConfigGetDeviceInfo(ctypes.byref(box)) else box.name
+
+    for _ in range(3):                      # a screen can be plugged in between the two calls
+        paths, modes = uint32(), uint32()
+        if user32.GetDisplayConfigBufferSizes(active_paths, ctypes.byref(paths), ctypes.byref(modes)):
+            return {}
+        path, mode = (PATH * paths.value)(), (MODE * modes.value)()
+        if user32.QueryDisplayConfig(active_paths, ctypes.byref(paths), path, ctypes.byref(modes), mode, None) == 0:
+            break
+    else:
+        return {}
+    names: dict[str, list[str]] = {}
+    for p in path[:paths.value]:
+        name = ask(TARGET_NAME, target_name, p.target_adapter, p.target_id)
+        if name:                            # two for one device: the same picture on two screens
+            names.setdefault(ask(SOURCE_NAME, source_name, p.source_adapter, p.source_id), []).append(name)
+    return {device: " + ".join(n) for device, n in names.items()}
+
+
 def _enum_windows() -> list[Display]:
-    """EnumDisplayMonitors + GetMonitorInfoW + EnumDisplayDevicesW. Untested on Windows."""
+    """EnumDisplayMonitors + GetMonitorInfoW, with the names from `_windows_names`, else EnumDisplayDevicesW."""
     import ctypes
     from ctypes import wintypes
 
@@ -49,8 +102,14 @@ def _enum_windows() -> list[Display]:
                     ("DeviceID", wintypes.WCHAR * 128), ("DeviceKey", wintypes.WCHAR * 128)]
 
     found: list[Display] = []
+    try:
+        names = _windows_names()
+    except Exception:  # noqa: BLE001 - the size still tells the Xeneon
+        names = {}
 
     def friendly(adapter: str) -> str:
+        if adapter in names:
+            return names[adapter]
         dev = DISPLAY_DEVICEW()
         dev.cb = ctypes.sizeof(dev)
         if user32.EnumDisplayDevicesW(adapter, 0, ctypes.byref(dev), 0):
