@@ -186,9 +186,11 @@ game does not send one; override it on screen (saved in `<cache>/missions.json`)
 stops list is a log of the objectives the HUD showed, not the contract's real route.
 
 The SCFM window has a section for this screen: its backlight, and a switch for iCUE. iCUE shows either its widgets or
-the desktop, and the cockpit needs the desktop. Choose a key there and give iCUE the same one (Xeneon Edge, Screen
-Setup, Switch Display Mode): SCFM then leaves the widgets when the cockpit opens and brings them back when it closes.
-Without a key it never touches iCUE. Neither has been tried on a real Xeneon Edge yet.
+the desktop, and the cockpit needs the desktop. Type Ctrl+Shift+D once in iCUE (Xeneon Edge, Screen Setup, Switch
+Display Mode) and turn the switch on: SCFM then leaves the widgets when the cockpit opens and brings them back when it
+closes, except while the game is in front. Turned off, it never touches iCUE.
+
+While the cockpit is open, the Windows taskbar is hidden on this screen only; it comes back when the cockpit closes.
 
 ## Session recordings and replay
 

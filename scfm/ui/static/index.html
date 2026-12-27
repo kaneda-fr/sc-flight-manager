@@ -142,11 +142,10 @@
       <h2 id="screen-title">Xeneon Edge screen</h2>
       <div class="line"><label for="backlight">Backlight</label><input id="backlight" type="range" min="0" max="100" step="5"><output id="backlight-value" for="backlight"></output></div>
       <p class="hint" id="backlight-none" hidden>This screen does not let Windows set its backlight: use iCUE.</p>
-      <div class="line"><label for="icue-key">iCUE key</label><select id="icue-key" aria-describedby="icue-note"></select></div>
-      <div class="line"><button id="icue-switch" type="button">Switch now</button> <button id="icue-teach" type="button">Press it in 5 s</button></div>
-      <p class="hint" id="icue-note">Leaves iCUE's widgets when the cockpit opens, and brings them back when it closes. Once: choose a key here,
-        press “Press it in 5 s”, then click the Switch Display Mode field in iCUE (Xeneon Edge, Screen Setup) and wait.
-        F13 to F24 are best: the game does not use them.</p>
+      <label class="switch" for="icue"><input id="icue" type="checkbox" role="switch" aria-describedby="icue-note">Leave iCUE's widgets while the cockpit is open</label>
+      <p class="hint" id="icue-note">Once, in iCUE: Xeneon Edge, Screen Setup, click the Switch Display Mode field and type Ctrl+Shift+D.
+        SCFM does not press it while the game is in front.</p>
+      <div class="line"><button id="icue-switch" type="button">Switch now</button></div>
       <p class="hint" id="screen-message" role="status" hidden></p>
     </section>
     <section aria-labelledby="online-title">
@@ -319,7 +318,7 @@ document.getElementById("auth-form").onsubmit = async ev => {
   finally { button.disabled = false; }
 };
 const light = document.getElementById("backlight"), lightValue = document.getElementById("backlight-value"),
-      icueKey = document.getElementById("icue-key"), icueSwitch = document.getElementById("icue-switch"), icueTeach = document.getElementById("icue-teach");
+      icueBox = document.getElementById("icue"), icueSwitch = document.getElementById("icue-switch");
 let screenBusy = false, screenNote = "", lightHeld = false;       // lightHeld: the slider is under the finger, or its value on its way
 function renderScreen(x) {
   document.getElementById("screen").hidden = !(x && x.present);
@@ -327,23 +326,21 @@ function renderScreen(x) {
   const none = x.backlight == null;
   document.getElementById("backlight-none").hidden = !none; light.disabled = none;
   if (!lightHeld) { light.value = none ? 0 : x.backlight; lightValue.textContent = none ? "—" : `${x.backlight} %`; }
-  if (!icueKey.options.length) icueKey.append(new Option("None: do not switch", ""), ...x.keys.map(k => new Option(k === "Ctrl+Shift+D" ? `${k} (iCUE default; not while the game is in front)` : k, k)));
-  if (document.activeElement !== icueKey) icueKey.value = x.key || "";
-  icueSwitch.disabled = icueTeach.disabled = screenBusy || !x.key;
+  if (!screenBusy) icueBox.checked = x.icue;
+  icueBox.disabled = screenBusy; icueSwitch.disabled = screenBusy || !x.icue;
   const note = document.getElementById("screen-message"), text = screenNote || x.message;
   note.textContent = text; note.hidden = !text;
 }
 async function screenOp(op, value) {
-  screenBusy = true; screenNote = op === "teach" ? "Click the key field in iCUE now…" : ""; renderScreen(last.xeneon_control);
-  try { const r = await post("/api/xeneon", { op, value }); screenNote = op === "key" && !r.saved ? "Not saved: this choice lasts until SCFM closes." : ""; }
+  screenBusy = true; screenNote = ""; renderScreen(last.xeneon_control);
+  try { const r = await post("/api/xeneon", { op, value }); screenNote = op === "icue" && !r.saved ? "Not saved: this choice lasts until SCFM closes." : ""; }
   catch (e) { screenNote = e.message; }
   finally { screenBusy = lightHeld = false; renderScreen(last.xeneon_control); }
 }
 light.oninput = () => { lightHeld = true; lightValue.textContent = `${light.value} %`; };
 light.onchange = () => screenOp("backlight", +light.value);
-icueKey.onchange = () => { const k = icueKey.value || null; icueKey.blur(); screenOp("key", k); };
+icueBox.onchange = () => screenOp("icue", icueBox.checked);
 icueSwitch.onclick = () => screenOp("switch");
-icueTeach.onclick = () => screenOp("teach");
 const uexBox = document.getElementById("uex");
 let uexPending = false;
 function renderUex(u) {

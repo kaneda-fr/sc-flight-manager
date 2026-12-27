@@ -6,9 +6,11 @@ channel, and is left alone.
 
 Switch: iCUE has no command for it, only its "Switch Display Mode" key, which toggles. So SCFM looks
 at which program's window covers the screen first, and presses the key only when that is the wrong one,
-once. The key is the player's choice among KEYS, and none until they choose.
+once, and only if the player turned this on. The key is Ctrl+Shift+D, typed into iCUE by the player:
+iCUE takes it from SCFM, but not F13 or F14 (user's PC, 2026-12-27).
 
-UNTESTED with a real Xeneon or iCUE; the Windows calls run on the build machine.
+Taskbar: Windows can only remove it from every other screen at once. While the cockpit is open, SCFM
+hides the one on this screen, and shows it again afterwards.
 """
 from __future__ import annotations
 
@@ -23,14 +25,9 @@ from pathlib import Path
 
 log = logging.getLogger(__name__)
 
-# Virtual-key codes, in the order they go down. F13 to F24 are on no usual keyboard: no game uses them.
-KEYS: dict[str, tuple[int, ...]] = {f"F{n}": (0x7C + n - 13,) for n in range(13, 25)}
-ICUE_DEFAULT = "Ctrl+Shift+D"               # per a user guide; the game knows these keys
-KEYS[ICUE_DEFAULT] = (0x11, 0x10, 0x44)
-
+ICUE_KEY = (0x11, 0x10, 0x44)               # Ctrl+Shift+D: virtual-key codes, in the order they go down
 LOOK_S = 5.0                                # between two looks at what the screen shows
-TEACH_S = 5.0                               # time to click iCUE's key field
-NO_SWITCH = "iCUE did not switch the screen: check that its Switch Display Mode key is the same as here."
+NO_SWITCH = "iCUE did not switch the screen: check that its Switch Display Mode key is Ctrl+Shift+D."
 
 
 class ControlUnavailable(Exception):
@@ -52,7 +49,10 @@ class NoPanel:
     def game_in_front(self) -> bool:
         return False
 
-    def press(self, key: str) -> None:
+    def show_taskbar(self, shown: bool) -> None:
+        pass
+
+    def press(self) -> None:
         raise OSError("Windows only")
 
 
@@ -64,6 +64,7 @@ class WindowsPanel:
         from ctypes import wintypes
         self._find = find or self._xeneon
         self._c, self._w = ctypes, wintypes
+        self._taskbars: set[int] = set()            # hidden by us
         dword, handle = wintypes.DWORD, wintypes.HANDLE
 
         class PHYSICAL_MONITOR(ctypes.Structure):
@@ -93,6 +94,11 @@ class WindowsPanel:
         user32.WindowFromPoint.argtypes, user32.WindowFromPoint.restype = [wintypes.POINT], wintypes.HWND
         user32.GetAncestor.argtypes, user32.GetAncestor.restype = [wintypes.HWND, wintypes.UINT], wintypes.HWND
         user32.GetForegroundWindow.restype = wintypes.HWND
+        user32.MonitorFromWindow.argtypes = [wintypes.HWND, dword]
+        user32.MonitorFromWindow.restype = wintypes.HMONITOR
+        user32.FindWindowExW.argtypes = [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR]
+        user32.FindWindowExW.restype = wintypes.HWND
+        user32.ShowWindowAsync.argtypes = [wintypes.HWND, ctypes.c_int]
         user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(dword)]
         user32.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
         dxva2.GetNumberOfPhysicalMonitorsFromHMONITOR.argtypes = [wintypes.HMONITOR, ctypes.POINTER(dword)]
@@ -187,9 +193,23 @@ class WindowsPanel:
         path = self._program(self._user32.GetForegroundWindow())[1]
         return path.lower().endswith("\\starcitizen.exe")
 
-    def press(self, key: str) -> None:
-        codes = KEYS[key]
+    def show_taskbar(self, shown: bool) -> None:
+        """This screen's own taskbar; the main one (another window class) is never touched."""
+        if shown:
+            for bar in self._taskbars:
+                self._user32.ShowWindowAsync(bar, 8)        # SW_SHOWNA: without taking the focus
+            self._taskbars.clear()
+            return
+        centre = self._centre()
+        if centre is None:
+            return
+        monitor, bar = self._user32.MonitorFromPoint(centre, 2), None
+        while bar := self._user32.FindWindowExW(None, bar, "Shell_SecondaryTrayWnd", None):
+            if self._user32.MonitorFromWindow(bar, 2) == monitor:
+                self._taskbars.add(bar)     # even if hidden already: a run that crashed left it so
+                self._user32.ShowWindowAsync(bar, 0)        # SW_HIDE
 
+    def press(self) -> None:
         def send(code: int, up: bool) -> None:
             scan = self._user32.MapVirtualKeyW(code, 0)
             one = self._input(type=1, u=self._either(key=self._key(vk=code, scan=scan, flags=2 if up else 0)))
@@ -197,7 +217,7 @@ class WindowsPanel:
 
         down = []
         try:
-            for code in codes:
+            for code in ICUE_KEY:
                 send(code, up=False)
                 down.append(code)
             time.sleep(0.05)
@@ -206,24 +226,25 @@ class WindowsPanel:
                 send(code, up=True)
 
 
-def _read(path: Path | None) -> str | None:
+def _read(path: Path | None) -> bool:
     if path is None:
-        return None
+        return False
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return None
+        return False
     except (OSError, ValueError) as error:
-        log.warning("%s cannot be read (%s): no iCUE key", path.name, error)
-        return None
-    key = data.get("key") if isinstance(data, dict) else None
-    return key if isinstance(key, str) and key in KEYS else None
+        log.warning("%s cannot be read (%s): iCUE is left alone", path.name, error)
+        return False
+    if not isinstance(data, dict):
+        return False
+    return data.get("icue") is True or data.get("key") == "Ctrl+Shift+D"     # "key": version 0.1.5
 
 
-def _write(path: Path, key: str | None) -> None:
+def _write(path: Path, icue: bool) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_suffix(".tmp")
-    part.write_text(json.dumps({"key": key}), encoding="utf-8")
+    part.write_text(json.dumps({"icue": icue}), encoding="utf-8")
     part.replace(path)
 
 
@@ -235,8 +256,9 @@ class XeneonControl:
         self._panel = panel or (WindowsPanel() if sys.platform == "win32" else NoPanel())
         self._lock = asyncio.Lock()                 # one at a time: a key press between two looks would mislead
         self._switched = False                      # the widgets were left by us: bring them back
+        self._open = False                          # the cockpit covers the screen
         self._asked = False                         # the backlight was read since the screen came
-        self._state = {"present": False, "backlight": None, "key": None, "keys": list(KEYS),
+        self._state = {"present": False, "backlight": None, "icue": False,
                        "front": None, "program": None, "message": ""}
 
     def _publish(self, **parts) -> None:
@@ -246,7 +268,7 @@ class XeneonControl:
             self._hub.publish(xeneon_control=new)
 
     async def load(self) -> None:
-        self._publish(key=await asyncio.to_thread(_read, self._path))
+        self._publish(icue=await asyncio.to_thread(_read, self._path))
 
     async def run(self) -> None:
         while True:
@@ -259,6 +281,14 @@ class XeneonControl:
     async def look(self) -> None:
         async with self._lock:
             await self._look()
+            if self._open:
+                await self._show_taskbar(False)     # Windows brings it back, after an Explorer restart say
+
+    async def _show_taskbar(self, shown: bool) -> None:
+        try:
+            await asyncio.to_thread(self._panel.show_taskbar, shown)
+        except OSError as error:
+            log.warning("the Xeneon's taskbar was not %s: %s", "shown" if shown else "hidden", error)
 
     async def _look(self) -> str | None:
         front, program = await asyncio.to_thread(self._panel.front)
@@ -286,28 +316,27 @@ class XeneonControl:
             self._publish(backlight=percent)
         return {"backlight": percent}
 
-    async def set_key(self, key) -> dict:
-        if key is not None and not (isinstance(key, str) and key in KEYS):
-            raise ValueError("not a key SCFM can press")
+    async def set_icue(self, on) -> dict:
+        if type(on) is not bool:
+            raise ValueError("the iCUE switch is true or false")
         async with self._lock:
-            self._publish(key=key, message="")
+            self._publish(icue=on, message="")
             saved = True
             if self._path is not None:
                 try:
-                    await asyncio.to_thread(_write, self._path, key)
+                    await asyncio.to_thread(_write, self._path, on)
                 except OSError as error:
-                    log.warning("the iCUE key is not saved: %s", error)
+                    log.warning("the iCUE choice is not saved: %s", error)
                     saved = False
-        return {"key": key, "saved": saved}
+        return {"icue": on, "saved": saved}
 
     async def _press(self) -> None:
-        key = self._state["key"]
-        if key is None:
-            raise ControlUnavailable("Choose the key first.")
-        if key == ICUE_DEFAULT and await asyncio.to_thread(self._panel.game_in_front):
-            raise ControlUnavailable(f"The game is in front and would get {key} too.")
+        if not self._state["icue"]:
+            raise ControlUnavailable("Turn the iCUE switch on first.")
+        if await asyncio.to_thread(self._panel.game_in_front):
+            raise ControlUnavailable("The game is in front and would get Ctrl+Shift+D too.")
         try:
-            await asyncio.to_thread(self._panel.press, key)
+            await asyncio.to_thread(self._panel.press)
         except OSError as error:
             raise ControlUnavailable(f"The key was not sent: {error}") from None
 
@@ -333,17 +362,12 @@ class XeneonControl:
             self._publish(message="" if await self._look() != before else NO_SWITCH)
         return {"front": self._state["front"]}
 
-    async def teach(self) -> dict:
-        """Press the key after a while, for iCUE's own key field: no usual keyboard has F13."""
-        await asyncio.sleep(TEACH_S * min(1, self._pause))
-        async with self._lock:
-            await self._press()
-        return {"key": self._state["key"]}
-
     async def cockpit(self, is_open: bool) -> None:
         """The cockpit window came or went. Never raises."""
         async with self._lock:
-            if self._state["key"] is None:
+            self._open = is_open
+            await self._show_taskbar(not is_open)
+            if not self._state["icue"]:
                 return
             try:
                 if is_open:
@@ -360,10 +384,8 @@ class XeneonControl:
     async def op(self, name, value) -> dict:
         if name == "backlight":
             return await self.set_backlight(value)
-        if name == "key":
-            return await self.set_key(value)
+        if name == "icue":
+            return await self.set_icue(value)
         if name == "switch":
             return await self.switch()
-        if name == "teach":
-            return await self.teach()
-        raise ValueError("expected op: backlight, key, switch or teach")
+        raise ValueError("expected op: backlight, icue or switch")

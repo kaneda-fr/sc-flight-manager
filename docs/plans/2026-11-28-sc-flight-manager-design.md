@@ -711,9 +711,15 @@ backlight is DDC/CI VCP 0x10 through dxva2; iCUE's separate "Brightness" is on a
 alone (source: aabdelghani/corsair-xeneon-edge-linux, issue 15; facts only). iCUE has no command to leave its widgets,
 only the toggling "Switch Display Mode" key (Corsair's guide), so SCFM looks at whose window covers the screen
 (`WindowFromPoint`) and presses the key once, only if it is iCUE's when the cockpit opens; closing the cockpit brings
-the widgets back only if SCFM left them. No key until the player chooses one; F13 to F24, or iCUE's Ctrl+Shift+D,
-never sent while the game is in front. **Not verified:** the backlight on the real screen, iCUE's program name
-(expected to start with "iCUE"), and that iCUE accepts a key sent by a program.
+the widgets back only if SCFM left them. Off until the player turns it on. The key is Ctrl+Shift+D, typed into iCUE
+by the player and never sent while the game is in front. On the user's PC (2026-12-27) the backlight works and iCUE
+obeys that key from SCFM; it did not see F13 or F14, so those are no longer offered. **Not verified:** iCUE's program
+name (expected to start with "iCUE"), which the automatic switch relies on.
+
+**Taskbar on the Xeneon.** Windows can only remove the taskbar from all other screens at once, so while the cockpit is
+open SCFM hides the `Shell_SecondaryTrayWnd` window of that screen, again every 5 s in case Explorer brings it back, and
+shows it when the cockpit closes or SCFM quits. After a crash it stays hidden until the next cockpit closes or Explorer
+restarts. The main taskbar is never touched, so it stays if the Xeneon is the main display. **Not verified** on the real screen.
 
 **Mock mode.** The game never runs on a Mac, so on macOS the app starts in mock mode unless
 `--replay`, `--exe` or `--no-mock` is given (`--mock` forces it on any OS). Each launch
