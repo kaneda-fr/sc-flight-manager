@@ -21,13 +21,14 @@ from aiohttp import web
 
 from scfm.auto_route import AutoRoute
 from scfm.cargo import CargoUnavailable
-from scfm.haul_route import RouteUnavailable, UexDistances
+from scfm.haul_route import RouteUnavailable, UexDistances, uex_enabled
 from scfm.mission import MissionUnavailable
 from scfm.ship_art import SLUGS
 from scfm.telemetry.actions import ActionUnavailable
 from scfm.trade.cargo import TradeCargo
 from scfm.trade.loop_service import AutoLoops, trade_ops
 from scfm.trade.service import AutoTrade
+from scfm.uex_setting import UexSetting
 
 STATIC = Path(__file__).parent / "static"
 _LOOPBACK = {"127.0.0.1", "localhost", "[::1]"}
@@ -126,6 +127,7 @@ async def _watch_location_services(hub: StatusHub, distances: UexDistances) -> N
             cockpit = snap.get("cockpit") or {}
             live = snap.get("link") == "live" and cockpit.get("status") == "live"
             place = tuple((cockpit.get("values") or {}).get("location_hierarchy") or ()) if live else ()
+            place = place if uex_enabled(snap) else ()
             if place == asked and (retry_at is None or time.monotonic() < retry_at):
                 continue
             asked, retry_at = place, None
@@ -155,7 +157,8 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
              on_mission: Callable[[str | None], Awaitable[dict]] | None = None,
              on_missions_reset: Callable[[], Awaitable[dict]] | None = None,
              distances: UexDistances | None = None,
-             on_trade: Callable[[object, object], Awaitable[dict]] | None = None) -> web.Application:
+             on_trade: Callable[[object, object], Awaitable[dict]] | None = None,
+             on_uex: Callable[[bool], Awaitable[dict]] | None = None) -> web.Application:
     haul_distances = distances or UexDistances()
 
     async def page(_request):
@@ -291,6 +294,12 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
             raise web.HTTPBadRequest(text=str(e)) from None
         return web.json_response(result)
 
+    async def uex(request):
+        body = await _json_body(request, on_uex is not None)
+        if not isinstance(body.get("enabled"), bool):
+            raise web.HTTPBadRequest(text='expected {"enabled": true|false}')
+        return web.json_response(await on_uex(body["enabled"]))
+
     async def haul_route(request):
         if await _json_body(request, True):
             raise web.HTTPBadRequest(text="expected an empty JSON object")
@@ -316,7 +325,7 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
                     web.post("/api/cargo", cargo), web.post("/api/mission", mission),
                     web.post("/api/missions/reset", missions_reset),
                     web.post("/api/haul/route", haul_route),
-                    web.post("/api/trade", trade),
+                    web.post("/api/trade", trade), web.post("/api/uex", uex),
                     web.post("/api/check", check)])
     return app
 
@@ -332,10 +341,13 @@ async def serve(hub: StatusHub, port: int = 0,
                 on_mission: Callable[[str | None], Awaitable[dict]] | None = None,
                 on_missions_reset: Callable[[], Awaitable[dict]] | None = None,
                 trade_path: Path | None = None,
-                trade_log=None
+                trade_log=None,
+                uex_path: Path | None = None
                 ) -> tuple[web.AppRunner, int]:
     """Start on 127.0.0.1; port 0 picks a free one. Returns (runner, port)."""
     distances = UexDistances()
+    setting = UexSetting(hub, distances, uex_path)
+    await setting.load()                    # before anything can ask UEX
     trade = AutoTrade(hub, distances, trade_path)
     def beside(name: str) -> Path | None:
         return None if trade_path is None else trade_path.with_name(name)
@@ -346,7 +358,7 @@ async def serve(hub: StatusHub, port: int = 0,
         trade_log.attach(trade_cargo)
     app = make_app(hub, on_page, on_identify, on_ledmap, on_passphrase, on_action,
                    on_check, on_cargo, on_mission, on_missions_reset, distances,
-                   trade_ops(trade, trade_loops, trade_cargo))
+                   trade_ops(trade, trade_loops, trade_cargo), setting.set)
 
     async def uex_watchers(_app):
         # here, not in make_app: only the running app may contact UEX on its own

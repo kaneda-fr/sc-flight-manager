@@ -24,8 +24,9 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 
-from scfm.haul_route import (SAME_ORBIT_GM, SAME_ORBIT_SECONDS, RouteUnavailable, _commodity_terminals,
-                             _current_hierarchy, _flight_time, _location_services, _name, _same_orbit)
+from scfm.haul_route import (SAME_ORBIT_GM, SAME_ORBIT_SECONDS, UEX_OFF, RouteUnavailable, _commodity_terminals,
+                             _current_hierarchy, _flight_time, _location_services, _name, _same_orbit,
+                             uex_enabled)
 
 from . import advice, boxes, loops
 from .cargo import OPS as CARGO_OPS
@@ -305,7 +306,7 @@ class AutoLoops:
                    "budget": None if inputs["wallet"] is None else math.floor(inputs["wallet"] * share),
                    "other": {x["commodity"]: x["scu"]
                              for x in (snapshot.get("trade_cargo") or {}).get("aboard", [])},
-                   "rank": rank}
+                   "rank": rank, "uex": uex_enabled(snapshot)}
         self._paused = inputs["contracts"]
         if hierarchy and not inputs["contracts"] and self._pin is not None:
             if self._move(hierarchy):
@@ -457,6 +458,7 @@ class AutoLoops:
     def _plan_update(self, context: dict, contracts: bool) -> None:
         pin = self._pin
         key = (None if pin is None or contracts or not pin["dirty"] or context["capacity"] is None
+               or not context["uex"]
                or not context["hierarchy"]       # no live wallet: no budget to size buys with
                else self._key_of(pin))
         if key == self._refresh_key:
@@ -479,7 +481,9 @@ class AutoLoops:
             self._clear("paused")
         elif key is None or self._here not in hierarchy:
             self._clear("none")                 # never show another place's loops
-        if key is not None and not contracts:
+        if key is not None and not contracts and not context["uex"]:
+            self._clear("unavailable", UEX_OFF)
+        elif key is not None and not contracts:
             self._search = asyncio.create_task(self._propose(context))
 
     def _clear(self, status: str, message: str | None = None) -> None:

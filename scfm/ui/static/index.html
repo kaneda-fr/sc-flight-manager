@@ -71,6 +71,9 @@
   .progress meter { display:block; width:100%; height:12px; accent-color:var(--ok); }
   .progress meter[data-empty="true"] { visibility:hidden; }
   #travel-note { margin-bottom:0; }
+  .switch { display:inline-flex; align-items:center; gap:10px; min-height:32px; margin-bottom:6px; cursor:pointer; }
+  .switch input { width:18px; height:18px; margin:0; accent-color:var(--ok); }
+  #uex-note { max-width:70ch; font-size:14px; margin:0; } #uex-message { font-size:14px; margin:8px 0 0; color:var(--warn); }
   #credentials { margin-top:16px; border-top:1px solid var(--line); padding-top:12px; }
   #credentials summary { cursor:pointer; font-size:12px; }
   #credentials label { display:block; margin:10px 0 6px; font-size:12px; }
@@ -151,6 +154,13 @@
           <p class="hint" id="auth-message" role="status"></p>
         </form>
       </details>
+    </section>
+    <section aria-labelledby="online-title">
+      <h2 id="online-title">Online data</h2>
+      <label class="switch"><input id="uex" type="checkbox" disabled aria-describedby="uex-note"> Use UEX</label>
+      <p class="hint" id="uex-note">UEX is a community website: it gives trade prices, station services and distances for the cargo
+        route. Off, SCFM never contacts it, and everything else keeps working.</p>
+      <p class="hint" id="uex-message" role="status" hidden></p>
     </section>
     <section>
       <h2>Game schema</h2>
@@ -327,6 +337,23 @@ document.getElementById("auth-form").onsubmit = async ev => {
   } catch (e) { note.textContent = `Connection setup failed: ${e.message}`; }
   finally { button.disabled = false; }
 };
+const uexBox = document.getElementById("uex");
+let uexPending = false;
+function renderUex(u) {
+  if (uexPending || !u) return;        // the press is on its way: the box already shows it
+  uexBox.disabled = false; uexBox.checked = u.enabled;
+}
+uexBox.onchange = async () => {
+  const note = document.getElementById("uex-message");
+  uexPending = true; uexBox.disabled = true; note.hidden = true;
+  try {
+    const r = await fetch("/api/uex", { method: "POST", headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({ enabled: uexBox.checked }) });
+    if (!r.ok) throw new Error((await r.text()) || r.statusText);
+    if (!(await r.json()).saved) { note.textContent = "Not saved: this choice lasts until SCFM closes."; note.hidden = false; }
+  } catch (e) { note.textContent = `Not changed: ${e.message}`; note.hidden = false; }
+  finally { uexPending = false; renderUex(last.uex); }
+};
 let checkPending = null;          // request number the last press is waiting for
 function renderCheck(c) {
   const btn = document.getElementById("check-now"), note = document.getElementById("checked-at");
@@ -370,6 +397,7 @@ function render(s) {
   const mock = !!(s.recording && s.recording.mock);
   tl.textContent = (s.link ? `telemetry ${s.link}` : "telemetry —") + (mock ? " · MOCK" : "");
   renderQuantum(s.quantum);
+  renderUex(s.uex);
   document.getElementById("dev").hidden = !s.dev;
   document.getElementById("auth-source").textContent = `Passphrase source: ${s.passphrase_source || "none"}`;
   const rec = s.recording || {};

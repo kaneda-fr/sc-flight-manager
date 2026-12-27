@@ -43,7 +43,7 @@ from scfm.core import Core, ReplayClient
 from scfm.dev.server import PORT as DEV_PORT, serve_dev
 from scfm.dev.tap import DevTap, capture_app_log
 from scfm.dev.token import load_or_create_token
-from scfm.haul_route import RouteUnavailable, UexDistances
+from scfm.haul_route import UEX_OFF, RouteUnavailable, UexDistances
 from scfm.mock import scenario, trading
 from scfm.mock.actions import MockActions
 from scfm.schema.locate import running_exe
@@ -56,6 +56,7 @@ from scfm.telemetry.session import RecordingError, RecordingManager, decode_sche
 from scfm.trade.log_watch import TradeLog
 from scfm.ui import console
 from scfm.ui.server import StatusHub, serve
+from scfm.uex_setting import read_choice
 from scfm.vkb.ledmap import LedMap
 
 
@@ -114,12 +115,15 @@ def main(argv=None) -> None:
     mock = use_mock(sys.platform, mock=bool(args.mock), no_mock=args.no_mock,
                     replay=args.replay, exe=args.exe)
     state_dir = args.cache
+    uex_path = args.cache / "uex.json"          # one choice about the internet, mock mode included
     if mock:
         kind = mock_kind(args.mock)          # nothing done in mock mode touches real state
         state_dir = args.cache / ("mock" if kind == "haul" else f"mock-{kind}")
         args.replay_speed = 1.0
         session, started_at = state_dir / "mock-session.jsonl", dt.datetime.now(dt.timezone.utc)
         if kind == "trade":
+            if not read_choice(uex_path):
+                p.exit(1, f"SC Flight Manager: no trading mock without UEX prices. {UEX_OFF}\n")
             try:
                 run = asyncio.run(_find_trade_run())
             except (RouteUnavailable, TimeoutError) as e:
@@ -191,7 +195,8 @@ def main(argv=None) -> None:
                                   on_mission=core.set_mission_type,
                                   on_missions_reset=core.reset_missions,
                                   trade_path=state_dir / "trade.json",
-                                  trade_log=trade_log)
+                                  trade_log=trade_log,
+                                  uex_path=uex_path)
         loop.create_task(core.load_state())
         loop.create_task(core.run_tick())
         loop.create_task(core.run_missions())

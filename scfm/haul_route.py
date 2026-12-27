@@ -35,6 +35,14 @@ _PLACE_FIELDS = ("space_station_name", "outpost_name", "poi_name", "city_name")
 _NAME_FIELDS = ("name", "nickname", "displayname", "fullname")
 
 
+UEX_OFF = "UEX is off. Turn it on in the SC Flight Manager window."
+
+
+def uex_enabled(snapshot: dict) -> bool:
+    """The player's setting as published (scfm/uex_setting.py)."""
+    return (snapshot.get("uex") or {}).get("enabled", True)
+
+
 class RouteUnavailable(ValueError):
     """The available mission or distance data cannot support a complete plan."""
 
@@ -411,6 +419,7 @@ class UexDistances:
     """Public terminal, location and distance data cached in memory."""
 
     def __init__(self) -> None:
+        self.enabled = True             # off: every lookup is refused, cached or not
         self._catalog: tuple[float, list[dict]] = (0, [])
         self._locations: dict[str, tuple[float, list[dict]]] = {}
         self._distances: dict[tuple[int, int], tuple[float, float]] = {}
@@ -420,28 +429,38 @@ class UexDistances:
         self._plan_lock = asyncio.Lock()
         self._paused_until = 0.0
 
+    def check(self) -> None:
+        if not self.enabled:
+            raise RouteUnavailable(UEX_OFF)
+
     async def _get(self, session: aiohttp.ClientSession, endpoint: str,
                    query: dict[str, int] | None = None):
         async with self._slots:
-            now = time.monotonic()
-            while self._requests and self._requests[0] <= now - 60:
-                self._requests.popleft()
-            if len(self._requests) >= 100 or now < self._paused_until:
-                return None
-            self._requests.append(now)
-            try:
-                async with session.get(f"https://api.uexcorp.uk/2.0/{endpoint}", params=query,
-                                       allow_redirects=False) as response:
-                    if response.status == 429:
-                        self._paused_until = time.monotonic() + 60
-                    if response.status != 200:
-                        return None
-                    result = await response.json()
-                    if isinstance(result, dict) and result.get("status") == "requests_limit_reached":
-                        self._paused_until = time.monotonic() + 60
-                    return result.get("data") if isinstance(result, dict) and result.get("status") == "ok" else None
-            except (aiohttp.ClientError, TimeoutError, ValueError):
-                return None
+            self.check()                # here too: it may have waited for its turn
+            return await self._request(session, endpoint, query)
+
+    async def _request(self, session: aiohttp.ClientSession, endpoint: str,
+                       query: dict[str, int] | None = None):
+        """The only place that contacts UEX."""
+        now = time.monotonic()
+        while self._requests and self._requests[0] <= now - 60:
+            self._requests.popleft()
+        if len(self._requests) >= 100 or now < self._paused_until:
+            return None
+        self._requests.append(now)
+        try:
+            async with session.get(f"https://api.uexcorp.uk/2.0/{endpoint}", params=query,
+                                   allow_redirects=False) as response:
+                if response.status == 429:
+                    self._paused_until = time.monotonic() + 60
+                if response.status != 200:
+                    return None
+                result = await response.json()
+                if isinstance(result, dict) and result.get("status") == "requests_limit_reached":
+                    self._paused_until = time.monotonic() + 60
+                return result.get("data") if isinstance(result, dict) and result.get("status") == "ok" else None
+        except (aiohttp.ClientError, TimeoutError, ValueError):
+            return None
 
     @contextlib.asynccontextmanager
     async def session(self, timeout: float = 6):
@@ -469,6 +488,7 @@ class _UexSession:
         self.provider, self.session = provider, session
 
     async def terminals(self) -> list[dict]:
+        self.provider.check()
         now = time.monotonic()
         expires, catalog = self.provider._catalog
         if now < expires:
@@ -480,6 +500,7 @@ class _UexSession:
         return result
 
     async def locations(self, endpoint: str) -> list[dict]:
+        self.provider.check()
         now = time.monotonic()
         cached = self.provider._locations.get(endpoint)
         if cached and now < cached[0]:
@@ -492,6 +513,7 @@ class _UexSession:
 
     async def table(self, endpoint: str, seconds: float) -> list[dict]:
         """A whole UEX list, cached for `seconds`; RouteUnavailable when it cannot be read."""
+        self.provider.check()
         now = time.monotonic()
         cached = self.provider._tables.get(endpoint)
         if cached and now < cached[0]:
@@ -503,6 +525,7 @@ class _UexSession:
         return result
 
     async def distance(self, origin: int, destination: int) -> float | None:
+        self.provider.check()
         now = time.monotonic()
         key = (origin, destination)
         cached = self.provider._distances.get(key)

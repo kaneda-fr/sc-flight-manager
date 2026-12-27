@@ -273,6 +273,8 @@ It uses the internet for two things:
 - **[UEX](https://uexcorp.space) (`api.uexcorp.uk`)**, a community service, for prices, places and distances. SCFM asks
   it by itself when you are at a trading station, have contracts to deliver or use the trading loop. UEX receives
   your IP address, as any website does, and the numbers of the in-game stations whose distance is needed.
+  **To turn it off** (versions after 0.1.0), untick *Use UEX* under *Online data* in the SCFM window: it is never
+  contacted again, and only trade prices, station services and the calculated cargo route are missing.
 - **Microsoft**, only during installation and only when the WebView2 Runtime is missing: the installer downloads it.
   That component shows SCFM's windows and follows
   [Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement).

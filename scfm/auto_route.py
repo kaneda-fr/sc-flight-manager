@@ -13,7 +13,7 @@ import json
 import logging
 from collections.abc import Awaitable, Callable
 
-from scfm.haul_route import OverCapacity, RouteUnavailable, _current_hierarchy
+from scfm.haul_route import OverCapacity, RouteUnavailable, _current_hierarchy, uex_enabled
 
 log = logging.getLogger(__name__)
 
@@ -44,6 +44,7 @@ class AutoRoute:
                  debounce: float = _DEBOUNCE_S, retry: float = _RETRY_S) -> None:
         self._hub, self._plan, self._debounce, self._retry = hub, plan, debounce, retry
         self._key: str | None = None
+        self._uex = True
         self._task: asyncio.Task | None = None
         self._trail: list[str] = []             # places the player has been, latest last
         self._failed_at: list | None = None     # where the player was when a calculation failed
@@ -70,9 +71,10 @@ class AutoRoute:
         key = route_key(snapshot)
         # after a failure, a new place may be the station it was missing
         retry = self._failed_at is not None and bool(here) and here != self._failed_at
-        if key == self._key and not retry:
+        uex = uex_enabled(snapshot)
+        if key == self._key and uex == self._uex and not retry:
             return
-        self._key, self._failed_at = key, None
+        self._key, self._uex, self._failed_at = key, uex, None
         self._cancel()                          # at most one calculation, never a stale one
         if key is None:
             self._publish({"status": "none"})

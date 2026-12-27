@@ -19,7 +19,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from scfm.auto_route import route_key
-from scfm.haul_route import RouteUnavailable, _commodity_terminals, _current_hierarchy
+from scfm.haul_route import RouteUnavailable, _commodity_terminals, _current_hierarchy, uex_enabled
 
 from . import advice
 from .prices import load_commodities, load_prices
@@ -158,7 +158,7 @@ class AutoTrade:
 
     def _observe(self, snapshot: dict) -> None:
         hierarchy = _current_hierarchy(snapshot)
-        key = (json.dumps([hierarchy, _inputs(snapshot), self._settings], sort_keys=True)
+        key = (json.dumps([hierarchy, _inputs(snapshot), self._settings, uex_enabled(snapshot)], sort_keys=True)
                if hierarchy else None)
         if key == self._key:
             return

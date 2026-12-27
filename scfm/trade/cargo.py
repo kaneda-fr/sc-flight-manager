@@ -22,7 +22,7 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 
-from scfm.haul_route import RouteUnavailable, _commodity_terminals, _current_hierarchy, _name
+from scfm.haul_route import RouteUnavailable, _commodity_terminals, _current_hierarchy, _name, uex_enabled
 
 from . import advice, loops
 from .prices import load_commodities, load_prices
@@ -257,12 +257,13 @@ class TradeCargo:
         hierarchy = _current_hierarchy(snapshot)
         if hierarchy:
             self._hierarchy = hierarchy
-            key = json.dumps(hierarchy)
+            uex = uex_enabled(snapshot)
+            key = json.dumps([hierarchy, uex])
             if key != self._station_key:
                 self._station_key = key
                 if self._task is not None:
                     self._task.cancel()
-                if self._station[0] not in hierarchy:
+                if self._station[0] not in hierarchy or not uex:
                     self._station = (None, {}, {})
                 self._task = asyncio.create_task(self._quote(list(hierarchy)))
             if self._hint is not None and self._hint["at"] not in (None, *hierarchy):

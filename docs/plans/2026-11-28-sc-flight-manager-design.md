@@ -749,6 +749,11 @@ also distances, by terminal id) and the services of
 the current location, which the running app looks up on its own when the location changes (terminal and location
 catalogs, cached 12 h; no press needed). Neither sends the player handle, ids, passphrase or location names: the
 catalogs are fetched whole and matched locally.
+The player can turn UEX off (*Online data* on the status page, `POST /api/uex`, `scfm/uex_setting.py`). The gate is in
+the one client (`UexDistances.enabled`): off, every lookup is refused, cached or not, so no request leaves. The choice is
+published as `uex.enabled`; each service watches it and stops, or starts again, at once: `trade`, `trade_loops` and
+`haul_route` become `unavailable` with the reason, `location_services` is None, a pinned loop keeps its last numbers. On
+by default; kept in `<cache>/uex.json`, shared with mock mode. A file that cannot be read means off.
 The route's quantum fuel is local only: fuel per Gm is learned from the player's own jumps (`scfm/qt_fuel.py`,
 `<cache>/qt_fuel.json`) and published as `quantum.fuel_per_gm` / `fuel_samples` / `fuel_rate_live` (a provisional rate during a jump); method and limits in the
 cockpit plan, "Route QT fuel".
