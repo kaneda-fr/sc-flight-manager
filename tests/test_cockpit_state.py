@@ -143,11 +143,13 @@ def test_instruments():
     c = cockpit(flight(instruments={
         "speed": 0, "altitude": 1200.5, "vertical_speed_indicator": -3.5, "heading": 359.5,
         "g_meter": {"current": 1.5, "max": 4},
-        "boost": {"engaged": True, "reserves": 0.5}}))
+        "boost": {"engaged": True, "reserves": 0.5, "critical": True}}))
     assert c.speed == Known(0) and c.altitude == Known(1200.5)
     assert c.vertical_speed == Known(-3.5) and c.heading == Known(359.5)
     assert c.g_meter == Known(Gauge(1.5, 4))
     assert c.boost_engaged == Known(True) and c.boost_reserves == Known(0.5)
+    assert c.boost_critical == Known(True)
+    assert cockpit(flight(instruments={"boost": {"reserves": 0.5}})).boost_critical == Known(False)     # proto3: false is absent
 
 
 def test_instruments_absent_optional_and_invalid_are_unknown():

@@ -193,6 +193,7 @@ _SPECS: dict[str, _Spec] = {
                      (P + "Gauge", "current"), (P + "Gauge", "max")),
     "boost_engaged": _leaf(_BOOST, "VehicleThrusterBoost", "engaged", _bool),
     "boost_reserves": _leaf(_BOOST, "VehicleThrusterBoost", "reserves", _ratio),
+    "boost_critical": _leaf(_BOOST, "VehicleThrusterBoost", "critical", _bool),
     **{"power_" + f: _leaf(_POWER, "VehiclePowerState", f, _bool) for f in (
         "powerplants", "engines", "weapons", "coolers", "life_support", "gravity_generators",
         "sensors", "shield_generators", "shield_emitters")},
@@ -251,6 +252,7 @@ class CockpitState:
     g_meter: Tri = UNKNOWN                 # Known(Gauge(current, peak))
     boost_engaged: Tri = UNKNOWN
     boost_reserves: Tri = UNKNOWN          # 0..1
+    boost_critical: Tri = UNKNOWN          # below the game's threshold: no boost until it has refilled
     power_powerplants: Tri = UNKNOWN
     power_engines: Tri = UNKNOWN
     power_weapons: Tri = UNKNOWN

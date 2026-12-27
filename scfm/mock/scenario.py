@@ -291,7 +291,7 @@ def _frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
         "heading": (212 + _curve(t, (18, 0), (60, 85), (70, 96), (104, 96), (135, 171))) % 360,
         "g_meter": {"current": 1.0 + 1.6 * turn, "max": 4.8},
         "boost": {"engaged": 30 <= t < 35, "output": 1.0 if 30 <= t < 35 else 0.0,
-                  "reserves": _curve(t, (30, 1), (35, 0.45), (55, 1))},
+                  "reserves": _curve(t, (30, 1), (35, 0.1), (55, 1)), "critical": 34 <= t < 40},
         "hydrogen_fuel": _curve(t, (8, 0.91), (70, 0.74), (100, 0.73), (135, 0.62)),
         "quantum_fuel": _curve(t, (TRAVEL[0], 0.86), (TRAVEL[1], 0.61)),
         "radar_altitude": altitude if altitude is not None and altitude < 2_000 else 0,

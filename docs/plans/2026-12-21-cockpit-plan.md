@@ -23,7 +23,7 @@ incompatible → Unsupported.
 | Status | `shields.level`, `shields.faces[]`, `health`, `master_mode.mode`, `master_mode.spooled`, `lights_enabled` |
 | Flight state | `vtol` (gear, transformation exist) |
 | Flight settings | `flight.settings`: `ifcs_coupled`, `ifcs_cruise_mode`, `ifcs_speed_limiter`, `ifcs_esp`, `g_safe`, `proximity_assist` (`Availability{enabled, active}`) |
-| Instruments | `speed`, `altitude` (optional), `vertical_speed_indicator`, `heading`, `g_meter`, `boost` (engaged, reserves) |
+| Instruments | `speed`, `altitude` (optional), `vertical_speed_indicator`, `heading`, `g_meter`, `boost` (engaged, reserves, critical) |
 | Power | all `VehiclePowerState` bools |
 | Annunciators | all ten |
 | Actor | `player_name`, `crime_stat`, `operator_mode`, `location.hierarchy[]`, `location.armistice_zone`, `jurisdiction`, `tracked_contract` (title, current objective, completed/total; details only sent when `revision` changes → cache by revision, clear when the contract disappears) |
@@ -1070,8 +1070,9 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
   50 m/s and 3 s are placeholders to tune in game.
 - **Boost** (user, 2026-12-23: no live text on the metal): BOOST RESERVE is above its gauge like the other titles, and READY
   is an indicator built into the dial, in the gap at the bottom of the scale (user, 2026-12-24). Only its letters light, green,
-  with no frame or background: lit while there is boost to use (reserve above 0, power plant and engines not off), dark
-  letters otherwise. No ENGAGED: the arc shows it. The title sits on the POWER CORE line, so POWER and the
+  with no frame or background: lit while there is boost to use (reserve above 0 and not `critical`, power plant and engines
+  not off), dark letters otherwise. `critical` is the game's own threshold: below it boost cannot start again until it has
+  refilled (CIG's comment in the SDK; user, 2026-12-27: READY stayed lit below it; not yet seen in a recording). No ENGAGED: the arc shows it. The title sits on the POWER CORE line, so POWER and the
   gauge are high in the panel, each centred over two of the switches below.
 - **DOORS lamp** (user, 2026-12-23), in the ALARMS header (the panel was called CAUTION until 2026-12-24): dark = closed, amber = open, red = open while not landed. The
   telemetry has one state for the whole ship; whether a ramp counts, or "open" means any door, is not verified in game.

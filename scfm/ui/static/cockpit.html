@@ -3451,8 +3451,8 @@ else {
       paint(b, { pressed: na ? null : on, enabled: false, label: `${l} ${text} (read only)` }); b.title = "Read only: the game has no command for it";
     }
   });
-  // the lamp is lit while there is boost to use: something left in the reserve, and engines to use it
-  S.boost.lamp(ok && !isNA("boost_reserves") && pct(v.boost_reserves) > 0 && !isOff("power_powerplants") && !isOff("power_engines"));
+  // the lamp is lit while there is boost to use: the reserve above the game's own threshold, and engines to use it
+  S.boost.lamp(ok && !isNA("boost_reserves") && pct(v.boost_reserves) > 0 && v.boost_critical === false && !isOff("power_powerplants") && !isOff("power_engines"));
   S.boost.set(v.boost_reserves ?? null, COL.amber, isNA("boost_reserves"));
   PAGES.forEach(([id], i) => { S.pageBtns[i].setAttribute("aria-pressed", String(snap.page === id)); S.pageBtns[i].disabled = !connected; });
   paintLeds(S.leds);

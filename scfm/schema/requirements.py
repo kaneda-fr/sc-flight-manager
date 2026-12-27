@@ -143,6 +143,7 @@ COCKPIT = (
     _msg("VehicleFlightInstruments", "boost", "VehicleThrusterBoost"),
     _scalar("VehicleThrusterBoost", "engaged", "bool"),
     _scalar("VehicleThrusterBoost", "reserves", "float"),
+    _scalar("VehicleThrusterBoost", "critical", "bool"),
     # power: every system group
     *(_scalar("VehiclePowerState", f, "bool") for f in
       ("powerplants", "engines", "weapons", "coolers", "life_support", "gravity_generators",
