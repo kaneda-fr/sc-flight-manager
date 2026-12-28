@@ -65,8 +65,10 @@
   .line { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:10px; min-height:40px; font-size:14px; } .line label { min-width:76px; } .line input { flex:1; min-width:140px; accent-color:var(--ok); } .line output { min-width:44px; text-align:right; }
   .line :is(select, button) { font:inherit; min-height:32px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 10px; } .line button { cursor:pointer; } .line button:disabled { opacity:.5; cursor:default; }
   #screen-message { font-size:14px; margin:8px 0 0; color:var(--warn); }
-  #uex-note, #dev-note, #icue-note { max-width:70ch; font-size:14px; margin:0; }
-  #uex-message, #dev-message { font-size:14px; margin:8px 0 0; color:var(--warn); }
+  #update-pill { border:0; min-height:32px; font:inherit; font-size:14px; cursor:pointer; }
+  #uex-note, #dev-note, #icue-note, #update-note { max-width:70ch; font-size:14px; margin:0; }
+  #update-status { color:var(--dim); } #update-status.new { color:var(--warn); }
+  #uex-message, #dev-message, #update-message { font-size:14px; margin:8px 0 0; color:var(--warn); }
   #dev-show, #dev-copy { margin:12px 8px 0 0; min-height:32px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 12px; font:inherit; cursor:pointer; }
   #dev-connection { font-size:14px; margin:12px 0 0; } #dev-connection dd { font-size:16px; font-family:ui-monospace,Consolas,monospace; overflow-wrap:anywhere; } #dev-token { user-select:all; }
   #auth-needed { font-size:14px; margin:0 0 8px; color:var(--warn); }
@@ -99,6 +101,7 @@
   <span id="link" class="pill">connecting…</span>
   <span id="tlm" class="pill" title="game telemetry link">telemetry —</span>
   <span id="overall" class="pill">—</span>
+  <button id="update-pill" class="pill warn" type="button" title="Open the download page" hidden></button>
   <span id="dev" class="pill warn" style="font-size:14px" title="the debug port is open to the local network" hidden>DEV</span>
   <span id="check-area" style="margin-left:auto; display:flex; gap:10px; align-items:center">
     <small id="checked-at" class="hint" style="margin:0"></small>
@@ -154,6 +157,16 @@
       <p class="hint" id="uex-note">UEX is a community website: it gives trade prices, station services and distances for the cargo
         route. Off, SCFM never contacts it, and everything else keeps working.</p>
       <p class="hint" id="uex-message" role="status" hidden></p>
+    </section>
+    <section aria-labelledby="update-title">
+      <h2 id="update-title">Updates</h2>
+      <div class="line"><span id="update-current">Version —</span>
+        <button id="update-check" type="button" disabled>Check for updates</button>
+        <button id="update-open" type="button" hidden>Open the download page</button>
+        <span id="update-status" role="status"></span></div>
+      <label class="switch"><input id="update-auto" type="checkbox" disabled aria-describedby="update-note"> Check when SCFM starts</label>
+      <p class="hint" id="update-note">Asks GitHub for the list of SCFM versions. Nothing is downloaded or installed by itself.</p>
+      <p class="hint" id="update-message" role="alert" hidden></p>
     </section>
     <section aria-labelledby="dev-title">
       <h2 id="dev-title">Troubleshooting</h2>
@@ -358,6 +371,38 @@ uexBox.onchange = async () => {
   } catch (e) { note.textContent = `Not changed: ${e.message}`; note.hidden = false; }
   finally { uexPending = false; renderUex(last.uex); }
 };
+const updateEl = name => document.getElementById(`update-${name}`);
+let updatePending = false;
+function renderUpdate(u) {
+  if (updatePending || !u) return;
+  const found = u.state === "available", busy = u.state === "checking";
+  updateEl("current").textContent = `Version ${u.current}`;
+  updateEl("check").disabled = busy; updateEl("check").textContent = busy ? "Checking…" : "Check for updates";
+  updateEl("open").hidden = updateEl("pill").hidden = !found;
+  updateEl("pill").textContent = `Version ${u.latest} available`;
+  const text = found ? [`Version ${u.latest} is available.`, u.message].filter(Boolean).join(" ") : u.state === "current" ? `Up to date, checked at ${new Date(u.at * 1000).toLocaleTimeString()}`
+    : u.state === "failed" ? `Not checked: ${u.message}` : "";
+  updateEl("status").className = found ? "new" : "";
+  if (updateEl("status").textContent !== text) updateEl("status").textContent = text;
+  updateEl("auto").disabled = false; updateEl("auto").checked = u.auto;
+}
+async function askUpdate(op, value) {
+  const note = updateEl("message");
+  note.hidden = true;
+  try {
+    const r = await fetch("/api/update", { method: "POST", headers: { "Content-Type": "application/json" },
+                                           body: JSON.stringify({ op, value }) });
+    if (!r.ok) throw new Error((await r.text()) || r.statusText);
+    if ((await r.json()).saved === false) { note.textContent = "Not saved: this choice lasts until SCFM closes."; note.hidden = false; }
+  } catch (e) { note.textContent = `Not done: ${e.message}`; note.hidden = false; }
+}
+updateEl("check").onclick = () => askUpdate("check");
+updateEl("open").onclick = updateEl("pill").onclick = () => askUpdate("open");
+updateEl("auto").onchange = async () => {
+  updatePending = true; updateEl("auto").disabled = true;
+  await askUpdate("auto", updateEl("auto").checked);
+  updatePending = false; renderUpdate(last.update);
+};
 const devBox = document.getElementById("dev-mode"), devShow = document.getElementById("dev-show"),
       devCopy = document.getElementById("dev-copy");
 let devPending = false;
@@ -488,6 +533,7 @@ function render(s) {
   renderTelemetry(s.quantum);
   renderScreen(s.xeneon_control);
   renderUex(s.uex);
+  renderUpdate(s.update);
   renderDev(s.dev);
   renderPerf(s.perf);
   document.getElementById("auth-source").textContent = `Passphrase source: ${s.passphrase_source || "none"}`;

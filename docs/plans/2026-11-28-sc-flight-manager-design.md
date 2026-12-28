@@ -768,7 +768,7 @@ not a loopback name get 403 — so a web page cannot reach the app by DNS rebind
 explicit opt-in and **requires a token once phase B exists** — phase B adds endpoints that
 inject game input, and those must never be reachable unauthenticated from the network.
 Phase A sends no game actions; its local write endpoints configure LEDs and credentials.
-The only outbound calls go to the public UEX API (`api.uexcorp.uk`), for station and terminal data: the cargo
+The only outbound calls go to GitHub, for the version check below, and to the public UEX API (`api.uexcorp.uk`), for station and terminal data: the cargo
 route planner (run by the app when the cargo contracts, hold size or quantum destination change, cockpit plan WP22;
 also distances, by terminal id) and the services of
 the current location, which the running app looks up on its own when the location changes (terminal and location
@@ -779,6 +779,13 @@ the one client (`UexDistances.enabled`): off, every lookup is refused, cached or
 published as `uex.enabled`; each service watches it and stops, or starts again, at once: `trade`, `trade_loops` and
 `haul_route` become `unavailable` with the reason, `location_services` is None, a pinned loop keeps its last numbers. On
 by default; kept in `<cache>/uex.json`, shared with mock mode. A file that cannot be read means off.
+**Version check** (`scfm/update_check.py`, published as `update`, `POST /api/update` with `check`, `open` or `auto`): the
+list of releases at `api.github.com` is read at launch (again after 1 and 10 minutes if it fails) and when the player
+presses *Check for updates* (*Updates* on the status page). The highest `vX.Y.Z` wins, pre-releases included: every release
+so far is one, and GitHub's "latest release" leaves them out. The request carries no player data and no version. Nothing is
+downloaded or installed: the player gets the release page in their browser, at an address built from the version number,
+never taken from the reply. The check at launch is on by default; kept in `<cache>/updates.json`, a file that cannot be
+read means off, and the button works either way. Not shown on the cockpit.
 The route's quantum fuel is local only: fuel per Gm is learned from the player's own jumps (`scfm/qt_fuel.py`,
 `<cache>/qt_fuel.json`) and published as `quantum.fuel_per_gm` / `fuel_samples` / `fuel_rate_live` (a provisional rate during a jump); method and limits in the
 cockpit plan, "Route QT fuel".

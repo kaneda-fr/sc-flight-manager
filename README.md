@@ -284,13 +284,17 @@ free. If the project is accepted, this section will say: "Free code signing prov
 SCFM has no account, no advertising and no usage statistics. It never sends your player name, your wallet or your
 recordings over the internet: settings, trade journal and recordings stay in `%LOCALAPPDATA%\scfm` on your PC.
 
-It uses the internet for two things:
+It uses the internet for three things:
 
 - **[UEX](https://uexcorp.space) (`api.uexcorp.uk`)**, a community service, for prices, places and distances. SCFM asks
   it by itself when you are at a trading station, have contracts to deliver or use the trading loop. UEX receives
   your IP address, as any website does, and the numbers of the in-game stations whose distance is needed.
   **To turn it off** (versions after 0.1.0), untick *Use UEX* under *Online data* in the SCFM window: it is never
   contacted again, and only trade prices, station services and the calculated cargo route are missing.
+- **GitHub (`api.github.com`)**, to see whether a newer version of SCFM exists: when SCFM starts, and when you press
+  *Check for updates*. GitHub receives your IP address, as any website does, and nothing about you or your game.
+  SCFM downloads and installs nothing by itself: it opens the download page in your browser when you ask.
+  **To turn off the check at launch** (versions after 0.1.7), untick *Check when SCFM starts* under *Updates*.
 - **Microsoft**, only during installation and only when the WebView2 Runtime is missing: the installer downloads it.
   That component shows SCFM's windows and follows
   [Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement).

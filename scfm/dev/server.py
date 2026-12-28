@@ -43,7 +43,7 @@ def allowed_peer(host: str | None) -> bool:
     return ip.is_loopback or ip.is_private
 
 
-def _app_version() -> str:
+def app_version() -> str:
     try:
         return importlib.metadata.version("sc-flight-manager")
     except importlib.metadata.PackageNotFoundError:
@@ -126,7 +126,7 @@ def make_dev_app(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: s
         snap = hub.snapshot()
         schema = snap.get("schema") or {}
         return web.json_response(tap.redactor.tree({
-            "app_version": _app_version(), "os": platform.platform(), "mode": mode,
+            "app_version": app_version(), "os": platform.platform(), "mode": mode,
             "link": snap.get("link"), "uptime_s": int(time.monotonic() - started),
             "game": {k: schema.get(k) for k in ("version", "channel", "fingerprint")},
             "recording": snap.get("recording"),

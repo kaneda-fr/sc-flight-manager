@@ -42,6 +42,7 @@ from pathlib import Path
 from scfm.core import Core, ReplayClient
 from scfm.dev.mode import DevMode, DevUnavailable
 from scfm.dev.server import PORT as DEV_PORT
+from scfm.dev.server import app_version
 from scfm.display.control import XeneonControl
 from scfm.haul_route import UEX_OFF, RouteUnavailable, UexDistances
 from scfm.mock import scenario, trading
@@ -57,6 +58,7 @@ from scfm.trade.log_watch import TradeLog
 from scfm.ui import console
 from scfm.ui.server import StatusHub, serve
 from scfm.uex_setting import read_choice
+from scfm.update_check import UpdateCheck
 from scfm.vkb.ledmap import LedMap
 
 
@@ -189,10 +191,14 @@ def main(argv=None) -> None:
 
     loop = asyncio.new_event_loop()
     xeneon = XeneonControl(hub, args.cache / "xeneon.json")
+    update = UpdateCheck(hub, args.cache / "updates.json", app_version())
     threading.Thread(target=loop.run_forever, name="scfm-core", daemon=True).start()
+
+    background: list[asyncio.Task] = []
 
     async def start() -> int:
         await xeneon.load()
+        await update.load()
         _runner, port = await serve(hub, args.port, on_page=core.set_page,
                                   on_identify=core.identify, on_ledmap=core.set_led_id,
                                   on_passphrase=core.set_passphrase,
@@ -202,7 +208,7 @@ def main(argv=None) -> None:
                                   on_missions_reset=core.reset_missions, on_missions_clear=core.clear_missions,
                                   trade_path=state_dir / "trade.json",
                                   trade_log=trade_log,
-                                  uex_path=uex_path, dev=dev, xeneon=xeneon)
+                                  uex_path=uex_path, dev=dev, xeneon=xeneon, update=update)
         if args.dev:                # before the first frame: its rings miss nothing
             await start_dev()
         loop.create_task(core.load_state())
@@ -211,6 +217,7 @@ def main(argv=None) -> None:
         loop.create_task(trade_log.run(hub))
         loop.create_task(sup.run_forever())
         loop.create_task(xeneon.run())
+        background.append(loop.create_task(update.run()))      # it sleeps between tries: keep a reference
         return port
 
     async def start_dev() -> None:

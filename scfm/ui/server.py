@@ -2,7 +2,7 @@
 
 Binds 127.0.0.1 and refuses requests whose Host header is not a loopback name,
 so a web page in a browser cannot reach it through DNS rebinding. The write
-endpoints (page, identify, LED mapping, telemetry passphrase, actions, screen and check-now) share one guard: they refuse a
+endpoints (page, identify, LED mapping, telemetry passphrase, actions, screen, version check and check-now) share one guard: they refuse a
 non-loopback Origin and any body that is not application/json (CSRF: a foreign page can send a form POST to
 127.0.0.1 without a CORS preflight, but it cannot make it JSON or hide its
 Origin). That matters most once phase B adds endpoints that inject game input.
@@ -33,6 +33,7 @@ from scfm.trade.cargo import TradeCargo
 from scfm.trade.loop_service import AutoLoops, trade_ops
 from scfm.trade.service import AutoTrade
 from scfm.uex_setting import UexSetting
+from scfm.update_check import UpdateCheck
 
 STATIC = Path(__file__).parent / "static"
 PAGE_NAMES = {"cockpit"}            # what /api/events?page= may name
@@ -170,7 +171,8 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
              on_trade: Callable[[object, object], Awaitable[dict]] | None = None,
              on_uex: Callable[[bool], Awaitable[dict]] | None = None,
              dev: DevMode | None = None,
-             xeneon: XeneonControl | None = None) -> web.Application:
+             xeneon: XeneonControl | None = None,
+             update: UpdateCheck | None = None) -> web.Application:
     haul_distances = distances or UexDistances()
 
     async def page(_request):
@@ -338,6 +340,13 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
         except ControlUnavailable as e:
             raise web.HTTPConflict(text=str(e)) from None
 
+    async def update_op(request):
+        body = await _json_body(request, update is not None)
+        try:
+            return web.json_response(await update.op(body.get("op"), body.get("value")))
+        except ValueError as e:
+            raise web.HTTPBadRequest(text=str(e)) from None
+
     async def dev_mode(request):
         body = await _json_body(request, dev is not None)
         if not isinstance(body.get("enabled"), bool):
@@ -383,6 +392,7 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
                     web.post("/api/haul/route", haul_route),
                     web.post("/api/trade", trade), web.post("/api/uex", uex),
                     web.post("/api/xeneon", xeneon_control),
+                    web.post("/api/update", update_op),
                     web.post("/api/dev", dev_mode), web.post("/api/dev/connection", dev_connection),
                     web.post("/api/check", check)])
     return app
@@ -403,7 +413,8 @@ async def serve(hub: StatusHub, port: int = 0,
                 trade_log=None,
                 uex_path: Path | None = None,
                 dev: DevMode | None = None,
-                xeneon: XeneonControl | None = None
+                xeneon: XeneonControl | None = None,
+                update: UpdateCheck | None = None
                 ) -> tuple[web.AppRunner, int]:
     """Start on 127.0.0.1; port 0 picks a free one. Returns (runner, port)."""
     distances = UexDistances()
@@ -419,7 +430,7 @@ async def serve(hub: StatusHub, port: int = 0,
         trade_log.attach(trade_cargo)
     app = make_app(hub, on_page, on_identify, on_ledmap, on_passphrase, on_action,
                    on_check, on_cargo, on_mission, on_missions_reset, on_missions_clear, distances,
-                   trade_ops(trade, trade_loops, trade_cargo), setting.set, dev, xeneon)
+                   trade_ops(trade, trade_loops, trade_cargo), setting.set, dev, xeneon, update)
 
     async def uex_watchers(_app):
         # here, not in make_app: only the running app may contact UEX on its own
