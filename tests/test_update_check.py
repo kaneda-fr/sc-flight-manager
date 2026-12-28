@@ -55,7 +55,8 @@ def test_a_check_compares_with_the_running_version(tag, state):
         hub, update = checker(GitHub([release(tag)]))
         await update.load()
         assert hub.snapshot()["update"] == {"auto": True, "current": "0.1.7", "state": "unknown",
-                                            "latest": None, "at": None, "message": None}
+                                            "latest": None, "at": None, "message": None,
+                                            "can_install": False, "install": None}
         out = await update.op("check")
         assert out == hub.snapshot()["update"]
         assert (out["state"], out["latest"], out["at"]) == (state, tag[1:], 1000.0)

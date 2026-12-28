@@ -27,7 +27,18 @@ class FakeKernel32:
 
     def CreateMutexW(self, _security, _owner, name):
         self.names.append(name)
-        return 42
+        return id(name)
+
+    def CloseHandle(self, handle):
+        self.names.remove(next(n for n in self.names if id(n) == handle))
+
+    def SetDllDirectoryW(self, folder):
+        self.folder = folder
+
+
+@pytest.fixture(autouse=True)
+def no_mutex_held(monkeypatch):
+    monkeypatch.setattr(console, "_held", {})
 
 
 def test_the_running_app_holds_the_mutex_the_installer_looks_for():
@@ -35,6 +46,15 @@ def test_the_running_app_holds_the_mutex_the_installer_looks_for():
     console.mark_running("win32", kernel32)
     script = (Path(__file__).parents[1] / "packaging" / "scfm.iss").read_text(encoding="utf-8")
     assert kernel32.names == [console.MUTEX] and f"AppMutex={console.MUTEX}\n" in script
+
+
+def test_an_installer_started_by_the_app_may_run_but_waits_for_its_end():
+    kernel32 = FakeKernel32()
+    console.mark_running("win32", kernel32)
+    console.hand_over("win32", kernel32)
+    assert kernel32.names == [console.CLOSING] and kernel32.folder is None
+    console.take_back("win32", kernel32)
+    assert kernel32.names == [console.MUTEX]
 
 
 def test_no_mutex_off_windows():

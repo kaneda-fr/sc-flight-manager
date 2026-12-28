@@ -779,13 +779,22 @@ the one client (`UexDistances.enabled`): off, every lookup is refused, cached or
 published as `uex.enabled`; each service watches it and stops, or starts again, at once: `trade`, `trade_loops` and
 `haul_route` become `unavailable` with the reason, `location_services` is None, a pinned loop keeps its last numbers. On
 by default; kept in `<cache>/uex.json`, shared with mock mode. A file that cannot be read means off.
-**Version check** (`scfm/update_check.py`, published as `update`, `POST /api/update` with `check`, `open` or `auto`): the
+**Version check** (`scfm/update_check.py`, published as `update`, `POST /api/update` with `check`, `open`, `install` or `auto`): the
 list of releases at `api.github.com` is read at launch (again after 1 and 10 minutes if it fails) and when the player
 presses *Check for updates* (*Updates* on the status page). The highest `vX.Y.Z` wins, pre-releases included: every release
 so far is one, and GitHub's "latest release" leaves them out. The request carries no player data and no version. Nothing is
-downloaded or installed: the player gets the release page in their browser, at an address built from the version number,
-never taken from the reply. The check at launch is on by default; kept in `<cache>/updates.json`, a file that cannot be
+downloaded or installed by itself: the player opens the release page in their browser, at an address built from the
+version number, never taken from the reply, or presses *Install*. The check at launch is on by default; kept in `<cache>/updates.json`, a file that cannot be
 read means off, and the button works either way. Not shown on the cockpit.
+**Install** (`scfm/update_install.py`), offered only on Windows, in a copy the installer put there (`unins000.exe` beside
+the program), and when GitHub lists a size and SHA-256 for `SCFM-Setup.exe`. The file is downloaded over HTTPS to
+`<cache>/update/`, from an address built here, and refused and deleted unless size and SHA-256 match. This catches a damaged
+or swapped file, not a release made by someone who took over the GitHub account: the files are not signed yet. Then SCFM
+trades its mutex `SCFlightManager` (`AppMutex`: a hand-started installer asks the player to quit) for
+`SCFlightManagerClosing`, starts the installer with `/SILENT /relaunch=1` and quits the normal way, LEDs off. The installer
+shows its progress, waits up to 30 s for that second mutex to go, replaces the files, keeps the *Start with Windows* choice
+and starts SCFM. If it cannot start, SCFM takes its mutex back and stays open. `tools/smoke_package.py --setup` plays the
+handover on the Windows build machine.
 The route's quantum fuel is local only: fuel per Gm is learned from the player's own jumps (`scfm/qt_fuel.py`,
 `<cache>/qt_fuel.json`) and published as `quantum.fuel_per_gm` / `fuel_samples` / `fuel_rate_live` (a provisional rate during a jump); method and limits in the
 cockpit plan, "Route QT fuel".

@@ -293,7 +293,9 @@ It uses the internet for three things:
   contacted again, and only trade prices, station services and the calculated cargo route are missing.
 - **GitHub (`api.github.com`)**, to see whether a newer version of SCFM exists: when SCFM starts, and when you press
   *Check for updates*. GitHub receives your IP address, as any website does, and nothing about you or your game.
-  SCFM downloads and installs nothing by itself: it opens the download page in your browser when you ask.
+  SCFM downloads and installs nothing by itself. When a newer version exists you can open its download page, or
+  (installed copy, versions after 0.1.9) press *Install*: SCFM downloads the installer from this project's GitHub
+  releases, checks it against the checksum GitHub lists, closes, installs it and starts again.
   **To turn off the check at launch** (versions after 0.1.7), untick *Check when SCFM starts* under *Updates*.
 - **Microsoft**, only during installation and only when the WebView2 Runtime is missing: the installer downloads it.
   That component shows SCFM's windows and follows

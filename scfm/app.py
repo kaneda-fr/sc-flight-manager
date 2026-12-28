@@ -59,6 +59,7 @@ from scfm.ui import console
 from scfm.ui.server import StatusHub, serve
 from scfm.uex_setting import read_choice
 from scfm.update_check import UpdateCheck
+from scfm.update_install import is_installed, start_installer
 from scfm.vkb.ledmap import LedMap
 
 
@@ -192,7 +193,15 @@ def main(argv=None) -> None:
 
     loop = asyncio.new_event_loop()
     xeneon = XeneonControl(hub, args.cache / "xeneon.json")
-    update = UpdateCheck(hub, args.cache / "updates.json", app_version())
+    stop, finished = threading.Event(), threading.Event()
+
+    def request_quit() -> None:      # any thread: console handler, tray menu, an update
+        stop.set()
+        if shell is not None:
+            shell.quit()
+
+    update = UpdateCheck(hub, args.cache / "updates.json", app_version(), folder=args.cache / "update",
+                         launch=start_installer if is_installed() else None, close=request_quit)
     threading.Thread(target=loop.run_forever, name="scfm-core", daemon=True).start()
 
     background: list[asyncio.Task] = []
@@ -234,13 +243,6 @@ def main(argv=None) -> None:
 
     port = asyncio.run_coroutine_threadsafe(start(), loop).result(timeout=15)
     url = f"http://127.0.0.1:{port}/"
-
-    stop, finished = threading.Event(), threading.Event()
-
-    def request_quit() -> None:      # any thread: console handler, tray menu
-        stop.set()
-        if shell is not None:
-            shell.quit()
 
     console.install(request_quit, finished)
     try:

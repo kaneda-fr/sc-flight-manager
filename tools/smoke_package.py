@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -114,6 +115,34 @@ def picture_of_setup(setup: Path) -> None:
         process.wait(10)
 
 
+def check_handover(setup: Path, app: Path) -> None:
+    """What the Install button does once the file is there (scfm/update_install.py): the installer runs beside a
+    closing app, waits for its end, updates, and starts the app again."""
+    from scfm.ui import console
+    from scfm.update_install import start_installer
+    find = (f"(Get-Process scfm -ErrorAction SilentlyContinue | Where-Object Path -eq '{app / 'scfm.exe'}').Id")
+
+    def pids() -> list[str]:
+        return subprocess.run(["powershell", "-NoProfile", "-Command", find], capture_output=True, text=True,
+                              timeout=30).stdout.split()
+    stale = app / "_internal" / "stale.dll"
+    stale.write_text("")
+    console.mark_running()                      # this script stands for the app
+    started = []
+    start_installer(setup, popen=lambda *a, **k: started.append(subprocess.Popen(*a, **k)))
+    time.sleep(8)
+    if started[0].poll() is not None or not stale.exists():
+        raise SystemExit("FAILED: the installer did not wait for the app to close")
+    print("ok: the installer waits for the app to close", flush=True)
+    console._kernel32().CloseHandle(console._held.pop(console.CLOSING))      # it has closed
+    if started[0].wait(180) != 0 or stale.exists():
+        raise SystemExit(f"FAILED: the update ended with {started[0].returncode}")
+    pid = wait_for("the updated app starts by itself", pids)[0]
+    wait_for("it shows its window", lambda: window_title(int(pid)) == "SC Flight Manager")
+    subprocess.run(["taskkill", "/F", "/T", "/PID", pid], capture_output=True, timeout=30)
+    wait_for("it is stopped", lambda: not pids())
+
+
 def check_setup(setup: Path) -> None:
     local, roaming = Path(os.environ["LOCALAPPDATA"]), Path(os.environ["APPDATA"])
     app, data = local / "Programs" / "SC Flight Manager", local / "scfm"
@@ -143,12 +172,12 @@ def check_setup(setup: Path) -> None:
     if autostart.exists():
         raise SystemExit("FAILED: start with Windows stayed on")
     print("ok: updated", flush=True)
+    check_handover(setup, app)
     subprocess.run([app / "unins000.exe", *QUIET], check=True, timeout=120)
     wait_for("uninstalled", lambda: not app.exists() and not shortcut.exists())
     if not (data / "kept.json").exists():
         raise SystemExit("FAILED: uninstalling deleted the user data")
-    (data / "kept.json").unlink()
-    data.rmdir()
+    shutil.rmtree(data)                         # absent when this script began: see above
     print("ok: user data kept", flush=True)
 
 

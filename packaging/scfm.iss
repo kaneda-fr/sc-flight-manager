@@ -19,6 +19,7 @@ DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; held by the running app (scfm/ui/console.py): asks the user to quit it, so its LEDs go dark first
+; when the player pressed Install in the app, it lets go of this one: see PrepareToInstall
 AppMutex=SCFlightManager
 CloseApplications=no
 SourceDir=..
@@ -59,6 +60,8 @@ Name: "{autostartup}\{#AppName}"; Filename: "{app}\scfm.exe"; Parameters: "--min
 
 [Run]
 Filename: "{app}\scfm.exe"; Description: "Start {#AppName}"; Flags: postinstall nowait skipifsilent
+; an update started from the app starts it again
+Filename: "{app}\scfm.exe"; Flags: nowait; Check: Relaunch
 
 [Code]
 const
@@ -78,6 +81,27 @@ end;
 function HasWebView2: Boolean;
 begin
   Result := VersionIn(HKLM32) or VersionIn(HKCU);
+end;
+
+function Relaunch: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:relaunch|0}') = '1');
+end;
+
+// The app started this installer and is closing (scfm/ui/console.py): its LEDs go dark, then its files are free
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Waited: Integer;
+begin
+  Result := '';
+  Waited := 0;
+  while CheckForMutexes('SCFlightManagerClosing') and (Waited < 30000) do
+  begin
+    Sleep(250);
+    Waited := Waited + 250;
+  end;
+  if CheckForMutexes('SCFlightManagerClosing') then
+    Result := '{#AppName} is still running. Quit it from its tray icon, then run this installer again.';
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
