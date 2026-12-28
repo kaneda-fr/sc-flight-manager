@@ -1,6 +1,6 @@
 [project]
 name = "sc-flight-manager"
-version = "0.1.8"
+version = "0.1.9"
 description = "Star Citizen telemetry -> VKB SEM LEDs, with job-aware controls"
 requires-python = ">=3.12"
 license = "MIT"
