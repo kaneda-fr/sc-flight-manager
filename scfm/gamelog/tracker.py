@@ -119,8 +119,8 @@ class _Mission:
         return self.title is not None or bool(self.legs)
 
     def kind(self) -> str:
-        if self.tag_kind:
-            low = self.tag_kind.lower()
+        low = (self.tag_kind or "generic").lower()
+        if low != "generic":                     # which real hauls carry too: then the generator tells
             return "cargo" if "haul" in low or "cargo" in low else low
         if (self.contract or "").startswith("HaulCargo_") or (self.generator or "").endswith("_Hauling"):
             return "cargo"
@@ -460,6 +460,7 @@ class Tracker:
         tracked_title = tracked.get("title") if tracked else None
         progress = scu_progress(tracked.get("objective")) if tracked else None
         matched = {m.id for m in active if tracked and self._is_tracked(m, tracked, progress)}
+        self._count_delivered([m for m in active if m.id in matched], progress)
         entries = []        # (public contract dict, [(leg, remaining)])
         for m in active:
             title = m.title or (tracked_title if m.id in matched else None) \
@@ -537,6 +538,17 @@ class Tracker:
             "destination": ({"name": destination, "scu": _num(sum(d["scu"] for d in dests)),
                              "items": dests} if dests else None),
             "capacity": cap_out}
+
+    @staticmethod
+    def _count_delivered(missions: list[_Mission], progress: dict | None) -> None:
+        """Keep what the telemetry says is delivered: the log announces a drop-off once, at 0. Nothing when
+        more than one drop-off fits."""
+        if not progress or progress["action"] != "deliver":
+            return
+        legs = [leg for m in missions for leg in m.dropoffs() if leg.total == progress["total"]
+                and leg.place == progress["place"] and progress["commodity"] in (None, leg.goods)]
+        if len(legs) == 1:
+            legs[0].done_scu = max(legs[0].done_scu, progress["done"])
 
     @staticmethod
     def _is_tracked(m: _Mission, tracked: dict, progress: dict | None) -> bool:

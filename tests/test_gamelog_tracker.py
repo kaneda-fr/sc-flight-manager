@@ -139,6 +139,15 @@ def test_kind_from_tag_then_contract_then_other():
     assert tr.snapshot(None)["active"][0]["kind"] == "cargo"
 
 
+def test_the_generic_tag_says_nothing_of_the_kind():
+    # every real Covalex haul of 5.0 is tagged so (2026-12-27 and 28)
+    tr = Tracker()
+    feed(tr, comms(1, M1, "Generic"), accepted(1, M1, "Large Mining Supplies Delivery Off-World"))
+    assert tr.snapshot()["active"][0]["kind"] == "other"
+    feed(tr, marker(2, M1, O1, "Covalex_Hauling", "ITG_Covalex_S_HaulCargo_AToB_Nyx_MassResource_Bulk"))
+    assert tr.snapshot()["active"][0]["kind"] == "cargo"
+
+
 def test_ended_capped_at_ten_newest_first_and_reset_clears():
     tr = Tracker()
     for i in range(12):
@@ -194,6 +203,25 @@ def test_log_mission_with_same_definition_id_replaces_the_telemetry_entry():
     tr2 = Tracker()                                                  # different definition id
     feed(tr2, accepted(1, M1, "Other"), marker(2, M1, O1, definition="zzz"))
     assert [c["source"] for c in tr2.snapshot(None, tracked=tracked())["active"]] == ["log", "telemetry"]
+
+
+def test_the_telemetry_counts_what_is_delivered_of_a_contract_from_the_log():
+    # 5.0 never writes the count again in the log: 0/400 stayed while 192 were delivered (2026-12-28)
+    tr = Tracker()
+    feed(tr, accepted(1, M1, "Haul A"), marker(2, M1, O1), leg_note(3, M1, O1, 0, 12, "Waste", "Port Nine"),
+         leg_note(4, M1, O2, 0, 12, "Waste", "Port Ten"))
+    (c,) = tr.snapshot(None, tracked=tracked())["active"]
+    assert [leg["scu_done"] for leg in c["legs"]] == [2, 0] and c["scu_remaining"] == 22
+    (c,) = tr.snapshot(None)["active"]                               # another contract is tracked now
+    assert c["scu_done"] == 2
+
+
+def test_a_count_that_fits_two_contracts_goes_to_neither():
+    tr = Tracker()
+    for i, mission in enumerate((M1, M2)):
+        feed(tr, accepted(1 + i, mission, "Haul A"), marker(3 + i, mission, f"dropoff_{i}_0"),
+             leg_note(5 + i, mission, f"dropoff_{i}_0", 0, 12, "Waste", "Port Nine"))
+    assert [c["scu_done"] for c in tr.snapshot(None, tracked=tracked())["active"]] == [0, 0]
 
 
 def test_later_log_lines_recreate_a_contract_after_reset():
