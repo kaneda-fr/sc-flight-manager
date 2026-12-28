@@ -29,6 +29,7 @@ from scfm.cargo import CargoBook, load_book, load_table, save_book
 from scfm.flight_log import FlightLog
 from scfm.landing import LandingGuide, load_brakes, save_brakes
 from scfm.gamelog import LogTail, Tracker, parse_line
+from scfm.gamelog.cargo_lift import CargoLift, load_calls, save_calls
 from scfm.gamelog.notices import Notices
 from scfm.mission import MissionOverrides, MissionUnavailable, contract_key, resolve
 from scfm.policy import POSITIONS, evaluate, to_configs
@@ -212,7 +213,7 @@ class Core:
                  profile_finder=find_profile, profile_stamper=profile_stamp,
                  actions_factory=ActionClient.for_pool,
                  cargo_path=None, mission_path=None, cargo_table: dict | None = None,
-                 qt_fuel_path=None, landing_path=None, eta_path=None, jump_path=None, book_path=None,
+                 qt_fuel_path=None, landing_path=None, eta_path=None, jump_path=None, book_path=None, loads_path=None,
                  recording=None, replay_file: Path | None = None, mock: bool = False,
                  log_listener=None, dev=None,
                  wall_clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)) -> None:
@@ -255,6 +256,9 @@ class Core:
         self._air = AirWatch()
         self.notices = Notices()            # WP42: ship delivery, restricted area, impound
         self._notices_published = None
+        self.cargo_lift = CargoLift()       # WP47: the freight elevator, and the cargo called up with it
+        self._loads_path = loads_path
+        self._cargo_lift_published = None
         self._earnings_published = None
         self.book = MissionBook()           # WP45: every mission seen, until it ends
         self._book_path = book_path
@@ -384,6 +388,7 @@ class Core:
             if self._link == "live":
                 landed = state.is_landed
                 self.flight.observe(landed.value if isinstance(landed, Known) else None, now)
+                self.cargo_lift.flying(landed == Known(False), now)
             uec = view.uec_balance
             # published by the refresh below
             self._tracker.balance(uec.value if isinstance(uec, Known) and self._link == "live" else None, now)
@@ -538,6 +543,7 @@ class Core:
         await load_eta(self.eta, self._eta_path)
         await load_jumps(self.jump_eta, self._jump_path)
         if self._replay_file is None:
+            await load_calls(self.cargo_lift, self._loads_path)
             await load_missions(self.book, self._book_path)
         self._publish_cargo()
         self.refresh()
@@ -577,6 +583,7 @@ class Core:
             self._dev.gamelog((line,))
         self.jump_eta.line(line)
         self.notices.line(line, self._clock())
+        self.cargo_lift.line(line, self._clock())
         event = parse_line(line)
         if event is not None:
             self._tracker.apply(event, where=self._live_place(), now=self._clock())
@@ -590,6 +597,7 @@ class Core:
         self.eta.reset()
         self.jump_eta.reset()
         self.notices.reset()
+        self.cargo_lift.reset()
         self._last_run = None
         self._dest_name = None
         self.qt_fuel.abandon()
@@ -732,6 +740,8 @@ class Core:
             self.eta.reset()
             self.jump_eta.reset()
             self.notices.reset()
+            self.cargo_lift.reset()
+            self.cargo_lift.changed = True
             self._last_run = None
             self._dest_name = None
             if self._log_tail is not None:
@@ -766,6 +776,7 @@ class Core:
             self.eta.reset()
             self.jump_eta.reset()
             self.notices.reset()
+            self.cargo_lift.new_log()
             self._last_run = None
             self._recorded_reset()
             self._log_path, self._log_tail = path, LogTail(path)
@@ -785,6 +796,7 @@ class Core:
             self.eta.reset()
             self.jump_eta.reset()
             self.notices.reset()
+            self.cargo_lift.new_log()
             self._last_run = None
             self._recorded_reset()
             self._log_caught_up = False
@@ -798,6 +810,7 @@ class Core:
                 self._notify_log("line", line)
                 self.notices.line(line, self._clock())
             self.jump_eta.line(line, live)
+            self.cargo_lift.line(line, self._clock(), live)
             event = parse_line(line)
             if event is not None:
                 self._tracker.apply(event, where=where, now=self._clock() if live else None)
@@ -831,6 +844,7 @@ class Core:
             self.eta.reset()
             self.jump_eta.reset()
             self.notices.reset()
+            self.cargo_lift.new_log()
             self._last_run = None
             self._recorded_reset()
         self._log_status = status
@@ -997,6 +1011,13 @@ class Core:
         if notices != self._notices_published:
             self._notices_published = notices
             self.hub.publish(notices=notices)
+        cargo_lift = self.cargo_lift.status(now)
+        if cargo_lift != self._cargo_lift_published:
+            self._cargo_lift_published = cargo_lift
+            self.hub.publish(cargo_lift=cargo_lift)
+        if self.cargo_lift.changed:
+            self.cargo_lift.changed = False
+            self._save_learned(save_calls, self.cargo_lift, self._loads_path)
         landing = self.landing.status()
         if landing != self._landing_published:
             self._landing_published = landing

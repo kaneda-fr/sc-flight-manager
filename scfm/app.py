@@ -176,6 +176,7 @@ def main(argv=None) -> None:
                 qt_fuel_path=state_dir / "qt_fuel.json", landing_path=state_dir / "landing.json",
                 eta_path=state_dir / "mission_eta.json",
                 jump_path=state_dir / "jumps.json",
+                loads_path=state_dir / "loads.json",
                 book_path=state_dir / "open_missions.json")
     dev = DevMode(hub, redactor, args.cache / "dev-token", args.cache / "recordings",
                   mode="mock" if mock else "replay" if args.replay else "live",

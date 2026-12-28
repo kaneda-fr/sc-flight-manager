@@ -939,7 +939,8 @@ MobiFlight's source and shipped definitions instead.
 1. ⚠ **Does the Hull C spindle report through `transformation`?** The only candidate route;
    no cargo field exists. Test: run the logger, extend the spindle, watch field 4. If it
    does not track, the options are to shadow the commanded state (honest but desynchronizes)
-   or to drop the indicator. There is no third route in this schema.
+   or to drop the indicator. There is no third route in this schema. The Hull B does not: the field
+   was absent in every frame of a real flight with its arms extended (2026-12-28). Hull C: not tested.
 2. ⚠ **Does `WeaponState.name` report the mining head?** Determines whether the Mining page
    has any real content.
 3. **Which ships populate the new quantum/shield/master-mode values?** Capture spooling,

@@ -198,7 +198,7 @@ line that no longer matches is ignored, never guessed.
 |---|---|---|
 | accepted | `<SHUDEvent_OnNotification> Added notification "Contract Accepted:  <title>: " … MissionId: [<id>]` | title, mission id, time |
 | marker | `<CLocalMissionPhaseMarker::CreateMarker> … missionId [<id>], generator name [<gen>], contract [<contract>], contractDefinitionId[<def>], objectiveId [<obj>]` | giver from `<gen>` (`Covalex_Hauling` → "Covalex"), kind from `<contract>` (`HaulCargo_`/`*_Hauling` → cargo), objective ids (`pickup_<uuid>_<n>` / `dropoff_<uuid>_<n>`) |
-| comms tags | `SendCommsNotification <tags> - … - Mission: [<id>]` | `Missions.MissionType.<Type>` when present |
+| comms tags | `SendCommsNotification <tags> - … - Mission: [<id>]` | `Missions.MissionType.<Type>` when present; `Generic` says nothing, and real 5.0 Covalex hauls carry it: the generator tells |
 | leg | `Added notification "New Objective: Deliver <done>/<total> SCU of <commodity> to <place>: " … MissionId: [<id>], ObjectiveId: [<obj>]` | delivery leg; a later notice with the same objective id updates `done` (partial delivery) |
 | collect | `Added notification "New Objective: Collect <commodity> from <place>.: " …` | pickup leg with no count (4.x/5.0, see WP13) |
 | leg text update | `<CMissionLogEntry::UpdateActiveObjective> … id=<obj>, … [Text=<text>]` | same parse when the text is a `Deliver …/… SCU` line |
@@ -972,7 +972,7 @@ until checked against a real Game.log of ours.
    DATA.
 3. **HAUL.** A key for the loading area (`v_atc_loading_area_request`, only if the game lists it).
    Boxes really on board, by size, from `AddPlayerCommodityItem` (the commodity name is blank).
-   Number of items sent to the freight elevator (`FillUnstowRequest`, a count only). Ship destroyed
+   Loads called at the freight elevator: done, WP47 (`FillUnstowRequest` has no usable count). Ship destroyed
    (`Vehicle Destroyed`): cargo lost, route recalculated.
 4. **Commodity purchases and sales:** done, see the commodity trading plan.
 5. **Later.** Insurance claim progress in MAINTENANCE; injuries, monitored space and crime type on
@@ -1011,8 +1011,8 @@ small projector built into the panel would show it.
   that `scfm/ship_art.py` maps to a class name; the other 24 wait for their entry there, and the server does not serve them.
 - **Hull A, B and C have two shapes** (user, 2026-12-23): one file with two scenes, `Retracted` (the default) and
   `Extended`, at the same scale, so the ship visibly grows. The view follows the telemetry field `transformation`:
-  extended from DEPLOYED until RETRACTED. Not verified in game: that `transformation` is what these ships report for
-  their arms.
+  extended from DEPLOYED until RETRACTED. The Hull B does not report its arms: the field was absent in every frame of
+  a real flight with them extended (2026-12-28), so it stays folded. Hull A and C: not verified in game.
 
 ## WP33 — keys as cockpit switches (prototype)
 
@@ -1332,3 +1332,26 @@ a target chosen, names it 0.1 s before the jump, and calibrates only while the n
 - Limits: a mission that ended while SCFM was closed, in a log since replaced, stays until cleared. A
   contract accepted again under another id with the same title and stops takes the old one's place. Whether
   an id survives a relaunch, and the words of a failed or abandoned mission, are not verified.
+
+## WP47 — Loading and unloading with the freight elevator, in HAUL (prototype; user, 2026-12-28)
+
+One line under the hold bar, from `Game.log` (`scfm/gamelog/cargo_lift.py`, published as `cargo_lift`). Measured on
+two real Covalex hauls from Levski (6 and 400 SCU); other stations may name things differently.
+
+- **Elevator:** going down, below, coming up, open. Many are logged, other players' too, some under the same name.
+  Ours is the one that starts within 6 s of the kiosk being used (measured: 1 to 4.3 s), and only the next step of its
+  own move counts. Two players using kiosks of same-size hangars at the same time can still be confused. It is dropped
+  after 20 min, or once the ship has been in the air for 2 min (a hop inside the hangar took 64 s).
+- **At the pickup:** `FillUnstowRequest`, then within 1 s the pickup objective: INPROGRESS = more to call, COMPLETED =
+  all called. The line shows the number of loads called and which of the two;
+  "all called" goes once the ship has left. The game gives neither the SCU of a load
+  nor what is put in the ship: **all called is not all on board**. The hold figure, as before, counts the cargo
+  as loaded once all of it is called. A kiosk used for
+  something else moves no pickup objective and is not a load.
+- **At the drop-off:** delivered / total with a bar, for the cargo partly delivered. The number is the tracked
+  contract's objective text, which the game updates within 5 s of the elevator reaching the bottom.
+- **After a crash** the loads called are kept in `<cache>/loads.json` (mission ids and times), until the mission ends.
+- The log announces a drop-off once, at 0, and never counts again in 5.0. The tracker now keeps the telemetry's count
+  for a contract it knows from the log too, unless two drop-offs fit it (two contracts alike). Before, HAUL stayed at 0.
+- Real hauls did not open HAUL: their `Generic` tag hid that they are cargo. Fixed in the tracker (WP7).
+- CONTRACTS has no spare line and does not show it.
