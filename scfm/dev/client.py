@@ -9,7 +9,8 @@
   python -m scfm.dev pull NAME              download a recording into ~/.cache/scfm/remote/
 
 K is frame, gamelog, app or state (several: comma separated). --host HOST[:PORT] replaces the
-saved one; the saved token is only ever sent to the saved host."""
+saved one; the saved token is only ever sent to the saved host. --pc NAME, on connect and then on
+any command, keeps another PC apart: its own saved connection, its own folder of recordings."""
 from __future__ import annotations
 
 import argparse
@@ -17,6 +18,7 @@ import getpass
 import http.client
 import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -30,12 +32,12 @@ class ClientError(Exception):
     pass
 
 
-def config_path() -> Path:
-    return Path.home() / ".config" / "scfm" / "dev.json"
+def config_path(pc: str | None = None) -> Path:
+    return Path.home() / ".config" / "scfm" / (f"dev-{pc}.json" if pc else "dev.json")
 
 
-def remote_dir() -> Path:
-    return Path.home() / ".cache" / "scfm" / "remote"
+def remote_dir(pc: str | None = None) -> Path:
+    return Path.home() / ".cache" / "scfm" / "remote" / (pc or "")
 
 
 def parse_host(text: str) -> tuple[str, int]:
@@ -55,15 +57,15 @@ def parse_host(text: str) -> tuple[str, int]:
     return host, number
 
 
-def _saved() -> dict | None:
+def _saved(pc: str | None) -> dict | None:
     try:
-        return json.loads(config_path().read_text(encoding="utf-8"))
+        return json.loads(config_path(pc).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
 
-def save(host: str, port: int, token: str) -> None:
-    path = config_path()
+def save(host: str, port: int, token: str, pc: str | None = None) -> None:
+    path = config_path(pc)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -74,11 +76,11 @@ def save(host: str, port: int, token: str) -> None:
         pass
 
 
-def credentials(host_arg: str | None) -> tuple[str, int, str]:
-    saved = _saved()
+def credentials(host_arg: str | None, pc: str | None = None) -> tuple[str, int, str]:
+    saved = _saved(pc)
     if host_arg is None:
         if not saved:
-            raise ClientError("no host saved: run `python -m scfm.dev connect HOST` first, "
+            raise ClientError(f"no host saved: run `python -m scfm.dev connect HOST{f' --pc {pc}' if pc else ''}` first, "
                               "or pass --host")
         return saved["host"], saved["port"], saved["token"]
     host, port = parse_host(host_arg)
@@ -116,8 +118,8 @@ def _print(value) -> None:
     print(json.dumps(value), flush=True)
 
 
-def pull(api: Api, name: str) -> Path:
-    folder = remote_dir()
+def pull(api: Api, name: str, pc: str | None = None) -> Path:
+    folder = remote_dir(pc)
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / name
     with api.open(f"/dev/recordings/{name}") as resp:
@@ -139,17 +141,19 @@ def pull(api: Api, name: str) -> Path:
 
 
 def run(args) -> None:
-    command = args.command
+    command, pc = args.command, getattr(args, "pc", None)
+    if pc is not None and not re.fullmatch(r"[A-Za-z0-9-]{1,32}", pc):
+        raise ClientError(f"{pc!r} is not a name for a PC: letters, digits and - only")
     if command == "pull" and not NAME_RE.fullmatch(args.name):
         raise ClientError(f"{args.name!r} is not a recording name")
     if command == "connect":
         host, port = parse_host(args.target)
         token = (args.token if args.token is not None else getpass.getpass("Token: ")).strip()
         Api(host, port, token).get("/dev/info")          # nothing is saved if this fails
-        save(host, port, token)
-        _print({"connected": f"{host}:{port}", "saved": str(config_path())})
+        save(host, port, token, pc)
+        _print({"connected": f"{host}:{port}", "saved": str(config_path(pc))})
         return
-    api = Api(*credentials(getattr(args, "host", None)))
+    api = Api(*credentials(getattr(args, "host", None), pc))
     if command in ("info", "snapshot", "actions"):
         _print(api.get(f"/dev/{command}"))
     elif command == "schema":
@@ -174,18 +178,21 @@ def run(args) -> None:
                     print(raw[6:].decode("utf-8").rstrip("\n"), flush=True)
         print("stream ended", file=sys.stderr)
     elif command == "pull":
-        path = pull(api, args.name)
+        path = pull(api, args.name, pc)
         _print({"saved": str(path), "size": path.stat().st_size})
 
 
 def main(argv=None) -> int:
     host = argparse.ArgumentParser(add_help=False)
     host.add_argument("--host", default=argparse.SUPPRESS, metavar="HOST[:PORT]")
+    named = argparse.ArgumentParser(add_help=False)
+    named.add_argument("--pc", default=argparse.SUPPRESS, metavar="NAME")
+    host = argparse.ArgumentParser(add_help=False, parents=[named, host])
     p = argparse.ArgumentParser(prog="python -m scfm.dev", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter,
                                 parents=[host])
     sub = p.add_subparsers(dest="command", required=True)
-    connect = sub.add_parser("connect")
+    connect = sub.add_parser("connect", parents=[named])
     connect.add_argument("target", metavar="HOST[:PORT]")
     connect.add_argument("--token", help="as --token=TOKEN; without it, asked for and not shown")
     for name in ("info", "snapshot", "schema", "actions", "recordings"):

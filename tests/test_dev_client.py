@@ -146,3 +146,21 @@ def test_the_saved_token_is_never_sent_to_another_host(home, capsys, monkeypatch
     ("fd00::2", ("fd00::2", 9242))])
 def test_host_and_port(text, want):
     assert client.parse_host(text) == want
+
+
+def test_a_second_pc_is_saved_under_its_name_and_leaves_the_first_alone(server, home, capsys, monkeypatch):
+    monkeypatch.setattr("getpass.getpass", lambda prompt="": server.token)
+    client.save("192.0.2.1", 9242, "first")
+    code, out, err = cli(capsys, "connect", f"127.0.0.1:{server.port}", "--pc", "second")
+    assert code == 0 and server.token not in out + err
+    assert client.credentials(None) == ("192.0.2.1", 9242, "first")
+    if os.name == "posix":
+        assert (home / ".config" / "scfm" / "dev-second.json").stat().st_mode & 0o777 == 0o600
+    code, out, err = cli(capsys, "info", "--pc", "second")
+    assert code == 0 and json.loads(out)["mode"] == "mock", err
+    code, out, _ = cli(capsys, "--pc", "second", "pull", "20261223-090000.jsonl.gz")
+    assert code == 0 and (home / ".cache" / "scfm" / "remote" / "second" / "20261223-090000.jsonl.gz").exists()
+    code, out, err = cli(capsys, "info", "--pc", "third")
+    assert code != 0 and "--pc third" in err
+    code, out, err = cli(capsys, "info", "--pc", "../x")
+    assert code != 0 and "name" in err
