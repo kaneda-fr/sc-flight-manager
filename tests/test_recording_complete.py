@@ -4,11 +4,13 @@ import datetime as dt
 import gzip
 import json
 import os
+import queue
 from types import SimpleNamespace
 
 from gamelog_fixtures import M1, O1, accepted, leg_note, marker
 from scfm.core import Core
 from scfm.schema.pool import message_class
+from scfm.telemetry import session
 from scfm.telemetry.recording import replay_events
 from scfm.telemetry.session import RecordingManager, decode_schema, read_header
 from scfm.ui.server import StatusHub
@@ -184,6 +186,7 @@ def test_first_poll_of_a_100_000_line_log_drops_no_frame_and_no_line(tmp_path):
         for i in range(1, 51):
             m.frame(numbered(i))
         await core.poll_missions()
+        assert core._log_status == "ok"      # else the read failed, not the recording
         for i in range(51, 101):
             m.frame(numbered(i))
         await core.shutdown()
@@ -196,6 +199,33 @@ def test_first_poll_of_a_100_000_line_log_drops_no_frame_and_no_line(tmp_path):
     assert m.dropped == 0
     assert [r["gamelog"] for r in recs if "gamelog" in r] == body
     assert len([r for r in recs if "frame" in r]) == 100
+
+
+def test_what_arrives_as_the_writer_gives_up_waiting_is_still_written(tmp_path, monkeypatch):
+    late = []
+
+    class Queue(queue.Queue):
+        def get(self, *args, **kw):
+            try:
+                return super().get(*args, **kw)
+            except queue.Empty:
+                while late:                 # the last items and the stop, just after the wait ended
+                    late.pop()()
+                raise
+
+    monkeypatch.setattr(session, "queue", SimpleNamespace(Queue=Queue, Empty=queue.Empty, Full=queue.Full))
+    m = manager(tmp_path)
+    m.on_link("live")
+    w = m._writer
+
+    def last_words():
+        m.gamelog("the last line")
+        w.close(wait=False)
+
+    late.append(last_words)
+    w._thread.join(10)
+    assert not w.is_alive()
+    assert [r["gamelog"] for r in lines(files(tmp_path)[0]) if "gamelog" in r] == ["the last line"]
 
 
 def test_contract_details_that_fill_a_segment_are_still_carried_over(tmp_path):

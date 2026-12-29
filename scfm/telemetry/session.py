@@ -183,7 +183,7 @@ class SessionWriter:
                 except queue.Empty:
                     if self._pending:
                         self._flush()
-                    if self._stop.is_set():
+                    if self._stop.is_set() and self._q.empty():     # items may have come since the wait ended
                         break
                     continue
                 self._handle(*item)
