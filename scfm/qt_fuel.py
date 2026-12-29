@@ -68,7 +68,10 @@ class QtFuelMeter:
             if ship and fuel is not None and metres is not None:
                 self._jump = _Jump(ship, fuel, metres, destination)
         elif jump is not None:
-            jump.left, jump.now_fuel = metres, fuel
+            # the game can stop giving the distance just as the ship arrives: it has arrived all the same
+            if metres is not None or jump.left is None or jump.left > ARRIVED * jump.metres:
+                jump.left = metres
+            jump.now_fuel = fuel
             if ship != jump.ship:
                 jump.spoiled = True
             if fuel is not None:

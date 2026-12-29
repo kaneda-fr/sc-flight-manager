@@ -38,6 +38,13 @@ def test_a_normal_jump_gives_the_rate_over_the_whole_distance():
     assert m.rate() == (pytest.approx(0.01), 1)
 
 
+def test_the_distance_missing_in_the_last_frames_of_an_arrival_does_not_lose_the_jump():
+    m = QtFuelMeter()
+    for args in [("TRAVELING", .8, 10), ("TRAVELING", .71, 1e-9), ("TRAVELING", .7, None), ("IDLE", .7, None)]:
+        feed(m, *args)
+    assert m.rate() == (pytest.approx(0.01), 1)
+
+
 def test_an_aborted_jump_counts_only_the_distance_travelled():
     m = QtFuelMeter()
     jump(m, 0.8, 0.77, gm=10, end_gm=7)
