@@ -214,6 +214,16 @@ PERF = (
 )
 
 
+# ---- what happened since the last frame: the deaths of the session (WP48). Separate group: a field
+# failing here only leaves them uncounted.
+EVENTS = (
+    _msg("TelemetryStreamResponse", "events", "EventsFrame"),
+    _repeated("EventsFrame", "events", "GameEvent"),
+    FieldReq(P + "GameEvent", "type", "enum", type_name=P + "GameEvent.GameEventType",
+             enum_values=("GAME_EVENT_TYPE_ACTOR_DEAD",)),
+)
+
+
 # ---- 5.0 game actions (WP2). Separate group: if these RPCs vanish, actions become
 # Unsupported and telemetry (PHASE_A's stream RPC) is unaffected.
 ACTIONS = (

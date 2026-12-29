@@ -3,6 +3,7 @@ import pytest
 
 from scfm.gamelog.notices import Notices
 
+QUIET = {"queue": None, "monitored": False, "destroyed": None, "claim": None}
 SMALL, XL = "ShipElevator_HangarSmallFront_Nyx", "ShipElevator_HangarXLTop_Nyx"
 
 
@@ -73,7 +74,7 @@ def test_the_restricted_area_then_the_impound_with_its_reason():
     log = Log()
     log.note(2, "Restricted Area - Vehicles Will Be Impounded")
     assert log.note(32, "Vehicle Impounded: Trespassing (Second Degree)") == {
-        "ship": None, "restricted": False, "impounded": "Trespassing (Second Degree)"}
+        "ship": None, "restricted": False, "impounded": "Trespassing (Second Degree)", **QUIET}
     assert log.n.status(32 + 61)["impounded"] is None
 
 
@@ -95,7 +96,7 @@ def test_reset_and_other_lines():
     log = Log()
     log.note(2, "Restricted Area - Vehicles Will Be Impounded")
     log.n.reset()
-    assert log.n.status(3) == {"ship": None, "restricted": False, "impounded": None}
+    assert log.n.status(3) == {"ship": None, "restricted": False, "impounded": None, **QUIET}
     log.n.line("not a log line", 4)
     log(5, '<UpdateNotificationItem> Notification "Restricted Area - Vehicles Will Be Impounded: " [44], Action: Next')
     assert log.n.status(5)["restricted"] is False
@@ -107,7 +108,7 @@ def test_the_core_publishes_them_from_new_lines_only():
     hub, now = StatusHub(), [100.0]
     core = Core(hub, cargo_table={}, clock=lambda: now[0])
     core.on_link("live")
-    assert hub.snapshot()["notices"] == {"ship": None, "restricted": False, "impounded": None}
+    assert hub.snapshot()["notices"] == {"ship": None, "restricted": False, "impounded": None, **QUIET}
     core.replay_gamelog('<2026-12-27T14:46:39.1Z> [Notice] <SHUDEvent_OnNotification> Added notification '
                         '"Vehicle Impounded: Trespassing: " [49] to queue. New queue size: 5')
     core.refresh()
@@ -115,3 +116,121 @@ def test_the_core_publishes_them_from_new_lines_only():
     now[0] += 61
     core.refresh()
     assert hub.snapshot()["notices"]["impounded"] is None
+
+
+# ---- WP48: hangar queue, monitored space, our ship destroyed, insurance claim ----
+
+def queue(log, second, rest='<2026-12-27T14:27:00.000Z> Your place: 2. Max. estimated wait: 100.000000 s.: " [32] to queue. New queue size: 1'):
+    log.n.line(f'<2026-12-27T14:27:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification "Joined hangar queue.', second)
+    log.n.line(rest, second)
+    return log.n.status(second)["queue"]
+
+
+def test_the_hangar_queue_gives_the_place_and_ends_after_the_wait():
+    log = Log()
+    assert queue(log, 1) == {"place": 2, "wait_s": 100}
+    assert log.n.status(1 + 129)["queue"] and log.n.status(1 + 131)["queue"] is None
+    # no announced wait, and no time of its own on the line
+    assert queue(log, 200, 'Your place: 1.: " [3] to queue.') == {"place": 1, "wait_s": None}
+    assert log.n.status(200 + 119)["queue"] and log.n.status(200 + 121)["queue"] is None
+
+
+def test_the_queue_ends_with_the_request_or_on_landing():
+    log = Log()
+    queue(log, 1)
+    assert log.note(7, "Hangar Request Completed")["queue"] is None
+    queue(log, 10)
+    log.n.observe(False, None, False, 11)
+    assert log.n.status(11)["queue"]
+    log.n.observe(True, None, False, 12)
+    assert log.n.status(12)["queue"] is None
+
+
+def test_only_the_added_notification_starts_a_queue():
+    log = Log()
+    log(1, '<UpdateNotificationItem> Notification "Joined hangar queue.')
+    log.n.line('Your place: 1. Max. estimated wait: 100.000000 s.: " [32], Action: Next', 1)
+    log.n.line('    "Joined hangar queue.', 2)
+    log.n.line('Your place: 1. Max. estimated wait: 100.000000 s.: " [32]', 2)
+    assert log.n.status(2)["queue"] is None
+
+
+def test_monitored_space_until_exit_jump_or_another_jurisdiction():
+    log = Log()
+    assert log.note(1, "Entered Monitored Space")["monitored"] is True
+    assert log.note(2, "Exited Monitored Space")["monitored"] is False
+    log.note(3, "Entered Monitored Space")
+    log(4, '<UpdateNotificationItem> Notification "Exited Monitored Space: " [1], Action: Next')
+    assert log.n.status(4)["monitored"]
+    log.n.observe(None, "Ungoverned", True, 5)                      # the jump starts
+    assert not log.n.status(5)["monitored"]
+    log.note(6, "Entered Monitored Space")
+    log.n.observe(None, None, False, 20)                            # unknown is not a change
+    log.n.observe(None, "Ungoverned", False, 21)
+    assert log.n.status(21)["monitored"]
+    log.n.observe(None, "People's Alliance", False, 22)
+    assert not log.n.status(22)["monitored"]
+
+
+def test_the_jurisdiction_told_with_the_entry_does_not_end_it():
+    log = Log()
+    log.n.observe(None, "Ungoverned", False, 1)
+    log.note(10, "Entered Monitored Space")
+    log.n.observe(None, "People's Alliance", False, 10.5)
+    assert log.n.status(11)["monitored"]
+
+
+MINE, OTHER = "CRUS_Intrepid_1000000000001", "RSI_Meteor_1000000000002"
+
+
+def destroyed(log, second, ship, reason="Collision"):
+    name, _, number = ship.rpartition("_")
+    log(second, f"<Vehicle Destroyed> Vehicle '{ship}' [{number}] class '{name}' (owner player [-], driver [0]) "
+                f"destroyed: reason [{reason}] level [0] -> [2]")
+    return log.n.status(second)["destroyed"]
+
+
+def released(log, second, ship):
+    number = ship.rpartition("_")[2]
+    return log(second, "<Vehicle Control Flow> CVehicleMovementBase::ClearDriver: Local client node [-] releasing "
+                       f"control token for '{ship}' [{number}]")["destroyed"]
+
+
+def test_our_ship_destroyed_is_told_for_a_minute_others_never():
+    log = Log()
+    assert released(log, 1, MINE) is None
+    assert destroyed(log, 5, OTHER) is None
+    assert destroyed(log, 10, MINE) == "Collision"
+    assert log.n.status(69)["destroyed"] and log.n.status(71)["destroyed"] is None
+
+
+@pytest.mark.parametrize("ours", [
+    f"<FatalCollision> Fatal Collision occured for vehicle {MINE} [Part: body, Pos: x: 1.0, PlayerPilot: 1] after hitting",
+    f"<Vehicle Control Flow> CVehicleMovementBase::ClearDriver: Local client node [-] releasing control token for '{MINE}' [1000000000001]"])
+def test_the_ship_can_be_known_as_ours_just_after(ours):
+    log = Log()
+    assert destroyed(log, 10, MINE) is None
+    assert log(11, ours)["destroyed"] == "Collision"
+
+
+def test_but_not_long_after_and_not_from_another_pilot():
+    log = Log()
+    destroyed(log, 10, MINE)
+    assert released(log, 13, MINE) is None
+    log = Log()
+    log(1, f"<FatalCollision> Fatal Collision occured for vehicle {MINE} [Part: body, PlayerPilot: 0] after")
+    assert destroyed(log, 2, MINE) is None
+    released(log, 3, OTHER)
+    log.n.reset()
+    assert destroyed(log, 4, OTHER) is None                        # ids are forgotten
+
+
+def test_an_insurance_claim_is_sent_then_accepted():
+    log = Log()
+    assert log(1, "<Claim request sent> Sending claim request [x] to server")["claim"] == "sent"
+    assert log.n.status(30)["claim"] == "sent" and log.n.status(32)["claim"] is None
+    log(40, "<Claim request sent> Sending claim request [x] to server")
+    assert log(42, "<RmTokenResponseClaim> Received claim response [x] from server, result: Success")["claim"] == "accepted"
+    assert log.n.status(101)["claim"] == "accepted" and log.n.status(103)["claim"] is None
+    log(110, "<Claim request sent> Sending claim request [y] to server")
+    assert log(111, "<RmTokenResponseClaim> Received claim response [y] from server, result: Failed")["claim"] is None

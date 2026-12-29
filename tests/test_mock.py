@@ -12,7 +12,7 @@ from scfm.haul_route import OverCapacity, _objectives, plan_haul_route
 from scfm.mock import scenario
 from scfm.mock.actions import MockActions
 from scfm.mock.schema import make_pool
-from scfm.schema.requirements import ACTIONS, ACTOR, COCKPIT, PERF, PHASE_A
+from scfm.schema.requirements import ACTIONS, ACTOR, COCKPIT, EVENTS, PERF, PHASE_A
 from scfm.schema.verify import verify
 from scfm.state import StateStore, translate, translate_cockpit
 from scfm.state.tri import UNSUPPORTED, Known
@@ -22,7 +22,7 @@ from scfm.telemetry.session import decode_schema, read_header
 from scfm.ui.server import StatusHub
 
 STARTED = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.timezone.utc)
-ALL = PHASE_A + COCKPIT + ACTOR + PERF + ACTIONS
+ALL = PHASE_A + COCKPIT + ACTOR + PERF + EVENTS + ACTIONS
 
 
 @pytest.fixture(scope="module")
@@ -312,3 +312,33 @@ def test_the_hull_damage_costs_a_thruster_whose_lamp_turns_red(events):
     lit = [t for t, c in lamps if c["values"]["annunciators"]["thr"] == "MINOR_ON"]
     red = [t for t, c in lamps if "thr" in c["critical"]]
     assert lit[0] > 42 and 2.9 < red[0] - lit[0] < 3.3 and red[-1] == lit[-1] < 51
+
+
+def test_the_mock_shows_each_state_of_wp48(events):
+    hub, now = StatusHub(), [0.0]
+    core = Core(hub, clock=lambda: now[0], cargo_table={}, replay_file=Path("mock-session.jsonl"), mock=True)
+    core.on_link("live")
+    seen = {}
+
+    def note(snap):
+        q, n, s = snap["quantum"], snap["notices"], snap["session"]
+        for key, value in (("blocked", q["blocked"]), ("detour", q["detour"]), ("fuel_need", q["fuel_need"]),
+                           ("queue", n["queue"]), ("monitored", n["monitored"]), ("destroyed", n["destroyed"]),
+                           ("claim", n["claim"]), ("deaths", s["deaths"]), ("blueprints", tuple(s["blueprints"])),
+                           ("spent", s["spent_auec"]), ("health", snap["server_health"])):
+            seen.setdefault(key, set()).add(tuple(value.items()) if isinstance(value, dict) else value)
+
+    for lap in range(2):                                # the fuel need is known once a jump was flown
+        core.replay_loop()
+        for t, kind, payload in events:
+            now[0] = lap * scenario.LOOP_S + t
+            (core.on_frame if kind == "frame" else core.replay_gamelog)(payload)
+            note(hub.snapshot())
+    assert seen["blocked"] == {None, "failed", "obstructed"}
+    assert seen["detour"] == {False, True} and seen["monitored"] == {False, True}
+    assert (("place", 1), ("wait_s", 100)) in seen["queue"]
+    assert seen["destroyed"] == {None, "Collision"} and seen["claim"] == {None, "sent", "accepted"}
+    assert seen["health"] == {None, "ok", "slow", "bad"}
+    assert seen["deaths"] == {0, 1} and max(seen["blueprints"], key=len) and max(seen["spent"]) > 0
+    needs = [x for x in seen["fuel_need"] if x is not None]
+    assert needs and all(0 < x < 1 for x in needs)

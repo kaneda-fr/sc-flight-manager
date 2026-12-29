@@ -121,3 +121,22 @@ def test_the_core_publishes_the_time_at_lock_only():
     assert fly("IDLE", .5) == (None, None)
     assert fly("IDLE", 1) == (84, "01:24")          # rounded up, as the live time is
     assert fly("TRAVELING", 1, 17.85, 83.3) == (None, None)         # the live countdown takes over
+
+
+def test_a_route_around_an_obstacle_is_told_until_the_target_goes():
+    eta = JumpEta()
+    around = "<Found Obstruction while Routing - Routing Around> CSCItemNavigation::ProcessNextNodeForRoute|"
+    selected = "<Player Selected Quantum Target - Local> Player has selected point 9 as"
+    for over in ("<CMapDisplayStarMap::CancelQuantumRoute> x", "<Quantum Drive Arrived - x> y", selected):
+        eta.line(selected)
+        eta.line(around)
+        eta.line("CalculateRoute|Successfully calculated route to 9 fuel estimate 100.0")
+        assert eta.detour
+        eta.line(over)
+        assert not eta.detour
+    eta.line("CalculateRoute|Successfully calculated route to 9 fuel estimate 100.0")
+    eta.line(around)                                    # no route being asked for
+    assert not eta.detour
+    eta.line(selected, live=False)
+    eta.line(around, live=False)
+    assert not eta.detour

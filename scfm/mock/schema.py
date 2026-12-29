@@ -217,6 +217,12 @@ def make_files(*, legacy=False, cockpit=True, actions=False):
                  ("network", 7, "message", "NetworkStats", "optional"),
                  ("server", 8, "message", "ServerPerformance", "optional"))
         _message(types, "GameFrame", ("debug", 1, "message", "GameDebugInfo", "optional"))
+        event = _message(types, "GameEvent", ("type", 1, "enum", "GameEvent.GameEventType"))
+        _enum(event, "GameEventType", "GAME_EVENT_TYPE_",
+              ("ACTOR_SPAWN", "ACTOR_DEAD", "ACTOR_ENTER_SEAT", "ACTOR_LEAVE_SEAT", "ACTOR_RESPAWN", "ACTOR_DOWNED"))
+        _message(types, "EventsFrame", ("events", 1, "message", "GameEvent", "repeated"))
+        response.field.add(name="events", number=5, type=F.TYPE_MESSAGE,
+                           type_name=f".{PKG}.EventsFrame", label=F.LABEL_OPTIONAL)
         response.field.add(name="game", number=7, type=F.TYPE_MESSAGE,
                            type_name=f".{PKG}.GameFrame", label=F.LABEL_OPTIONAL)
     svc = api.service.add(name="GameTelemetryService")

@@ -874,7 +874,8 @@ token, only on request: the token is never in the hub snapshot or the log, nor o
 
 **Performance** (`scfm/dev/perf.py`, `perf` in the hub snapshot, `/dev/perf?limit=`): only while dev mode
 is on, one sample every 2 s, the last hour kept in memory. The game's figures are its own
-(`GameFrame.debug`, requirement group `PERF`); its process is never read. `front` says whether the game is
+(`GameFrame.debug`, requirement group `PERF`); its process is never read. One of them, the server's frame rate,
+is also read with dev mode off, for `server_health` (cockpit plan, WP48). `front` says whether the game is
 the window in front (Windows; null when unknown): on 2026-12-27 the game fell from 40-60 to 6-8 fps twice, with
 the time on its main thread, and a game left in the background is the likely, unproven, cause. SCFM's cost counts its web
 views (child processes) and is a share of the whole computer; "delay" is how late the event loop ran,

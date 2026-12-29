@@ -3,7 +3,9 @@
 A loop of 225 s at 5 Hz: parked and loading at Lorville, takeoff, cruise (with a light hit),
 quantum travel to Area18 (in NAV, shields down), a long way down, landing, delivery. Three hauling contracts come from
 synthetic Game.log lines (same shapes as the real log, no player handle or id anywhere); the
-tracked one also comes through the telemetry's `tracked_contract`. Everything is invented.
+tracked one also comes through the telemetry's `tracked_contract`. Along the way: monitored space, a refused
+jump, a slow server, the hangar queue, and at the end a ship left behind that is destroyed and claimed, and a
+death. Everything is invented.
 """
 from __future__ import annotations
 
@@ -29,6 +31,8 @@ DISTANCE_M = 22e9                        # quantum leg Hurston -> ArcCorp, rough
 POWER = (8.0, 146.0)                     # seconds of the loop with the ship powered
 NAV = (52.0, 106.0)                      # seconds of the loop spent in the NAV master mode
 TRAVEL = (70.0, 100.0)                   # seconds of the loop spent in quantum travel
+DEATH_AT = round((148.0 + HIGH_S) * HZ)  # the frame that says the player died
+_LEFT = "ANVL_C8_Pisces_100000000001"    # a ship of the player's left behind: made-up id
 
 _M = tuple(f"{n}0000000-mock-4000-8000-00000000000{n}" for n in (1, 2, 3))
 _DEF = tuple(f"{n}0000000-mock-4def-8000-00000000000{n}" for n in (1, 2, 3))
@@ -53,10 +57,10 @@ def _objective(kind: str, contract: int, leg: int = 0) -> str:
 def _gamelog(started_at: dt.datetime, hauls: tuple) -> list[tuple[float, str]]:
     lines: list[tuple[float, str]] = []
 
-    def add(t: float, text: str) -> None:
+    def add(t: float, text: str, kind: str = " [Notice]") -> None:
         t += HIGH_S if t >= _TOP else 0
         stamp = (started_at + dt.timedelta(seconds=t)).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3]
-        lines.append((t, f"<{stamp}Z> [Notice] {text}"))
+        lines.append((t, f"<{stamp}Z>{kind} {text}"))
 
     def note(t: float, text: str, mission: str, objective: str = "") -> None:
         add(t, f'<SHUDEvent_OnNotification> Added notification "{text}: " [9] to queue. '
@@ -91,6 +95,7 @@ def _gamelog(started_at: dt.datetime, hauls: tuple) -> list[tuple[float, str]]:
                          "selected point 9 as their destination, routing locally"))
     add(60.1, nav.format("Calculate Route!", "CalculateRoute|Adding surface location 9 to end of route. "
                          "New final index 1"))
+    add(60.15, nav.format("Found Obstruction while Routing - Routing Around", "ProcessNextNodeForRoute|"))
     add(60.2, nav.format("Calculate Route", "CalculateRoute|Successfully calculated route to 9 fuel estimate "
                          f"{DISTANCE_M / 1e9 * 5_000:.6f}"))
     waste, quartz = hauls[0][2][0][1], hauls[1][2][0][1]
@@ -103,6 +108,23 @@ def _gamelog(started_at: dt.datetime, hauls: tuple) -> list[tuple[float, str]]:
                f"mission_id {_M[0]} - mission_state MISSION_STATE_COMPLETED "
                "[Team_GameServices][Missions]")
     note(143.4, "Awarded 45,250 aUEC", "00000000-0000-0000-0000-000000000000")
+
+    none = "00000000-0000-0000-0000-000000000000"
+    note(2.0, "Entered Monitored Space", none)
+    add(5.0, "<Vehicle Control Flow> CVehicleMovementBase::ClearDriver: Local client node [-] releasing control "
+             f"token for '{_LEFT}' [100000000001]")
+    note(24.0, "Exited Monitored Space", none)
+    add(57.0, "<QT Abort Reason Prep Failed> [QuantumDrive][AbortNotice] PrepForQT failed.")
+    note(67.0, "Quantum Travel: Your destination is obstructed and Quantum Travel cannot be initiated.", none)
+    note(108.0, "Entered Monitored Space", none)
+    add(101.0, '<SHUDEvent_OnNotification> Added notification "Joined hangar queue.')
+    add(101.0, 'Your place: 1. Max. estimated wait: 100.000000 s.: " [9] to queue.', kind="")            # its second line
+    note(107.0, "Hangar Request Completed", none)
+    note(143.6, "Received Blueprint: Mock Mining Head", none)
+    add(144.0, f"<Vehicle Destroyed> Vehicle '{_LEFT}' [100000000001] class 'ANVL_C8_Pisces' (owner player [-], "
+               "driver [0]) destroyed: reason [Collision] level [0] -> [2]")
+    add(145.0, "<Claim request sent> Sending claim request [mock] to server")
+    add(147.0, "<RmTokenResponseClaim> Received claim response [mock] from server, result: Success")
     return lines
 
 
@@ -357,7 +379,7 @@ def _frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
             "state": {
                 "locomotion": "ACTOR_LOCOMOTION_STATE_SEATED",
                 "crew_role": "ACTOR_CREW_ROLE_PILOT", "seat_name": "Pilot",
-                "uec_balance": 182_400 + (45_250 if t >= 143 else 0),
+                "uec_balance": 182_400 - (350 if t >= 15 else 0) + (45_250 if t >= 143 else 0),     # a fee
                 "operator_mode": "ACTOR_OPERATOR_MODE_"
                                  + ("QUANTUM_NAVIGATION" if nav else "FLIGHT"),
                 "location": {"hierarchy": [{"display_name": n} for n in _location(t)],
@@ -377,11 +399,16 @@ def _performance(t: float) -> dict:
     return {"fps": 1000 / frame_ms, "frame_time_ms": frame_ms, "main_thread_ms": main,
             "render_thread_ms": 4.0, "gpu_ms": 9.5, "vram": {"used_mb": 9200, "budget_mb": 15400},
             "network": {"ping_ms": 32 + 3 * math.sin(t / 5), "packet_loss_percent": 0},
-            "server": {"fps": 28 + 2 * math.sin(t / 9)}}
+            # 6 to 15 is usual; a slow spell in cruise, a bad one in the jump
+            "server": {"fps": 2.0 if 80 <= t < 98 else 4.5 if 36 <= t < 56 else 11 + 2 * math.sin(t / 9)}}
 
 
 def _loop_frame(t: float, sequence: int, ends_at_ms: int, hauls: tuple) -> dict:
     """The flight, held at _TOP for the way down from high above."""
+    if sequence == DEATH_AT:
+        out = _frame(t - HIGH_S, sequence, ends_at_ms, hauls)
+        out["events"] = {"events": [{"type": "GAME_EVENT_TYPE_ACTOR_DEAD"}]}
+        return out
     if not _TOP <= t < _TOP + HIGH_S:
         return _frame(t if t < _TOP else t - HIGH_S, sequence, ends_at_ms, hauls)
     out = _frame(_TOP, sequence, ends_at_ms, hauls)

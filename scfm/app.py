@@ -48,7 +48,7 @@ from scfm.haul_route import UEX_OFF, RouteUnavailable, UexDistances
 from scfm.mock import scenario, trading
 from scfm.mock.actions import MockActions
 from scfm.schema.locate import running_exe
-from scfm.schema.requirements import ACTIONS, ACTOR, COCKPIT, PERF, PHASE_A
+from scfm.schema.requirements import ACTIONS, ACTOR, COCKPIT, EVENTS, PERF, PHASE_A
 from scfm.supervisor import Supervisor
 from scfm.telemetry.client import TelemetryClient
 from scfm.telemetry.redact import Redactor
@@ -148,7 +148,7 @@ def main(argv=None) -> None:
             p.error(f"cannot read recording {args.replay}: {e}")
         if header is not None:
             static_report = report_from_pool(
-                decode_schema(header["schema"]), PHASE_A + COCKPIT + ACTOR + PERF + ACTIONS,
+                decode_schema(header["schema"]), PHASE_A + COCKPIT + ACTOR + PERF + EVENTS + ACTIONS,
                 hashlib.sha256(header["schema"].encode()).hexdigest(), args.replay.name)
         elif not args.exe:
             p.error(f"{args.replay} is a version 1 recording (no embedded schema): "
@@ -183,7 +183,7 @@ def main(argv=None) -> None:
                   mode="mock" if mock else "replay" if args.replay else "live",
                   port=args.dev_port, set_tap=core.set_dev,
                   recording_dropped=lambda: recording.dropped if recording else 0)
-    sup = Supervisor(hub, args.cache, PHASE_A + COCKPIT + ACTOR + PERF + ACTIONS,
+    sup = Supervisor(hub, args.cache, PHASE_A + COCKPIT + ACTOR + PERF + EVENTS + ACTIONS,
                      find_exe=(lambda: args.exe) if args.exe else running_exe,
                      on_level=lambda level: shell.set_level(level) if shell else None,
                      on_report=core.on_report, on_devices=core.on_devices,

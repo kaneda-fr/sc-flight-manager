@@ -171,6 +171,7 @@
   .segs { display:grid; gap:3px; height:8px; }
   .segs i { background:var(--off); }
   .segs i.on { background:var(--c, var(--cyan)); box-shadow:0 0 6px var(--c, var(--cyan)); }
+  .dial .need.waiting { animation:blink 1s steps(1) infinite; }
   .flash { animation:blink 1s steps(1) infinite; }
   @keyframes blink { 50% { opacity:.3; } }
 
@@ -179,13 +180,16 @@
   #rail > .screen > .scr { flex-direction:row; align-items:center; gap:18px; padding:0 15px; }
   #rail h1 { margin:0; font-size:20px; font-weight:600; letter-spacing:.2em; color:var(--cyan); white-space:nowrap; max-width:720px; overflow:hidden; text-overflow:ellipsis; }
   #rail .div { width:1px; height:28px; background:var(--line); flex:none; }
-  .crumbs { flex:1; min-width:0; display:flex; align-items:center; gap:10px; font-size:18px; color:#A9CFD8; white-space:nowrap; overflow:hidden; }
-  .crumbs > * { flex:none; } .crumbs > :is(.up, b) { overflow:hidden; text-overflow:ellipsis; } .crumbs > .up { flex:0 1 auto; min-width:28px; } .crumbs > b { max-width:300px; }      /* short of room: the places above give way first, ARMISTICE never */
+  .crumbs { flex:1; min-width:0; display:flex; align-items:center; gap:8px; font-size:18px; color:#A9CFD8; white-space:nowrap; overflow:hidden; }
+  .crumbs > * { flex:none; } .crumbs > :is(.up, b) { overflow:hidden; text-overflow:ellipsis; } .crumbs > .up { flex:0 1 auto; min-width:28px; } .crumbs > b { flex:0 1 auto; min-width:60px; max-width:300px; }      /* short of room: the places above give way first, ARMISTICE never */
   .crumbs b { color:var(--hi); font-weight:700; } .crumbs .sep { color:var(--dim); }
   .crumbs .svcs { flex:none; margin:0 8px; padding:6px 0; }          /* room for the "?" badge */
   .crumbs .arm { color:var(--green); font-weight:600; letter-spacing:.1em; }
+  .crumbs > .jur { flex:0 20 auto; min-width:56px; overflow:hidden; text-overflow:ellipsis; }   /* short of room, the authority gives way too */
+  .crumbs.short :is(.up, .up + .sep) { display:none; }
+  .crumbs .mon { color:var(--amber); font-weight:600; letter-spacing:.1em; }
   #rail .pill.state { margin-left:0; font-size:16px; color:var(--cyan); }
-  .lamp-link { margin:auto 8px; } .lamp-link .lamp { width:92px; height:38px; }
+  .lamp-link { display:flex; gap:8px; margin:auto 8px; } .lamp-link .lamp { width:86px; height:38px; }
 
   /* ---------- module 1: shields, hull, fuel ---------- */
   /* the holo view and its figures are one screen, set in the metal plate */
@@ -274,8 +278,12 @@
   /* ---------- columns 3 and 4: flight, quantum, caution ---------- */
   .spark { display:block; }
   .qt .lbl { color:#8E7BB8; }
-  .qdest { display:flex; align-items:flex-start; gap:10px; font-size:21px; font-weight:600; line-height:1.2; color:#E6DAFF; min-height:26px; }
-  .qdest span { min-width:0; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .qdest { display:flex; align-items:flex-start; gap:10px; font-size:21px; font-weight:600; line-height:1.2; color:#E6DAFF; height:50px; flex:none; margin-bottom:-6px; }   /* two lines, so that nothing below moves */
+  .qdest.long > span:not(.qjump) { font-size:18px; }
+  .qdest > span:not(.qjump) { min-width:0; overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .qjump { flex:none; margin-left:auto; display:flex; flex-direction:column-reverse; justify-content:flex-end; align-items:flex-end; white-space:nowrap; }
+  .qjump > [hidden] { display:none; } .qjump .detour { font-size:14px; letter-spacing:.1em; color:var(--amber); }
+  .qjump .need { display:flex; align-items:center; gap:4px; } .qjump .need .num { font-size:22px; line-height:26px; }
   /* quantum travel: ETA and distance left over one thick bar (the bar is the progress, no % text) */
   .qtrav { display:flex; flex-direction:column; gap:8px; }
   .qtrav .kv { display:flex; align-items:baseline; gap:12px; }
@@ -296,6 +304,8 @@
          background:linear-gradient(165deg, #20272B, #0D1113 60%, #14191C); box-shadow:inset 0 0 0 1px #000, inset 0 2px 5px #000C, 0 0 0 2px #0A0C0E, 0 0 0 3px #4C555B, 0 2px 4px 3px #0008; }
   .ann .lamp.rd { --c:#FF3B30; --h:#FFD9CF; } .ann .lamp.gn { --c:#3BE07F; --h:#D9FFE8; }
   .mh > .ann { display:flex; gap:6px; margin:0 3px 0 auto; } .mh .lamp { flex-direction:row; gap:6px; min-width:92px; height:30px; padding:0 8px; }
+  .mh > .ann.tight { gap:5px; } .mh > .ann.tight .lamp { min-width:0; padding:0 6px; letter-spacing:.04em; }   /* two or three lamps beside the panel's title */
+  .mh.fdmh { gap:6px; } .mh.fdmh > .ann { gap:4px; margin-right:0; } .mh.fdmh > .ann .lamp { padding:0 3px; }      /* "STATION APPROACH" and two lamps */
   .ann .lamp b { font-weight:700; transition:color .3s; } .ann .lamp i { color:#66727A; }
   .ann .lamp::before, .ann .lamp::after { content:""; position:absolute; inset:1px; border-radius:4px; pointer-events:none; }
   .ann .lamp::before { z-index:-1; opacity:0; transition:opacity .35s ease-out; background:radial-gradient(ellipse 78% 72% at 50% 48%, color-mix(in srgb, var(--c) 58%, #000), color-mix(in srgb, var(--c) 23%, #000) 105%);
@@ -307,6 +317,7 @@
   .diallamp { fill:#2B343A; transition:fill .35s ease-out; }
   .diallamp.on, #stage.lamps .diallamp { fill:#7DFFB2; transition-duration:.08s; filter:drop-shadow(0 0 1.5px #3BE07F66); }
   .ann .lamp.flash { animation:none; } .ann .lamp.flash::before { animation:bulb 1s infinite; } .ann .lamp.flash b { animation:legend 1s infinite; }
+  .ann .lamp.flash.fast::before, .ann .lamp.flash.fast b { animation-duration:.34s; }      /* about 3 blinks a second, and no more */
   @keyframes bulb { 0%, 50% { opacity:1; } 68%, 92% { opacity:0; } 100% { opacity:1; } }
   @keyframes legend { 68%, 92% { color:#66727A; text-shadow:none; } }
 
@@ -371,17 +382,21 @@
   .valert { flex:none; display:flex; align-items:center; gap:12px; min-height:48px; padding:6px 14px; border-radius:6px; font-size:20px; font-weight:600; letter-spacing:.12em;
             color:#FFC870; background:#FFB23F1F; box-shadow:inset 0 0 0 1px var(--amber); }
   .valert.crit { color:#FFB0B0; background:#FF4D4D1F; box-shadow:inset 0 0 0 1px var(--red); animation:edge 1s steps(1) infinite; }
+  .armrow { display:flex; gap:8px; } .armrow > .lamp:first-child { flex:1; } .footcol .armrow > .monlamp { padding-inline:12px; font-size:18px; }
   .valert.notice { margin-top:auto; letter-spacing:.04em; } .valert.notice b { display:block; letter-spacing:.12em; } .valert.notice span { font-size:18px; color:#E6D3D3; }
   .valert[hidden], .shipin[hidden] { display:none; }
   .shipin { margin-top:auto; display:flex; flex-direction:column; gap:8px; padding:8px 14px; border:1px solid var(--line, #2F7387); border-radius:6px; }
   .shipin b { font-size:22px; letter-spacing:.12em; color:#E6FBFF; } .shipin.ready b { color:var(--green); } .notice:not([hidden]) + .shipin { margin-top:8px; }
   .footcol { width:420px; } .footcol .kv.vrow { min-height:38px; } .footcol .airlamp { min-height:44px; height:44px; padding-block:0; }
-  .footenv .kv.vrow { min-height:54px; } .footcol .kv.vrow > .num { font-size:26px; }
+  .footenv .kv.vrow { min-height:52px; } .footcol .kv.vrow > .num { font-size:26px; }
   .ends { display:flex; justify-content:space-between; padding:3px 0 5px; border-top:1px solid #16394A; } .ends > span { display:flex; align-items:baseline; gap:7px; }
   .ends .num { font-size:22px; line-height:26px; } .ends .lbl { font-size:14px; letter-spacing:.08em; }
   .earn { display:flex; flex-direction:column; gap:3px; padding-top:5px; border-top:1px solid #16394A; }
   .earn > div { display:grid; grid-template-columns:1fr auto 130px; gap:12px; align-items:baseline; } .earn .lbl { font-size:16px; } .earn .cnt { font-size:16px; color:var(--dim); } .earn .num { font-size:22px; line-height:26px; text-align:right; }
-  .shipin .skews { display:flex; } .shipin .skews i { flex:1; }
+  .shipin .skews { display:flex; } .shipin .skews i { flex:1; } .shipin.claim .skews { visibility:hidden; }
+  .ends.spend { border-bottom:0; padding-bottom:0; }
+  /* EARNINGS holds the session line too: tighter rows in the column, so that three mission types still fit */
+  .footcol .scr { gap:7px; } .footcol .armrow > .lamp.airlamp { min-height:44px; height:44px; } .footcol .kv.vrow { min-height:32px; } .footcol .ends { padding:1px 0 3px; } .footcol .ends.spend { padding:3px 0 0; }
   @keyframes edge { 50% { box-shadow:inset 0 0 0 1px #3A0E10; } }
   .hero { flex:1; min-height:0; display:flex; justify-content:space-around; align-items:center; }
   .hero > div { display:flex; flex-direction:column; align-items:center; gap:2px; }
@@ -769,8 +784,9 @@
   #stage.lamps .ann .lamp::before { opacity:1; transition-duration:.08s; animation:none; }
   #stage.lamps .ann .lamp b { color:#FFF8E8; text-shadow:0 0 4px var(--h), 0 0 10px var(--c), 0 1px 1px #0008; animation:none; }
   #stage.lamps .leds i { background:var(--green); box-shadow:0 0 10px var(--green); animation:none; }
-  #stage.lamps .lamp.airlamp { background:#3BE07F24; color:#8CF2B6; box-shadow:inset 0 0 0 1px var(--green); }
-  @media (prefers-reduced-motion:reduce) { .pullup, .boot > * > *, .crt > .scr > *, .minilcd .run, .flash, .ldbot .lamp, .ann .lamp.flash::before, .ann .lamp.flash b, .leds i, .valert.crit { animation:none !important; } }
+  #stage.lamps .lamp.airlamp.monlamp { background:#FFB23F29; color:#FFC870; box-shadow:inset 0 0 0 1px var(--amber); }
+  #stage.lamps .lamp.airlamp:not(.monlamp) { background:#3BE07F24; color:#8CF2B6; box-shadow:inset 0 0 0 1px var(--green); }
+  @media (prefers-reduced-motion:reduce) { .pullup, .boot > * > *, .crt > .scr > *, .minilcd .run, .flash, .dial .need.waiting, .ldbot .lamp, .ann .lamp.flash::before, .ann .lamp.flash b, .leds i, .valert.crit { animation:none !important; } }
 </style>
 </head>
 <body>
@@ -1071,11 +1087,11 @@ function gauge(parent, size, valSize, label, lampWord) {          // lampWord: a
     set(...reading) { now = reading; if (!selfTest.on) g.draw(...reading); },
     lamp(on) { bulb.classList.toggle("on", on); },
     sweep(ms) { const [x, color, na] = now; g.draw(testLevel(ms, na || x == null ? 0 : x), color); },
-    draw(ratio, color, na, need) {
+    draw(ratio, color, na, need, waiting) {              // waiting: the hatched part blinks
       const x = ratio == null || na ? null : Math.max(0, Math.min(1, ratio)), col = x == null ? COL.mute : color, leg = x != null && need > 0;
       const split = leg ? Math.max(0, x - need) : x;
       lit.setAttribute("d", split ? arcD(c, rt, DIAL_FROM, deg(split)) : ""); lit.setAttribute("stroke", col); glow(lit, col + "99");
-      zone.setAttribute("d", leg ? arcD(c, rt, deg(split), deg(x)) : ""); zone.setAttribute("stroke", `url(#${id}-${leg && need > x ? "short" : "leg"})`);
+      zone.setAttribute("d", leg ? arcD(c, rt, deg(split), deg(x)) : ""); zone.setAttribute("stroke", `url(#${id}-${leg && need > x ? "short" : "leg"})`); zone.classList.toggle("waiting", !!leg && !!waiting);
       sep.setAttribute("d", leg && split > 0 && split < x ? `M${pt(c, rt - w / 2, deg(split)).join(" ")}L${pt(c, rt + w / 2, deg(split)).join(" ")}` : "");
       value.textContent = na ? "n/a" : x == null ? "—" : String(Math.round(x * 100)); unit.style.display = x == null ? "none" : "";
       text.setAttribute("fill", col);
@@ -1132,6 +1148,11 @@ function routeLeftGm() {
     ? stops.find(x => sameName(x.place, q.destination)) : null;
   if (next) next.legGm = q.remaining_distance_m / 1e9;
   return stops.every(x => x.legGm != null) ? stops.reduce((a, x) => a + x.legGm, 0) : null;
+}
+// Share of the tank the jump selected in the game will burn, until it starts; null when none is, or not known yet.
+function selectedNeed() {
+  const q = snap.quantum || {};
+  return live() && q.status === "live" && q.state !== "TRAVELING" && num(q.fuel_need) ? q.fuel_need : null;
 }
 // Share of the tank the next leg burns: the jump under way, else the leg into the first pending stop that is
 // not where the player already is. No rate yet or no distance: null.
@@ -1671,7 +1692,8 @@ function paintBubble(faces) {
 const R = {};
 (function buildRail() {
   R.ship = el("h1"); R.state = el("span", "pill state");
-  R.crumbs = el("div", "crumbs"); R.link = el("div", "ann lamp-link"); R.live = el("div", "lamp"); R.live.append(el("b", null, "LIVE")); R.link.append(R.live); R.link.setAttribute("role", "status");
+  R.crumbs = el("div", "crumbs"); R.link = el("div", "ann lamp-link"); R.live = el("div", "lamp"); R.live.append(el("b", null, "LIVE")); R.live.setAttribute("role", "status");
+  R.server = el("div", "lamp"); R.server.append(el("b", null, "SERVER")); R.server.setAttribute("role", "img"); R.link.append(R.server, R.live);
   $("rail").querySelector(".scr").append(R.ship, R.state, el("span", "div"), R.crumbs); $("rail").lastElementChild.append(R.link);
 })();
 function paintRail(v, ship, link, linkTitle) {       // link: live, wait or lost
@@ -1689,11 +1711,17 @@ function paintRail(v, ship, link, linkTitle) {       // link: live, wait or lost
   const here = snap.location_services;
   if (ok && here && loc.includes(here.place)) nodes.push(serviceIcons({ services: { flight: here.flight, hangar: here.hangar_cargo, external: here.external_cargo } }));
   if (ship) {                                        // on foot both are in JURISDICTION
-    if (v.jurisdiction) nodes.push(sep("·"), el("span", null, v.jurisdiction));
+    if (v.jurisdiction) nodes.push(sep("·"), el("span", "jur", v.jurisdiction));
+    if (ok && (snap.notices || {}).monitored) nodes.push(sep("·"), el("span", "mon", "MONITORED"));
     if (v.armistice_zone) nodes.push(sep("·"), el("span", "arm", "ARMISTICE"));
   }
   swap(R.crumbs, ...nodes);
-  R.live.className = "lamp " + { live: "gn", wait: "am flash", lost: "rd" }[link]; R.link.title = ok ? "Live" : linkTitle; R.link.setAttribute("aria-label", "Telemetry: " + (ok ? "live" : linkTitle.toLowerCase()));
+  // short of room: the place the player is at, in full, rather than a few letters of each place above it
+  R.crumbs.classList.remove("short");
+  if ([...R.crumbs.querySelectorAll(".up")].some(n => n.scrollWidth > n.clientWidth + 1)) R.crumbs.classList.add("short");
+  R.live.className = "lamp " + { live: "gn", wait: "am flash", lost: "rd" }[link]; R.live.title = ok ? "Live" : linkTitle; R.live.setAttribute("aria-label", "Telemetry: " + (ok ? "live" : linkTitle.toLowerCase()));
+  const srv = ok ? snap.server_health : null, lag = { slow: "am", bad: "rd" }[srv];        // server frame rate (snap.server_health)
+  R.server.className = "lamp" + (lag ? " " + lag : ""); R.server.setAttribute("aria-label", "Server: " + (lag ? srv : srv === "ok" ? "normal" : "unknown"));
 }
 
 /* ---------- SHIP view ---------- */
@@ -1752,7 +1780,8 @@ const S = {};
 
   // MFD-03 FLIGHT DATA
   const m4 = mfd(root, "330px", "FLIGHT DATA", "screen"); S.m4 = m4;
-  const atmo = el("div", "ann"); S.atmo = el("div", "lamp"); S.atmo.append(el("b", null, "ATMO")); S.atmo.setAttribute("role", "img"); atmo.append(S.atmo); m4.head.append(atmo);
+  const atmo = el("div", "ann tight"); S.atmo = el("div", "lamp"); S.atmo.append(el("b", null, "ATMO")); S.atmo.setAttribute("role", "img");
+  S.vtol = el("div", "lamp"); S.vtol.append(el("b", null, "VTOL")); S.vtol.setAttribute("role", "img"); atmo.append(S.atmo, S.vtol); m4.head.classList.add("fdmh"); m4.head.append(atmo);
   S.jur = el("div", "jurnote"); S.jur.setAttribute("role", "status"); S.jur.hidden = true;
   const air = el("div", "fdview"); S.fdAir = air;
   const tile = (parent, label, w, h, color) => { const t = el("div", "tile"), v = el("span", "num"); t.append(el("span", "lbl", label), v); parent.append(t); return { v, trend: spark(t, w, h, color) }; };
@@ -1772,10 +1801,11 @@ const S = {};
   S.q = mkQuantum(col4);
   S.q.sec.style.flex = "1";
   const m5 = mfd(col4, "", "ALARMS"); m5.sec.style.flex = "none";
-  const doorBox = el("div", "ann"); S.doors = el("div", "lamp"); S.doorsText = el("i");
+  const doorBox = el("div", "ann tight"); S.doors = el("div", "lamp"); S.doorsText = el("i");
   S.doors.append(el("b", null, "DOORS"), S.doorsText); S.doors.setAttribute("role", "img");
   S.impound = el("div", "lamp"); S.impound.append(el("b", null, "IMPOUND")); S.impound.setAttribute("role", "img");
-  doorBox.append(S.impound, S.doors); m5.head.append(doorBox);
+  S.gsafe = el("div", "lamp"); S.gsafe.append(el("b", null, "G-SAFE")); S.gsafe.setAttribute("role", "img");     // ours, not one of the game's annunciators
+  doorBox.append(S.gsafe, S.impound, S.doors); m5.head.append(doorBox);
   S.ann = el("div", "grid ann");
   S.annNodes = ANN.map(([, l]) => { const d = el("div", "lamp"), t = el("i"); d.append(el("b", null, l), t); d.setAttribute("role", "img"); S.ann.append(d); return [d, t]; });
   m5.body.append(S.ann);
@@ -1913,13 +1943,30 @@ function fmtDur(s) {                            // mm:ss under an hour, then h:m
 const JUR_MS = 8000, jur = { last: null, until: 0, timer: 0 };
 function paintSky(landed) {
   const v = vals(), air = v.in_atmosphere, now = v.jurisdiction || null;
-  S.atmo.parentNode.hidden = landed || isNA("in_atmosphere");
+  S.atmo.hidden = landed || isNA("in_atmosphere");
+  const vt = live() && !isNA("vtol") ? v.vtol : null;
+  S.vtol.className = "lamp" + (vt === "DEPLOYED" ? " gn" : vt === "DEPLOYING" || vt === "RETRACTING" ? " am" : "");
+  S.vtol.setAttribute("aria-label", "VTOL: " + (vt ? String(vt).toLowerCase() : "unknown"));
   S.atmo.className = "lamp" + (air === true ? " gn" : ""); S.atmo.setAttribute("aria-label", "Atmosphere: " + (air === true ? "in the air of a planet" : air === false ? "no" : "unknown"));
   if (now && now !== jur.last) {
-    if (jur.last && !landed) { jur.until = Date.now() + JUR_MS; clearTimeout(jur.timer); jur.timer = setTimeout(render, JUR_MS + 50); S.jur.replaceChildren(el("span", null, "ENTERING"), el("b", null, now)); }
+    if (jur.last && !landed) { jur.until = Date.now() + JUR_MS; clearTimeout(jur.timer); jur.timer = setTimeout(render, JUR_MS + 50); }
     jur.last = now;
   }
-  S.jur.hidden = landed || Date.now() >= jur.until;
+  paintNote(landed);
+}
+// The note laid over FLIGHT DATA: the hangar queue (snap.notices.queue) in every page of the screen, else
+// the jurisdiction just entered, over the speed curve.
+function paintNote(landed) {
+  const q = live() ? (snap.notices || {}).queue : null, queued = !!q && num(q.place);
+  const entering = !landed && Date.now() < jur.until;
+  const words = queued ? ["HANGAR QUEUE", `${q.place}${num(q.wait_s) ? ` · max ${Math.floor(q.wait_s / 60)}:${String(Math.round(q.wait_s % 60)).padStart(2, "0")}` : ""}`]
+    : entering ? ["ENTERING", jur.last] : null;
+  // never in front of the pull-up alarm
+  S.jur.hidden = !words || !S.fdLanding.hidden && !!(snap.landing || {}).pull_up;
+  if (!words) return;
+  const host = !S.fdGround.hidden ? S.fd.done.w.parentNode : !S.fdLanding.hidden ? S.ld.svg.parentNode : S.flight.speed.v.parentNode;
+  if (S.jur.parentNode !== host) { host.style.position = "relative"; host.append(S.jur); }
+  if (S.jur.dataset.sig !== words.join("|")) { S.jur.dataset.sig = words.join("|"); S.jur.replaceChildren(el("span", null, words[0]), el("b", null, words[1])); }
 }
 function paintGround() {
   const on = isLanded();
@@ -2035,7 +2082,9 @@ function semLeds() {
 }
 function mkQuantum(parent) {                        // QT fuel is not here: it is the QUANTUM gauge in module 1
   const m = mfd(parent, "", "QUANTUM TRAVEL", "screen v qt"), pill = el("span", "pill"); m.head.append(pill);
-  const dest = el("div", "qdest"), dv = el("span"); dest.append(qtIco(24), dv); dest.title = "Destination";
+  const dest = el("div", "qdest"), dv = el("span"), jump = el("span", "qjump"), detour = el("span", "detour", "DETOUR"), need = el("span", "need"), needV = el("span", "num");
+  const drop = glyph("fuel", "M12 3s6.5 7.2 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10.2 12 3 12 3Z"); need.append(drop, needV); need.setAttribute("role", "img");
+  detour.hidden = need.hidden = true; jump.append(detour, need); dest.append(qtIco(24), dv, jump); dest.title = "Destination";
   const st = el("div", "qtrav"), row = el("div", "kv"), eta = el("span", "num eta"), dist = el("span", "num left");
   const tb = el("div", "qbar"), pc = el("div"); tb.append(pc); tb.setAttribute("role", "progressbar"); tb.setAttribute("aria-label", "Quantum travel");
   row.append(el("span", "lbl", "ETA"), eta, dist); st.append(row, tb);
@@ -2047,7 +2096,7 @@ function mkQuantum(parent) {                        // QT fuel is not here: it i
   const guard = el("div", "qguard"); guard.append(el("i", "tape"), el("i", "screws"), engage);
   const maint = el("div", "maint");
   m.body.append(dest, st, bars, unl, maint); m.sec.append(guard);              // the key is hardware: under the screen, not on it
-  return { sec: m.sec, title: m.title, maint, pill, dv, eta, dist, pc, tb, spool, cal, unl, engage, guard };
+  return { sec: m.sec, title: m.title, maint, pill, dv, detour, need, needV, eta, dist, pc, tb, spool, cal, unl, engage, guard };
 }
 
 /* ---------- ON FOOT view ---------- */
@@ -2091,7 +2140,8 @@ const F = {};
 
   const col3 = el("div", "col footcol"); root.append(col3);
   const m3 = mfd(col3, "", "JURISDICTION", "screen"); F.m3 = m3; m3.sec.style.flex = "none";
-  F.arm = el("div", "lamp airlamp"); m3.body.append(F.arm);
+  F.arm = el("div", "lamp airlamp"); F.mon = el("div", "lamp airlamp monlamp", "MONITORED"); F.mon.setAttribute("role", "img");
+  const armrow = el("div", "armrow"); armrow.append(F.arm, F.mon); m3.body.append(armrow);
   const jrow = l => { const v = kv(m3.body, l); v.parentNode.classList.add("vrow"); return v; };
   F.jur = jrow("AUTHORITY");
   const cr = jrow("CRIMESTAT"), crime = el("span", "crime"), sk = el("span", "skews"); F.crime = el("span", "num");
@@ -2106,9 +2156,13 @@ const F = {};
   for (const [k, name] of [["complete", "COMPLETED"], ["failed", "FAILED"], ["abandoned", "ABANDONED"]]) {
     const box = el("span"); F.ends[k] = el("b", "num"); box.append(F.ends[k], el("span", "lbl", name)); ends.append(box); }
   F.earnRows = el("div", "earn"); me.body.append(F.earnRows);
+  // the rest of this game session (snap.session): money gone, deaths, blueprints received (names in the title)
+  const spend = el("div", "ends spend"), count = (name, box = el("span")) => { const b = el("b", "num"); box.append(b, el("span", "lbl", name)); spend.append(box); return b; };
+  const sp = el("span"); F.spent = el("b", "num"); sp.append(el("span", "lbl", "SPENT"), F.spent); spend.append(sp);
+  F.deaths = count("DEATHS"); F.prints = count("BLUEPRINTS"); me.body.append(spend);
   // what Game.log announces (snap.notices): why the ship is gone, and the one on its way to the hangar
   F.imp = el("div", "valert crit notice"); F.imp.setAttribute("role", "alert"); F.imp.hidden = true;
-  F.impWhy = el("span"); const iw = el("div"); iw.append(el("b", null, "SHIP IMPOUNDED"), F.impWhy); F.imp.append(warnIco(), iw);
+  F.impWhy = el("span"); const iw = el("div"); F.impWhat = el("b", null, "SHIP IMPOUNDED"); iw.append(F.impWhat, F.impWhy); F.imp.append(warnIco(), iw);
   F.ship = el("div", "shipin"); F.ship.setAttribute("role", "status"); F.ship.hidden = true;
   F.shipText = el("b"); F.shipBar = el("span", "skews"); F.shipBar.setAttribute("aria-hidden", "true"); for (let i = 0; i < 6; i++) F.shipBar.append(el("i"));
   F.ship.append(F.shipText, F.shipBar); m2.body.append(F.imp, F.ship);
@@ -3393,6 +3447,7 @@ function render() {
   if (!$("banner").hidden) swap($("banner"), bt, ...(bs ? [el("small", null, bs)] : []));
   $("view-ship").hidden = view !== "ship"; $("view-foot").hidden = view !== "on_foot";
   paintRail(v, view === "ship", message || link === "auth_required" ? "wait" : ok ? "live" : "lost", message ? BANNERS.waiting[0] : bt);
+  paintGsafe();       // in both views: its hold is timed
   if (view === "ship") renderShip(v, a, q, ok); else renderFoot(v);
   if (!tradeAvailable()) { tradeOpen = false; tradeRow = null; tradeTab = null; loopPreview = null; loopFocus = null; cargoEdit = null; }   // taken off: back to what contracts alone show
   const hp = view === "ship" ? S : F, mp = view === "ship" ? S.m5 : F.m4, on = haulActive() || tradeAvailable();
@@ -3463,17 +3518,19 @@ function renderShip(v, a, q, ok) {
   });
   S.shieldCol.classList.toggle("one", count === 1); S.shieldName.textContent = count === 1 ? "SHIELD" : "TOTAL";
   show(S.shieldTotal, "shield_level", pct(v.shield_level), "%"); S.shieldTotal.style.color = count === 1 && num(v.shield_level) || pct(v.shield_level) === 0 ? shade(v.shield_level) : "";
-  const need = nextLegNeed();
+  // the jump selected in the game comes before the next stop of the route, and blinks until it starts
+  const jump = selectedNeed(), need = jump ?? nextLegNeed();
   S.gauges.forEach(g => {
     const x = v[g.k] ?? null, leg = g.k === "quantum_fuel" && num(x) ? need : null;
     const col = leg == null ? g.col : leg > x ? COL.red : x - leg < .1 ? COL.amber : g.col;   // too little for the next leg, or nearly
-    g.g.set(x, col, isNA(g.k), leg);
+    g.g.set(x, col, isNA(g.k), leg, leg != null && jump != null && leg <= x);
   });
   // under the ring: the next leg, only when it cannot be flown (the whole route's need belongs to the maintenance screen)
   // only when the fuel aboard does not cover it, in red
   const short = num(need) && num(v.quantum_fuel) && need > v.quantum_fuel;
-  S.route.show(short ? ["NEXT LEG", Math.round(need * 100) + "%", "· REFUEL"] : null, "NEXT LEG");
-  S.route.box.setAttribute("aria-label", short ? `Next leg needs ${Math.round(need * 100)}%, refuel` : "Next leg display off");
+  const legName = jump != null ? "THIS JUMP" : "NEXT LEG";
+  S.route.show(short ? [legName, Math.round(need * 100) + "%", "· REFUEL"] : null, "NEXT LEG");
+  S.route.box.setAttribute("aria-label", short ? `${jump != null ? "This jump" : "Next leg"} needs ${Math.round(need * 100)}%, refuel` : "Next leg display off");
 
   POWER.forEach(([l, key, action], i) => {
     const b = S.powerBtns[i], on = v[key], na = isNA(key), state = na || on == null ? "" : on ? "on" : "offl", text = na ? "n/a" : on == null ? "—" : on ? "ON" : "OFF";
@@ -3513,8 +3570,11 @@ else {
   ANN.forEach(([k, name], i) => {
     const [d, t] = S.annNodes[i], s = (v.annunciators || {})[k], unsup = (a.annunciators || {})[k] === "unsupported";
     const major = s && s.startsWith("MAJOR") || ((snap.cockpit || {}).critical || []).includes(k), minor = s && s.startsWith("MINOR"), off = s === "OFF";
-    d.className = "lamp" + (unsup || s == null || off ? "" : major ? " rd" : minor ? " am" : "");   // nominal stays dark, like a real caution panel
-    d.classList.toggle("flash", !!s && s.endsWith("FLASHING"));
+    const lit = unsup || s == null || off ? "" : major ? " rd" : minor ? " am" : "";   // nominal stays dark, like a real caution panel
+    // MISL blinks at any warning level of the game, and fast at its highest; the others only when the game says flashing
+    const warned = k === "misl" && !unsup && !!s && /^(MINOR|MAJOR)/.test(s);
+    const cls = "lamp" + lit + (warned || !!s && s.endsWith("FLASHING") ? " flash" : "") + (warned && s === "MAJOR_FLASHING" ? " fast" : "");
+    if (d.className !== cls) d.className = cls;      // untouched, so that the blink does not start again
     const word = unsup ? "n/a" : s == null ? "—" : off ? "OFF" : major ? "CRITICAL" : minor ? "MINOR" : "NOMINAL";
     t.textContent = unsup || s == null ? word : "";          // the lamp says the rest: dark, amber (minor) or red (major)
     d.setAttribute("aria-label", `${name} ${word}`);
@@ -3530,12 +3590,40 @@ else {
   paintHold(S.hold);
   paintMission(S.mission);
 }
+// G-Safe lamp (ALARMS). Amber: off in normal flight; the game turns it off by itself when landed, boosting or in quantum.
+// Red, blinking fast: off under high G, boosting included. The two levels and the hold were chosen from recordings:
+// they are not the pilot's real limit, which the game does not send.
+const GHIGH_ON = 6, GHIGH_OFF = 5, GHIGH_HOLD_MS = 500;      // g to light, g to go out below, time at GHIGH_ON before it lights (bumps spike one frame)
+const gHigh = { since: null, on: false, timer: 0 };
+function paintGsafe() {
+  const v = vals(), q = snap.quantum || {}, g = live() && !isNA("ifcs_g_safe") ? v.ifcs_g_safe : null;
+  const jumping = q.status === "live" && (q.state === "ALIGNING" || q.state === "TRAVELING"), flying = v.is_landed === false && !isLanded() && !jumping;
+  const load = !isNA("g_meter") && v.g_meter && num(v.g_meter.current) ? Math.abs(v.g_meter.current) : null;
+  clearTimeout(gHigh.timer);
+  if (!g || g.active !== false || !flying || load == null || load < GHIGH_OFF) { gHigh.since = null; gHigh.on = false; }
+  else if (!gHigh.on) {
+    if (load < GHIGH_ON) gHigh.since = null;
+    else {
+      gHigh.since ??= performance.now();
+      const left = GHIGH_HOLD_MS - (performance.now() - gHigh.since);
+      if (left <= 0) gHigh.on = true; else gHigh.timer = setTimeout(paintGsafe, left + 5);      // lights even if no new snapshot arrives
+    }
+  }
+  const off = !!g && g.enabled === true && g.active === false && flying && v.boost_engaged !== true;
+  S.gsafe.className = "lamp" + (gHigh.on ? " rd flash fast" : off ? " am" : "");
+  S.gsafe.setAttribute("aria-label", gHigh.on ? "G-Safe off, high G" : "G-Safe: " + (off ? "off" : g ? "no warning" : "unknown"));
+}
 function paintNotices() {
   const n = live() && snap.notices || {}, ship = n.ship, ready = !!ship && ship.state === "ready";
-  F.imp.hidden = !n.impounded; F.impWhy.textContent = n.impounded || "";
-  F.ship.hidden = !ship; if (!ship) return;
-  F.ship.classList.toggle("ready", ready); F.shipText.textContent = ready ? "SHIP READY" : "SHIP ARRIVING";
-  [...F.shipBar.children].forEach((b, i) => { b.style.background = i < ship.stage ? ready ? COL.green : COL.cyan : ""; });
+  const gone = n.destroyed || n.impounded, title = n.destroyed ? "SHIP DESTROYED" : "SHIP IMPOUNDED";      // destroyed wins
+  if (F.impWhat.textContent !== title) F.impWhat.textContent = title;
+  F.imp.hidden = !gone; F.impWhy.textContent = gone || "";
+  // the insurance claim takes the line of the ship on its way, which wins; the log gives no time for it
+  const claim = !ship && { sent: "CLAIM SENT", accepted: "CLAIM ACCEPTED" }[n.claim];
+  F.ship.hidden = !ship && !claim; F.ship.classList.toggle("claim", !!claim); F.ship.classList.toggle("ready", ready);
+  if (F.ship.hidden) return;
+  F.shipText.textContent = claim || (ready ? "SHIP READY" : "SHIP ARRIVING");
+  [...F.shipBar.children].forEach((b, i) => { b.style.background = ship && i < ship.stage ? ready ? COL.green : COL.cyan : ""; });
 }
 const EARN_ROWS = 3, ENDS = { complete: "var(--green)", failed: "var(--red)", abandoned: "var(--amber)" };
 function paintEarnings() {
@@ -3547,6 +3635,11 @@ function paintEarnings() {
   F.earned.textContent = !log ? "—" : all.count ? sum(all) : "0"; F.earned.style.color = all.earned_auec ? "var(--green)" : "";
   for (const k in ENDS) { const n = log ? (e.outcomes || {})[k] : null; F.ends[k].textContent = n ?? "—"; F.ends[k].style.color = n ? ENDS[k] : "var(--dim)"; }
   const rows = types.length <= EARN_ROWS ? types : [...types.slice(0, EARN_ROWS - 1), types.slice(EARN_ROWS - 1).reduce(add, none)];
+  const s = snap.session || {}, prints = arr(s.blueprints);
+  F.spent.textContent = num(s.spent_auec) ? s.spent_auec.toLocaleString("en-US") : "—"; F.spent.style.color = s.spent_auec ? "" : "var(--dim)";
+  F.deaths.textContent = num(s.deaths) ? s.deaths : "—"; F.deaths.style.color = s.deaths ? "var(--red)" : "var(--dim)";
+  F.prints.textContent = snap.session ? prints.length : "—"; F.prints.style.color = prints.length ? "var(--cyan)" : "var(--dim)";
+  F.prints.parentNode.title = prints.join("\n");
   F.earnRows.replaceChildren(...rows.map(t => {
     const row = el("div"); row.append(el("span", "lbl", t.type.toUpperCase()), el("span", "cnt", "×" + t.count), el("span", "num", sum(t))); return row; }));
 }
@@ -3561,6 +3654,9 @@ function renderFoot(v) {
   const arm = v.armistice_zone, armNA = isNA("armistice_zone");
   F.arm.textContent = armNA ? "ARMISTICE n/a" : arm == null ? "ARMISTICE —" : arm ? "ARMISTICE" : "NO ARMISTICE";
   F.arm.className = "lamp airlamp" + (arm && !armNA ? " gn" : "");
+  const monitored = live() && !!(snap.notices || {}).monitored;
+  F.mon.className = "lamp airlamp monlamp" + (monitored ? " am" : "");
+  F.mon.setAttribute("aria-label", monitored ? "Monitored space" : "Monitored space: not reported");
   show(F.jur, "jurisdiction", v.jurisdiction);
   const cs = v.crime_stat;
   show(F.crime, "crime_stat", cs == null ? null : cs === 0 ? "CLEAN" : String(cs));
@@ -3624,6 +3720,9 @@ function renderQuantum(q, ok) {
   Q.pill.textContent = q.status === "unsupported" ? "n/a" : locked ? "LOCK" : aligning ? states.ALIGNING : st === "IDLE" && q.target_set ? "TARGET SET" : states[st] || "—";
   Q.pill.style.color = locked || st === "TRAVELING" ? COL.green : aligning ? COL.amber : "var(--dim)";
   Q.pill.classList.toggle("flash", locked || aligning);
+  // Game.log says why the jump cannot happen: it takes over the pill, but never a jump under way
+  const blocked = ok && st !== "TRAVELING" && { obstructed: "OBSTRUCTED", failed: "JUMP FAILED" }[q.blocked];
+  if (blocked) { Q.pill.textContent = blocked; Q.pill.style.color = COL.red; Q.pill.classList.remove("flash"); }
   const get = k => ok ? q[k] : null;
   const set = (node, k, text) => { node.classList.toggle("na", na(k)); node.textContent = na(k) ? "n/a" : text == null ? "—" : text; };
   const bar = (b, k, x) => { set(b.v, k, x == null ? null : x + "%"); b.f.style.width = (x ?? 0) + "%"; };
@@ -3634,6 +3733,16 @@ function renderQuantum(q, ok) {
   const base = get("surface") && !get("target") ? "Surface base" : null, there = get("destination");
   const aimed = there ? there + (base ? " · " + base.toLowerCase() : "") : get("target_set") && (get("target") || base);
   if (aimed) { Q.dv.classList.remove("na"); Q.dv.textContent = aimed; } else set(Q.dv, "destination", null);
+  Q.dv.title = aimed || "";
+  Q.detour.hidden = !get("detour");
+  Q.dv.parentNode.classList.toggle("long", Q.dv.textContent.length > 34);
+  // the share of the tank the selected jump will burn, before it starts
+  const burn = selectedNeed(), tank = vals().quantum_fuel;
+  Q.need.hidden = !num(burn) || num(tank) && burn > tank;      // more than aboard: the red display under the gauge says it
+  if (num(burn)) {
+    Q.needV.textContent = burn < .005 ? "<1 %" : `−${Math.round(burn * 100)} %`;
+    Q.need.setAttribute("aria-label", `Jump needs ${Math.round(burn * 100)}% of the tank`);
+  }
   const p = get("progress_percent");
   // before the jump: the time it will take, learned from earlier ones (scfm/jump_eta.py). It does not count down
   const soon = locked && q.jump_time;

@@ -27,6 +27,7 @@ _COST = re.compile(r"Successfully calculated route to \d+ fuel estimate (\d+(?:\
 _POINT = re.compile(r"has selected point (\d+)")
 _START = re.compile(r"Projected Start Location is (.+?) for route to destination")
 _SURFACE = "Adding surface location"
+_AROUND = "<Found Obstruction while Routing - Routing Around>"
 _PLACE = re.compile(r"<InitializeSlotMetadata_Success> .*?\[[^\]]*? \((.+?)\)\]\[(\d+)\]")
 _OVER = ("CancelQuantumRoute>", "<Quantum Drive Arrived")
 SAME_COST = .001        # the same trip, 5 h apart: 0.00002
@@ -55,6 +56,7 @@ class JumpEta:
         self._start: str | None = None
         self._chosen = False
         self.surface = False                    # the target is a base on the ground
+        self._around = False                    # the route goes round an obstacle
         self._unnamed: dict | None = None       # the last jump to a base that had no name yet
         self._taught = False
 
@@ -65,7 +67,7 @@ class JumpEta:
         self._names.clear()
 
     def _drop(self) -> None:
-        self._chosen = self.surface = False
+        self._chosen = self.surface = self._around = False
 
     @property
     def target(self) -> tuple[bool, str | None]:
@@ -85,6 +87,7 @@ class JumpEta:
             self._cost, self._asked, self._legs = None, True, 1
             m = _POINT.search(line)
             self._point, self._start, self._chosen, self.surface = m and m.group(1), None, live, False
+            self._around = False
         elif "<InitializeSlotMetadata_Success>" in line:
             if m := _PLACE.search(line):
                 self._names[m.group(2)] = m.group(1)
@@ -93,6 +96,8 @@ class JumpEta:
                     self._unnamed, self._taught = None, True
         elif any(mark in line for mark in _OVER):
             self._drop()
+        elif self._asked and _AROUND in line:
+            self._around = self._chosen
         elif self._asked and (m := _START.search(line)):
             self._start = m.group(1)
         elif self._asked and "CalculateRoute|" in line:
@@ -161,6 +166,15 @@ class JumpEta:
         others = [j for j in ship["jumps"] if abs(j[0] / jump["gm"] - 1) > NEAR / 2]
         ship["jumps"] = [*others, [jump["gm"], jump["s"]]][-KEEP:]
         return True
+
+    @property
+    def detour(self) -> bool:
+        return self._around
+
+    def route_gm(self) -> float | None:
+        """The length of the chosen route, from its fuel cost; None before this ship's first jump."""
+        ship = self._ships.get(self._ship)
+        return self._cost / ship["units"] if self._chosen and self._cost and ship else None
 
     def seconds(self) -> float | None:
         ship = self._ships.get(self._ship)

@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from scfm.cargo import CargoBook, load_book, load_table, save_book
+from scfm.dev.perf import read_game
 from scfm.flight_log import FlightLog
 from scfm.landing import LandingGuide, load_brakes, save_brakes
 from scfm.gamelog import LogTail, Tracker, parse_line
@@ -38,6 +39,9 @@ from scfm.policy.evaluate import PAGES
 from scfm.jump_eta import JumpEta, load_jumps, save_jumps
 from scfm.mission_book import MissionBook, load_missions, save_missions
 from scfm.mission_eta import MissionEta, load_eta, save_eta
+from scfm.qt_blocked import QtBlocked
+from scfm.server_health import ServerHealth
+from scfm.session import Session
 from scfm.qt_fuel import QtFuelMeter, load_rates, save_rates
 from scfm.state import StateStore, translate, translate_cockpit
 from scfm.state.cockpit import ContractDetails
@@ -189,6 +193,15 @@ def device_keys(devices: list[ScannedDevice]) -> list[str]:
 DESTINATION_KEEP_S = 15 * 60
 
 
+@contextlib.contextmanager
+def _spare_leds(what: str):
+    """An extra that fails must not cost the LEDs."""
+    try:
+        yield
+    except Exception:  # noqa: BLE001
+        log.exception("%s failed", what)
+
+
 def find_game_log(exe) -> Path | None:
     """<channel root>/Game.log, the name matched case-insensitively. Blocking."""
     root = channel_root(Path(exe))
@@ -256,6 +269,11 @@ class Core:
         self._air = AirWatch()
         self.notices = Notices()            # WP42: ship delivery, restricted area, impound
         self._notices_published = None
+        self.qt_blocked = QtBlocked()       # WP48: why the jump was refused
+        self.session = Session()            # WP48: deaths, blueprints, aUEC spent
+        self._session_published = None
+        self.server_health = ServerHealth()
+        self._server_health_published: object = _NEVER
         self.cargo_lift = CargoLift()       # WP47: the freight elevator, and the cargo called up with it
         self._loads_path = loads_path
         self._cargo_lift_published = None
@@ -391,12 +409,32 @@ class Core:
                 self.cargo_lift.flying(landed == Known(False), now)
             uec = view.uec_balance
             # published by the refresh below
-            self._tracker.balance(uec.value if isinstance(uec, Known) and self._link == "live" else None, now)
+            balance = uec.value if isinstance(uec, Known) and self._link == "live" else None
+            self._tracker.balance(balance, now)
+            self._follow_session(msg, balance, now)
             self._measure_qt_fuel(state, view)
             self._guide_landing(state, view, now)
             self.refresh()
         except Exception:  # noqa: BLE001
             log.exception("frame handling failed")
+
+    def _follow_session(self, msg, balance: int | None, now: float) -> None:
+        with _spare_leds("the session figures"):
+            self.session.frame(msg, self._unsupported)
+            self.session.balance(balance)
+        with _spare_leds("the server health"):
+            self.server_health.observe(read_game(msg, self._unsupported).get("server_fps"), now)
+
+    def _session_line(self, line: str, live: bool = True) -> None:
+        with _spare_leds("reading a line for the session"):
+            self.session.line(line)
+        with _spare_leds("reading a line for the quantum drive"):
+            if live:
+                self.qt_blocked.line(line, self._clock())
+
+    def _reset_session(self) -> None:
+        self.session.reset()
+        self.qt_blocked.reset()
 
     def _measure_qt_fuel(self, state, view) -> None:
         """Learn fuel per Gm from the raw frame; a new sample is saved off the loop."""
@@ -465,6 +503,9 @@ class Core:
             self.landing.abandon()
             self.flight.unlink()
             self._tracker.balance(None, self._clock())
+            with _spare_leds("the session figures"):
+                self.session.balance(None)
+                self.server_health.reset()
         if state == "live" and previous != "live":
             self._refresh_actions()
         elif state != "live" and self._actions is not None and previous == "live":
@@ -584,6 +625,7 @@ class Core:
         self.jump_eta.line(line)
         self.notices.line(line, self._clock())
         self.cargo_lift.line(line, self._clock())
+        self._session_line(line)
         event = parse_line(line)
         if event is not None:
             self._tracker.apply(event, where=self._live_place(), now=self._clock())
@@ -598,6 +640,8 @@ class Core:
         self.jump_eta.reset()
         self.notices.reset()
         self.cargo_lift.reset()
+        self._reset_session()
+        self.server_health.reset()
         self._last_run = None
         self._dest_name = None
         self.qt_fuel.abandon()
@@ -698,7 +742,11 @@ class Core:
         self._jumped = phase == "TRAVELING" or self._jumped and ready
         quantum["locked"] = phase in ("IDLE", "ALIGNING") and ready and not self._jumped
         quantum["jump_seconds"] = quantum["jump_time"] = quantum["target"] = None
-        quantum["target_set"] = quantum["surface"] = False
+        quantum["target_set"] = quantum["surface"] = quantum["detour"] = False
+        quantum["blocked"] = quantum["fuel_need"] = None
+        with _spare_leds("the refused jump"):
+            self.qt_blocked.observe(phase)
+            quantum["blocked"] = self.qt_blocked.status(self._clock())
         try:
             name = getattr(view, "vehicle_class_name", None)
             learned = self.jump_eta.observe(quantum, name.value if isinstance(name, Known) else None)
@@ -710,6 +758,10 @@ class Core:
             # it calibrates only on a target; IDLE alone does not say that there is none
             quantum["target_set"] = phase in ("IDLE", "ALIGNING") and not self._jumped and (
                 chosen or (quantum["calibration_ratio"] or 0) > 0)
+            quantum["detour"] = self.jump_eta.detour
+            gm, rate = self.jump_eta.route_gm(), quantum["fuel_per_gm"]
+            if gm and rate and (quantum["target_set"] or quantum["locked"]):
+                quantum["fuel_need"] = gm * rate
         except Exception:  # noqa: BLE001 - the estimate must not cost the LEDs
             log.exception("the jump time failed")
             return
@@ -742,6 +794,7 @@ class Core:
             self.notices.reset()
             self.cargo_lift.reset()
             self.cargo_lift.changed = True
+            self._reset_session()
             self._last_run = None
             self._dest_name = None
             if self._log_tail is not None:
@@ -777,6 +830,7 @@ class Core:
             self.jump_eta.reset()
             self.notices.reset()
             self.cargo_lift.new_log()
+            self._reset_session()
             self._last_run = None
             self._recorded_reset()
             self._log_path, self._log_tail = path, LogTail(path)
@@ -797,6 +851,7 @@ class Core:
             self.jump_eta.reset()
             self.notices.reset()
             self.cargo_lift.new_log()
+            self._reset_session()
             self._last_run = None
             self._recorded_reset()
             self._log_caught_up = False
@@ -811,6 +866,7 @@ class Core:
                 self.notices.line(line, self._clock())
             self.jump_eta.line(line, live)
             self.cargo_lift.line(line, self._clock(), live)
+            self._session_line(line, live)
             event = parse_line(line)
             if event is not None:
                 self._tracker.apply(event, where=where, now=self._clock() if live else None)
@@ -845,6 +901,7 @@ class Core:
             self.jump_eta.reset()
             self.notices.reset()
             self.cargo_lift.new_log()
+            self._reset_session()
             self._last_run = None
             self._recorded_reset()
         self._log_status = status
@@ -1007,10 +1064,25 @@ class Core:
         if quantum != self._quantum_published:
             self._quantum_published = quantum
             self.hub.publish(quantum=quantum)
+        with _spare_leds("the notices"):
+            landed, where = getattr(state, "is_landed", None), getattr(view, "jurisdiction", None)
+            self.notices.observe(landed.value if isinstance(landed, Known) else None,
+                                 where.value if isinstance(where, Known) else None,
+                                 quantum["state"] == "TRAVELING", now)
         notices = self.notices.status(now)
         if notices != self._notices_published:
             self._notices_published = notices
             self.hub.publish(notices=notices)
+        with _spare_leds("publishing the session figures"):
+            session = self.session.status()
+            if session != self._session_published:
+                self._session_published = session
+                self.hub.publish(session=session)
+        with _spare_leds("publishing the server health"):
+            health = self.server_health.status(now) if self._link == "live" else None
+            if health != self._server_health_published:
+                self._server_health_published = health
+                self.hub.publish(server_health=health)
         cargo_lift = self.cargo_lift.status(now)
         if cargo_lift != self._cargo_lift_published:
             self._cargo_lift_published = cargo_lift

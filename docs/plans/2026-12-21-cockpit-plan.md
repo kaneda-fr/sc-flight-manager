@@ -967,16 +967,15 @@ until checked against a real Game.log of ours.
 1. **Reliable log reading.** Notifications that span several lines (`parse_line` takes one line at
    a time, so it would miss them). Contracts still active after a game restart: check whether
    `logbackups` can restore them.
-2. **Why it failed.** Quantum: `QT Fuel Shortfall Ignored`, `QT Abort Reason ...`, "destination is
-   obstructed", in QUANTUM DRIVE. Docking refused with its reason, and hangar time out, in FLIGHT
-   DATA.
+2. **Why it failed.** Quantum: obstructed destination and failed preparation: done, WP48. Still to do:
+   `QT Fuel Shortfall Ignored`, docking refused with its reason, and hangar time out, in FLIGHT DATA.
 3. **HAUL.** A key for the loading area (`v_atc_loading_area_request`, only if the game lists it).
    Boxes really on board, by size, from `AddPlayerCommodityItem` (the commodity name is blank).
    Loads called at the freight elevator: done, WP47 (`FillUnstowRequest` has no usable count). Ship destroyed
-   (`Vehicle Destroyed`): cargo lost, route recalculated.
+   (`Vehicle Destroyed`): our ship told apart from others, WP48; cargo lost and route recalculated, not yet.
 4. **Commodity purchases and sales:** done, see the commodity trading plan.
-5. **Later.** Insurance claim progress in MAINTENANCE; injuries, monitored space and crime type on
-   foot; refinery done; mining module and salvage head keys; ping, server FPS and shard; after a
+5. **Later.** Insurance claim progress and monitored space: published, WP48. Injuries and crime type on
+   foot; refinery done; mining module and salvage head keys; ping and shard (server FPS: WP48); after a
    patch, report new actions, unknown telemetry fields and unknown log tags.
 
 To test in game: the guide lists "Engage Quantum Drive (Hold)", while the cockpit sends one tap of
@@ -1355,3 +1354,62 @@ two real Covalex hauls from Levski (6 and 400 SCU); other stations may name thin
   for a contract it knows from the log too, unless two drop-offs fit it (two contracts alike). Before, HAUL stayed at 0.
 - Real hauls did not open HAUL: their `Generic` tag hid that they are cargo. Fixed in the tracker (WP7).
 - CONTRACTS has no spare line and does not show it.
+
+## WP48 — More from Game.log and the telemetry (prototype; user, 2026-12-29)
+
+Published for the cockpit. Measured on the recordings of 2026-12-27 and 28; nothing here is saved.
+
+| Key | Value | From |
+|---|---|---|
+| `quantum.blocked` | null, `obstructed`, `failed` | the "destination is obstructed" notification; `QT Abort Reason Prep Failed` (`scfm/qt_blocked.py`) |
+| `quantum.detour` | bool | `Found Obstruction while Routing - Routing Around`, between a target and its cost |
+| `quantum.fuel_need` | null, share of a full tank | the route's fuel cost / the units per Gm of this ship (WP41) × its fuel per Gm |
+| `notices.queue` | null, `{place, wait_s}` | "Joined hangar queue." and the line after it |
+| `notices.monitored` | bool | "Entered / Exited Monitored Space" |
+| `notices.destroyed` | null, reason | `Vehicle Destroyed`, our ship only |
+| `notices.claim` | null, `sent`, `accepted` | `Claim request sent`, `RmTokenResponseClaim` |
+| `session` | `{deaths, blueprints, spent_auec}` | `scfm/session.py` |
+| `server_health` | null, `ok`, `slow`, `bad` | the server's frame rate (`scfm/server_health.py`) |
+
+- **Refused jump:** 60 s after the last such line, or at once when the drive aligns or travels, a new target is taken,
+  or on reset. A failed preparation under an obstructed destination renews that one.
+- **Fuel need:** only for the selected route while the target is set or locked, and after this ship's first jump. Two
+  real jumps of near the same cost: 89138 units burnt 9.1 % of the tank; 89283 units read 9.9 % (from a full tank).
+  The meter (`scfm/qt_fuel.py`) now keeps a jump whose distance goes missing in the last frames of the arrival.
+- **Queue:** ends with "Hangar Request Completed", on landing, or 30 s after the announced wait (120 s without one).
+- **Monitored:** the exit is often missing, so it also ends when a jump starts, when the telemetry's jurisdiction
+  changes (not within 2 s of the entry, which is told along with a new jurisdiction) and on reset. False means "not
+  known to be monitored".
+- **Destroyed:** other players' ships are logged too. Ours are those whose controls we released, or that we piloted in
+  a fatal collision; in the one real crash the three lines shared a second, so a destruction not matched yet is held
+  2 s. Shown 60 s. Ids in memory only.
+- **Claim:** sent for 30 s at most, accepted for 60 s. The log does not say when the ship will be ready.
+- **Deaths:** `GAME_EVENT_TYPE_ACTOR_DEAD` events, read on every frame (requirement group `EVENTS`; without it they
+  are not counted). **Blueprints:** also from lines written before SCFM started, oldest first. **Spent:** every fall of
+  the wallet between two known balances: purchases, fees, claims, cargo. What moves while the balance is unknown is
+  missed. All three restart with the earnings' session.
+- **Server health:** slow under 6 fps, bad under 3, once that lasted 15 s; ok again after 15 s at 6 or more (on 4.4 h of
+  recordings: 6 changes, against 56 with 5 s). Null without a reading for 5 s (the game's debug display is off) or without a live link. Works with dev mode off.
+- **On the QUANTUM gauge** (user, 2026-12-29): the selected jump's need takes the place of the next leg (WP23) in the
+  hatched slice, which blinks until the jump starts, then stays steady and shrinks. Not enough fuel: no blink, the
+  whole level is striped red and the display under it reads "THIS JUMP n% · REFUEL"; the figure on the QUANTUM TRAVEL
+  screen then goes, as the display gives it.
+- **On the cockpit:** the refusal takes over the QUANTUM TRAVEL pill, never during a jump; the fuel need and DETOUR
+  share the destination line. SERVER is a lamp beside LIVE, VTOL one beside ATMO. The queue is laid over the speed curve,
+  the landing path or the totals once landed, never over PULL UP. MONITORED follows the jurisdiction in the top bar,
+  which keeps only the current place when it is short of room. On foot: SHIP DESTROYED, the claim, MONITORED, and SPENT,
+  DEATHS, BLUEPRINTS under EARNINGS.
+- **G-SAFE, in ALARMS** (user, 2026-12-29): amber when G-Safe is off in flight, not while landed, boosting or in
+  quantum, when the game turns it off itself. Red with a fast blink when it is off and the load stays at 6 g or more
+  for 0.5 s, boosting included; out under 5 g. The game sends neither the pilot's G resistance nor a blackout: 6 g is a
+  choice (4 times, 5 s in all, on the recordings), not the pilot's limit.
+- **MISL** (user, 2026-12-29): amber blink for a minor warning, red for a major one, fast red when the game says major
+  and flashing. The game gives no distance. No missile was ever recorded: how the levels follow its approach is unknown.
+- A failure in any of these is logged and costs neither the LEDs nor the rest. Mock mode shows each state.
+
+**Unverified in the live game:** all of it has only been replayed. The hangar queue was only ever seen at place 1;
+one real death, one destroyed ship of our own, accepted claims only (no refused one); the obstructed and failed
+lines on one client; the jurisdiction rule against a real monitored zone.
+
+Not built: the Hull's arms from the log (only the retract command was ever seen); the time until a claimed ship is
+ready (not in the log); mission boxes (WP45).
