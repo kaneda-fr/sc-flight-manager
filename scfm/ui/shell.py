@@ -79,7 +79,7 @@ class Shell:
             self._window.destroy()
 
     def update_xeneon(self, xeneon_status) -> None:
-        """A Xeneon scan result, from the core thread (supervisor tick or Check now). The
+        """A Xeneon scan result, from the core thread (supervisor tick or Refresh). The
         first time a display shows up after startup, open the cockpit on it; never again
         on its own, so a window the user closed stays closed. UNTESTED (needs pywebview);
         the decision is the tested `scfm.ui.placement.cockpit_to_open`."""

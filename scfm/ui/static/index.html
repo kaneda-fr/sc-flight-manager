@@ -65,8 +65,9 @@
   .line { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:10px; min-height:40px; font-size:14px; } .line label { min-width:76px; } .line input { flex:1; min-width:140px; accent-color:var(--ok); } .line output { min-width:44px; text-align:right; }
   .line :is(select, button) { font:inherit; min-height:32px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 10px; } .line button { cursor:pointer; } .line button:disabled { opacity:.5; cursor:default; }
   #screen-message { font-size:14px; margin:8px 0 0; color:var(--warn); }
-  #update-pill { border:0; min-height:32px; font:inherit; font-size:14px; cursor:pointer; }
   #uex-note, #dev-note, #icue-note, #update-note, #update-install-note { max-width:70ch; font-size:14px; margin:0; }
+  #update-install { background:var(--warn); border-color:var(--warn); color:#14181B; font-weight:600; }
+  #updates.found { order:-1; border-color:var(--warn); }       /* first on the page: it is the only sign of a new version */
   #update-status { color:var(--dim); } #update-status.new { color:var(--warn); }
   #update-progress { display:block; width:min(100%, 420px); height:10px; margin:8px 0; accent-color:var(--warn); }
   #uex-message, #dev-message, #update-message { font-size:14px; margin:8px 0 0; color:var(--warn); }
@@ -102,11 +103,10 @@
   <span id="link" class="pill">connecting…</span>
   <span id="tlm" class="pill" title="game telemetry link">telemetry —</span>
   <span id="overall" class="pill">—</span>
-  <button id="update-pill" class="pill warn" type="button" title="Show the update" hidden></button>
   <span id="dev" class="pill warn" style="font-size:14px" title="the debug port is open to the local network" hidden>DEV</span>
   <span id="check-area" style="margin-left:auto; display:flex; gap:10px; align-items:center">
     <small id="checked-at" class="hint" style="margin:0"></small>
-    <button id="check-now" type="button" title="Re-check the game, devices, Xeneon Edge and telemetry now">Check now</button>
+    <button id="check-now" type="button" title="Re-check the game, devices, Xeneon Edge and telemetry now">Refresh</button>
   </span>
 </header>
 <main>
@@ -159,7 +159,7 @@
         route. Off, SCFM never contacts it, and everything else keeps working.</p>
       <p class="hint" id="uex-message" role="status" hidden></p>
     </section>
-    <section aria-labelledby="update-title">
+    <section id="updates" aria-labelledby="update-title">
       <h2 id="update-title">Updates</h2>
       <div class="line"><span id="update-current">Version —</span>
         <button id="update-check" type="button" disabled>Check for updates</button>
@@ -382,11 +382,13 @@ function renderUpdate(u) {
   const found = u.state === "available", busy = u.state === "checking", step = u.install;
   updateEl("current").textContent = `Version ${u.current}`;
   updateEl("check").disabled = busy || !!step; updateEl("check").textContent = busy ? "Checking…" : "Check for updates";
-  updateEl("open").hidden = !found || !!step; updateEl("pill").hidden = !found;
+  // one button at a time; the download page is for a copy that cannot install, or after an install that failed
+  document.getElementById("updates").classList.toggle("found", found);
+  updateEl("check").hidden = found || !!step;
   updateEl("install").hidden = updateEl("install-note").hidden = !found || !u.can_install || !!step;
+  updateEl("open").hidden = !found || !!step || u.can_install && !u.message;
   updateEl("install").textContent = `Install ${u.latest}`;
   updateEl("progress").hidden = !step; updateEl("progress").value = step ? step.percent : 0;
-  updateEl("pill").textContent = `Version ${u.latest} available`;
   const text = step ? step.step === "closing" ? "Closing SCFM to install the update…" : `Downloading version ${u.latest}…` : found ? [`Version ${u.latest} is available.`, u.message].filter(Boolean).join(" ") : u.state === "current" ? `Up to date, checked at ${new Date(u.at * 1000).toLocaleTimeString()}`
     : u.state === "failed" ? `Not checked: ${u.message}` : "";
   updateEl("status").className = found ? "new" : "";
@@ -406,10 +408,6 @@ async function askUpdate(op, value) {
 updateEl("check").onclick = () => askUpdate("check");
 updateEl("open").onclick = () => askUpdate("open");
 updateEl("install").onclick = () => askUpdate("install");
-updateEl("pill").onclick = () => {
-  updateEl("title").scrollIntoView({ block: "center" });
-  updateEl(updateEl("install").hidden ? "open" : "install").focus({ preventScroll: true });
-};
 updateEl("auto").onchange = async () => {
   updatePending = true; updateEl("auto").disabled = true;
   await askUpdate("auto", updateEl("auto").checked);
@@ -505,7 +503,7 @@ function renderCheck(c) {
   const btn = document.getElementById("check-now"), note = document.getElementById("checked-at");
   if (checkPending !== null && c && c.request >= checkPending) checkPending = null;
   btn.disabled = checkPending !== null;
-  btn.textContent = checkPending !== null ? "Checking…" : "Check now";
+  btn.textContent = checkPending !== null ? "Checking…" : "Refresh";
   if (c && c.at) note.textContent = `last check ${new Date(c.at * 1000).toLocaleTimeString()}`;
 }
 document.getElementById("check-now").onclick = async () => {

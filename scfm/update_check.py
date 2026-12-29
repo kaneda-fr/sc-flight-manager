@@ -1,8 +1,8 @@
 """Is there a newer SCFM? Asked at launch (a switch turns that off) and from a button, published as `update`.
 
 GitHub's public list of releases is read, nothing more. SCFM never downloads or installs by itself: the player opens
-the release page, or presses Install (scfm/update_install.py). Pre-releases count, since every release so far is one (and
-GitHub's own "latest release" leaves them out).
+the release page, or presses Install (scfm/update_install.py). Pre-releases count (GitHub's own "latest release"
+leaves them out).
 """
 from __future__ import annotations
 
