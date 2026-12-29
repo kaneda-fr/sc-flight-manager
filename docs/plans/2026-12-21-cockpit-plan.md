@@ -1399,6 +1399,8 @@ Published for the cockpit. Measured on the recordings of 2026-12-27 and 28; noth
   the landing path or the totals once landed, never over PULL UP. MONITORED follows the jurisdiction in the top bar,
   which keeps only the current place when it is short of room. On foot: SHIP DESTROYED, the claim, MONITORED, and SPENT,
   DEATHS, BLUEPRINTS under EARNINGS.
+- **Same height for every alarm** (user, 2026-12-29): G-SAFE, IMPOUND and DOORS are as tall as the ten lamps under them. The room
+  comes from the quantum key: 50 px instead of 66.
 - **G-SAFE, in ALARMS** (user, 2026-12-29): amber when G-Safe is off in flight, not while landed, boosting or in
   quantum, when the game turns it off itself. Red with a fast blink when it is off and the load stays at 6 g or more
   for 0.5 s, boosting included; out under 5 g. The game sends neither the pilot's G resistance nor a blackout: 6 g is a

@@ -108,14 +108,14 @@
          -webkit-mask:linear-gradient(#000 0 0) 50% 0/calc(100% - 34px) 8px no-repeat, linear-gradient(#000 0 0) 50% 100%/calc(100% - 34px) 8px no-repeat, linear-gradient(#000 0 0) 0 50%/8px calc(100% - 34px) no-repeat, linear-gradient(#000 0 0) 100% 50%/8px calc(100% - 34px) no-repeat;
                  mask:linear-gradient(#000 0 0) 50% 0/calc(100% - 34px) 8px no-repeat, linear-gradient(#000 0 0) 50% 100%/calc(100% - 34px) 8px no-repeat, linear-gradient(#000 0 0) 0 50%/8px calc(100% - 34px) no-repeat, linear-gradient(#000 0 0) 100% 50%/8px calc(100% - 34px) no-repeat; }
   .qguard .screws { --d:12px; inset:5px; }
-  .qguard { flex:none; padding:21px 22px 24px; border-radius:10px; box-shadow:inset 0 1px 0 #6B747A, inset 0 0 0 1px var(--edge), 0 0 0 1px #000, 0 5px 10px #000C; }
+  .qguard { flex:none; padding:18px 22px 20px; border-radius:10px; box-shadow:inset 0 1px 0 #6B747A, inset 0 0 0 1px var(--edge), 0 0 0 1px #000, 0 5px 10px #000C; }
   .mod.v .qguard { background:linear-gradient(168deg, #4C555B, #333A3F 38%, #262C30 80%, #30373C);      /* a raised plate, lighter than the frame it is screwed to */
          box-shadow:inset 0 1px 0 #98A2A8, inset 0 0 0 1px var(--edge), inset 0 -2px 1px #0008, 0 0 0 1px #0A0C0D, 0 4px 7px 1px #000C; }
   .qguard { --slot:#0D1012; --core:#15191C; --ink:#566067; --halo:#0000; }
   .qguard.ready, #stage.lamps .qguard { --slot:#1C8F4F; --core:#8CFFBC; --ink:#7DFFB2; --halo:#3BE07F99; }
   .qguard.abort, #stage.lamps .qguard.abort { --slot:#B0241C; --core:#FF8A7C; --ink:#FF7466; --halo:#FF4D4D99; }
   #stage.test:not(.lamps) .qguard { --slot:#0D1012; --core:#15191C; --ink:#566067; --halo:#0000; }
-  .qguard .btn.engage, .qguard .btn.engage:disabled { width:100%; min-height:66px; border-radius:7px; font-size:22px; font-weight:700; letter-spacing:.22em; color:var(--ink); text-shadow:0 0 9px var(--halo), 0 1px 1px #000C;
+  .qguard .btn.engage, .qguard .btn.engage:disabled { width:100%; min-height:50px; border-radius:7px; font-size:22px; font-weight:700; letter-spacing:.22em; color:var(--ink); text-shadow:0 0 9px var(--halo), 0 1px 1px #000C;
              background:linear-gradient(170deg, #4B545A 0%, #333A3F 40%, #22272B 100%); box-shadow:inset 0 1px 0 #A2ACB2, inset 0 -2px 2px #0008, 0 0 0 2px #0B0D0F, 0 4px 6px 1px #000B, 0 0 16px var(--halo); }
   .engage i { font-style:normal; } .qguard:not(.abort) .engage i { color:#566067; text-shadow:0 1px 1px #000C; } #stage.lamps .qguard .engage i { color:var(--ink); text-shadow:inherit; }
   .qguard .btn.engage:active:not(:disabled) { transform:translateY(2px); background:linear-gradient(170deg, #252B2F, #30383D); box-shadow:inset 0 3px 5px #000B, 0 0 0 2px #0B0D0F, 0 0 12px var(--halo); }
@@ -304,9 +304,12 @@
          background:linear-gradient(165deg, #20272B, #0D1113 60%, #14191C); box-shadow:inset 0 0 0 1px #000, inset 0 2px 5px #000C, 0 0 0 2px #0A0C0E, 0 0 0 3px #4C555B, 0 2px 4px 3px #0008; }
   .ann .lamp.rd { --c:#FF3B30; --h:#FFD9CF; } .ann .lamp.gn { --c:#3BE07F; --h:#D9FFE8; }
   .mh > .ann { display:flex; gap:6px; margin:0 3px 0 auto; } .mh .lamp { flex-direction:row; gap:6px; min-width:92px; height:30px; padding:0 8px; }
-  .mh > .ann.tight { gap:5px; } .mh > .ann.tight .lamp { min-width:0; padding:0 6px; letter-spacing:.04em; }   /* two or three lamps beside the panel's title */
+  .mh > .ann.tight { gap:5px; } .mh > .ann.tight .lamp { min-width:0; padding:0 5px; font-size:16px; letter-spacing:0; }   /* two or three lamps beside the panel's title; Windows' font is wider than the Mac's */
+  /* ALARMS: the first row, beside the title, has the same lamps as the grid under it */
+  .mh.almh { padding:0; border:0; margin-bottom:-2px; } .mh.almh h2 { letter-spacing:.16em; } .mh.almh > .ann { flex:1; min-width:0; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; margin:0; }
+  .mh.almh > .ann .lamp { flex-direction:column; min-width:0; height:64px; padding:0; font-size:16px; letter-spacing:0; } .mh.almh .lamp i:empty { display:none; }
   .mh.fdmh { gap:6px; } .mh.fdmh > .ann { gap:4px; margin-right:0; } .mh.fdmh > .ann .lamp { padding:0 3px; }      /* "STATION APPROACH" and two lamps */
-  .ann .lamp b { font-weight:700; transition:color .3s; } .ann .lamp i { color:#66727A; }
+  .ann .lamp b { font-weight:700; white-space:nowrap; transition:color .3s; } .ann .lamp i { color:#66727A; }
   .ann .lamp::before, .ann .lamp::after { content:""; position:absolute; inset:1px; border-radius:4px; pointer-events:none; }
   .ann .lamp::before { z-index:-1; opacity:0; transition:opacity .35s ease-out; background:radial-gradient(ellipse 78% 72% at 50% 48%, color-mix(in srgb, var(--c) 58%, #000), color-mix(in srgb, var(--c) 23%, #000) 105%);
          box-shadow:0 0 9px color-mix(in srgb, var(--c) 40%, transparent), inset 0 0 8px #0006; }
@@ -1801,7 +1804,7 @@ const S = {};
   S.q = mkQuantum(col4);
   S.q.sec.style.flex = "1";
   const m5 = mfd(col4, "", "ALARMS"); m5.sec.style.flex = "none";
-  const doorBox = el("div", "ann tight"); S.doors = el("div", "lamp"); S.doorsText = el("i");
+  const doorBox = el("div", "ann"); m5.head.classList.add("almh"); S.doors = el("div", "lamp"); S.doorsText = el("i");
   S.doors.append(el("b", null, "DOORS"), S.doorsText); S.doors.setAttribute("role", "img");
   S.impound = el("div", "lamp"); S.impound.append(el("b", null, "IMPOUND")); S.impound.setAttribute("role", "img");
   S.gsafe = el("div", "lamp"); S.gsafe.append(el("b", null, "G-SAFE")); S.gsafe.setAttribute("role", "img");     // ours, not one of the game's annunciators
