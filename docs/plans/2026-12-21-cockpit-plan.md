@@ -1301,6 +1301,9 @@ a target chosen, names it 0.1 s before the jump, and calibrates only while the n
   jump to Devera's Square). Game.log says "surface location" with the base's number, and names some forty bases with their numbers
   as the ship comes near the planet (`InitializeSlotMetadata_Success`, 9 s before the arrival). From then on the base's name
   replaces the planet's, also in the missions' destination. Until then: "Surface base", and "Nyx I · surface base" in the jump.
+- **Landed there** (user, 2026-12-29): on the ground the telemetry still names only the planet. `scfm/base_place.py` adds the base
+  to the place on the top display (`base`) when the chosen jump was to a ground base, Game.log said the drive arrived, and the ship
+  landed within 10 min. Another jump, another place in the telemetry, or more than 60 s in the air ends it. Seen on one trip only.
 - **Limits**: a target taken in the HUD after a route was chosen in the map may show the route's name. A target chosen before the
   app started is not known until it calibrates.
 

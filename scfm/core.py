@@ -25,6 +25,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from scfm.base_place import BasePlace
 from scfm.cargo import CargoBook, load_book, load_table, save_book
 from scfm.dev.perf import read_game
 from scfm.flight_log import FlightLog
@@ -272,6 +273,8 @@ class Core:
         self._notices_published = None
         self.arms = Arms()                  # the Hulls' arms, which the telemetry leaves out
         self._arms_published = None
+        self.base = BasePlace()             # the ground base landed at
+        self._base_published: object = _NEVER
         self.qt_blocked = QtBlocked()       # WP48: why the jump was refused
         self.session = Session()            # WP48: deaths, blueprints, aUEC spent
         self._session_published = None
@@ -647,6 +650,7 @@ class Core:
         self.cargo_lift.reset()
         self._reset_session()
         self.arms.reset()
+        self.base.reset()
         self.server_health.reset()
         self._last_run = None
         self._dest_name = None
@@ -887,6 +891,7 @@ class Core:
         self._publish_flight()
 
     def _recorded_reset(self) -> None:
+        self.base.reset()
         self.arms.reset()                   # another log: another run of the game
         if self._recording is not None:
             self._recording.gamelog_reset()
@@ -1080,6 +1085,15 @@ class Core:
         if notices != self._notices_published:
             self._notices_published = notices
             self.hub.publish(notices=notices)
+        with _spare_leds("the base landed at"):
+            landed, places = getattr(state, "is_landed", None), getattr(view, "location_hierarchy", None)
+            self.base.observe(self.jump_eta.take_arrival(), landed.value if isinstance(landed, Known) else None,
+                              quantum["state"] == "TRAVELING",
+                              list(places.value) if isinstance(places, Known) else None, now)
+            base = self.base.name(self.jump_eta.place_name)
+            if base != self._base_published:
+                self._base_published = base
+                self.hub.publish(base=base)
         arms = self.arms.status()
         if arms != self._arms_published:
             self._arms_published = arms

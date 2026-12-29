@@ -29,6 +29,7 @@ _START = re.compile(r"Projected Start Location is (.+?) for route to destination
 _SURFACE = "Adding surface location"
 _AROUND = "<Found Obstruction while Routing - Routing Around>"
 _PLACE = re.compile(r"<InitializeSlotMetadata_Success> .*?\[[^\]]*? \((.+?)\)\]\[(\d+)\]")
+_ARRIVED = "<Quantum Drive Arrived - Arrived at Final Destination>"
 _OVER = ("CancelQuantumRoute>", "<Quantum Drive Arrived")
 SAME_COST = .001        # the same trip, 5 h apart: 0.00002
 KEEP = 40               # jumps remembered per ship class
@@ -59,10 +60,13 @@ class JumpEta:
         self._around = False                    # the route goes round an obstacle
         self._unnamed: dict | None = None       # the last jump to a base that had no name yet
         self._taught = False
+        self._bound: str | None = None          # the base being flown to, from the jump on
+        self._arrival: str | None = None
 
     def reset(self) -> None:
         self._cost, self._asked, self._state, self._jump = None, False, None, None
         self._point, self._start, self._unnamed = None, None, None
+        self._bound = self._arrival = None
         self._drop()
         self._names.clear()
 
@@ -81,13 +85,21 @@ class JumpEta:
                  if self._cost and start == self._start and abs(cost / self._cost - 1) <= SAME_COST}
         return True, names.pop() if len(names) == 1 else None
 
+    def place_name(self, point: str) -> str | None:
+        return self._names.get(point)
+
+    def take_arrival(self) -> str | None:
+        """The number of the ground base the drive just arrived at, once."""
+        arrival, self._arrival = self._arrival, None
+        return arrival
+
     def line(self, line: str, live: bool = True) -> None:
         """A Game.log line. `live`: just written; a target chosen in an old one may have been reached since."""
         if _SELECTED in line:
             self._cost, self._asked, self._legs = None, True, 1
             m = _POINT.search(line)
             self._point, self._start, self._chosen, self.surface = m and m.group(1), None, live, False
-            self._around = False
+            self._around, self._bound = False, None
         elif "<InitializeSlotMetadata_Success>" in line:
             if m := _PLACE.search(line):
                 self._names[m.group(2)] = m.group(1)
@@ -95,6 +107,9 @@ class JumpEta:
                     self._remember(self._unnamed, m.group(1))
                     self._unnamed, self._taught = None, True
         elif any(mark in line for mark in _OVER):
+            if live and _ARRIVED in line:       # the telemetry may have ended the jump already
+                self._arrival = self._bound
+            self._bound = None
             self._drop()
         elif self._asked and _AROUND in line:
             self._around = self._chosen
@@ -134,6 +149,8 @@ class JumpEta:
                           "name": quantum.get("destination"), "start": self._start, "point": self._point, "surface": self.surface}
             if not self._as_planned(self._jump):
                 self._drop()
+            elif self.surface:
+                self._bound = self._point
         elif self._jump is not None and .35 <= gm / self._jump["gm"] <= .65:
             self._jump["points"] = [*self._jump["points"][:1], (gm, eta)]       # the first and the last
         return False

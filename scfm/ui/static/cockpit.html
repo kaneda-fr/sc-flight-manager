@@ -1711,7 +1711,8 @@ function paintRail(v, ship, link, linkTitle) {       // link: live, wait or lost
     R.ship.textContent = v.vehicle_name ? String(v.vehicle_name).toUpperCase() : "—"; R.ship.title = full; R.ship.setAttribute("aria-label", full || "Ship unknown");
   }
   else show(R.state, "locomotion", v.locomotion == null ? null : String(v.locomotion).replaceAll("_", " "));
-  const loc = v.location_hierarchy || [], nodes = [], sep = t => el("span", "sep", t);
+  const seen = v.location_hierarchy || [], base = ok && seen.length ? snap.base : null;     // the base landed at (scfm/base_place.py)
+  const loc = base && !seen.includes(base) ? [...seen, base] : seen, nodes = [], sep = t => el("span", "sep", t);
   loc.forEach((p, i) => { if (i) nodes.push(sep("›")); nodes.push(i === loc.length - 1 ? el("b", null, p) : el("span", "up", p)); });
   if (!loc.length) { const n = el("span"); show(n, "location_hierarchy", null); nodes.push(n); }
   // services of the station the player is at (published by the server from the UEX catalog); absent elsewhere
