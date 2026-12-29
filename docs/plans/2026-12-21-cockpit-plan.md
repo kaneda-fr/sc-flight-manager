@@ -1015,7 +1015,10 @@ small projector built into the panel would show it.
 - **Hull A, B and C have two shapes** (user, 2026-12-23): one file with two scenes, `Retracted` (the default) and
   `Extended`, at the same scale, so the ship visibly grows. The view follows the telemetry field `transformation`:
   extended from DEPLOYED until RETRACTED. The Hull B does not report its arms: the field was absent in every frame of
-  a real flight with them extended (2026-12-28), so it stays folded. Hull A and C: not verified in game.
+  a real flight with them extended (2026-12-28). Where it is absent the view follows Game.log instead (2026-12-29):
+  `<Ship Transform Request> Interaction [TransformDeploy]` or `[TransformRetract]`, the pilot's last request for that ship,
+  read from the start of the log. It changes at the request, not at the end of the move. Unknown (a new run of the
+  game, or the ship called to the hangar again): folded. Hull A and C: not verified in game.
 
 ## WP33 — keys as cockpit switches (prototype)
 

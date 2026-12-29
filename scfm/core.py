@@ -30,6 +30,7 @@ from scfm.dev.perf import read_game
 from scfm.flight_log import FlightLog
 from scfm.landing import LandingGuide, load_brakes, save_brakes
 from scfm.gamelog import LogTail, Tracker, parse_line
+from scfm.gamelog.arms import Arms
 from scfm.gamelog.cargo_lift import CargoLift, load_calls, save_calls
 from scfm.gamelog.notices import Notices
 from scfm.mission import MissionOverrides, MissionUnavailable, contract_key, resolve
@@ -269,6 +270,8 @@ class Core:
         self._air = AirWatch()
         self.notices = Notices()            # WP42: ship delivery, restricted area, impound
         self._notices_published = None
+        self.arms = Arms()                  # the Hulls' arms, which the telemetry leaves out
+        self._arms_published = None
         self.qt_blocked = QtBlocked()       # WP48: why the jump was refused
         self.session = Session()            # WP48: deaths, blueprints, aUEC spent
         self._session_published = None
@@ -428,6 +431,8 @@ class Core:
     def _session_line(self, line: str, live: bool = True) -> None:
         with _spare_leds("reading a line for the session"):
             self.session.line(line)
+        with _spare_leds("reading a line for the arms"):
+            self.arms.line(line)
         with _spare_leds("reading a line for the quantum drive"):
             if live:
                 self.qt_blocked.line(line, self._clock())
@@ -641,6 +646,7 @@ class Core:
         self.notices.reset()
         self.cargo_lift.reset()
         self._reset_session()
+        self.arms.reset()
         self.server_health.reset()
         self._last_run = None
         self._dest_name = None
@@ -881,6 +887,7 @@ class Core:
         self._publish_flight()
 
     def _recorded_reset(self) -> None:
+        self.arms.reset()                   # another log: another run of the game
         if self._recording is not None:
             self._recording.gamelog_reset()
         self._notify_log("reset")
@@ -1073,6 +1080,10 @@ class Core:
         if notices != self._notices_published:
             self._notices_published = notices
             self.hub.publish(notices=notices)
+        arms = self.arms.status()
+        if arms != self._arms_published:
+            self._arms_published = arms
+            self.hub.publish(arms=arms)
         with _spare_leds("publishing the session figures"):
             session = self.session.status()
             if session != self._session_published:

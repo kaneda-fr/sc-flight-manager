@@ -1507,7 +1507,9 @@ function paintSilhouette() {
   if (slug) { loadHolo(slug); loadArt(slug); }
   let model = slug && HOLO.get(slug) || null;
   // the Hull A, B and C have two shapes; the extended one shows from fully out until fully back in
-  if (model?.extended && ["DEPLOYED", "RETRACTING"].includes(vals().transformation)) model = model.extended;
+  // (telemetry); where it says nothing, as on the Hull B, the pilot's last request in Game.log (scfm/gamelog/arms.py)
+  const arms = vals().transformation, asked = (snap.arms || {})[snap.cargo?.class_name];
+  if (model?.extended && (arms ? ["DEPLOYED", "RETRACTING"].includes(arms) : asked === "extended")) model = model.extended;
   if (holo.model !== model) { holo.model = model; S.holo.hidden = !model; holoTick(); }
   S.art.style.display = model ? "none" : "";
   let ds = slug ? ART.get(slug) : null;
