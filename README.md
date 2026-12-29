@@ -1,11 +1,16 @@
 # SC Flight Manager
 
-Star Citizen telemetry → VKB SEM LEDs, with job-aware controls.
-Design: [docs/plans/2026-11-28-sc-flight-manager-design.md](docs/plans/2026-11-28-sc-flight-manager-design.md).
+**A second instrument panel for your Star Citizen ship.** Live gauges, a hologram of your ship, hauling and trading
+plans, and VKB lights that follow what the ship is doing, all driven by the game's own telemetry.
 
-Status: **phase A + 5.0 PU compatibility.** Runtime schema checks, Combat/Hauling LED
-policies, hardware discovery/mapping and a quantum travel display are implemented.
-See the [5.0 review](docs/plans/2026-12-21-5.0-pu-review.md) for the contract and live checks.
+Free, open source, for Windows. [**Download the latest version**](https://github.com/kaneda-fr/sc-flight-manager/releases)
+· [What it does](#what-it-does) · [Setup](#setup-windows)
+
+![The SCFM cockpit in quantum travel: hologram and gauges, flight data, a green ENGAGE key and the hauling plan](docs/images/cockpit.png)
+
+*Demo mode, with invented data.*
+
+*Pre-release: it works with Star Citizen 5.0, and some features still need testing in the game.*
 
 ## What it is for
 
@@ -26,6 +31,65 @@ Three rules follow from that:
 - **Realistic first.** If it would look out of place in a real cockpit, it does not belong here.
 - **A few critical commands only.** Flying stays on the stick and throttle.
 - **You stay the pilot.** The app sends a command to the game only when you press its button.
+
+## What it does
+
+### Fly
+
+- **Your ship as a hologram.** More than 200 ship models, with the shield around them. The side that takes a hit flashes.
+- **Real gauges.** Hull, hydrogen, quantum fuel and boost at a glance; speed, altitude, vertical speed and
+  G-force drawn over time.
+- **High-G warning.** The G-SAFE light turns amber when the protection is off, and blinks red when you then pull hard.
+- **Guided landing.** Your speed against the path to follow, how fast to come down, a gear reminder and a PULL UP warning.
+- **A caution panel that stays dark until something is wrong:** missile, hit, proximity, power, cooling, open doors,
+  and the restricted area where your ship would be impounded. A missile warning blinks faster as it gets more serious.
+
+### Travel
+
+- **Quantum travel on its own screen:** destination, calibration, distance and time left, then a guarded key that lights up
+  when the drive is ready.
+- **Know before you go.** The fuel gauge blinks the part the jump will burn, or turns red if you cannot make it, and
+  the time of the jump shows before you engage. Both are learned from your own flights.
+- **Why the drive refuses to jump:** a blocked route or a failed start is named on the screen, and a detour is marked.
+- **Your place in the hangar queue,** with the longest wait, when the station is busy.
+- **A turnaround check when you land:** hull, fuel and countermeasures, each marked OK, recommended or needed.
+
+### Haul
+
+- **All your cargo contracts in one plan:** the order of the stops, what to load and unload at each, and a route that
+  never puts more in the hold than it can take.
+- **The hold at a glance,** coloured by destination.
+- **Loading followed at the freight elevator,** and an estimate of the time left to finish the job.
+
+### Trade
+
+- **What to buy here and where to sell it,** worked out for your wallet, your free space and the box sizes on sale, with
+  community prices from [UEX](https://uexcorp.space).
+- **Trading loops** over several stops, updated as you fly them.
+- **Contracts first:** a trade only uses the space your hauling leaves free.
+
+### Keep track
+
+- **Every mission in one list,** with its progress and the ones that share a stop with the mission you follow.
+- **What the session earned,** by type of mission, with those completed, failed and abandoned, and what it cost: money spent, deaths.
+  Blueprints received are counted too.
+- **Server trouble at a glance:** a light tells a slow server from a problem on your side.
+- **On foot too:** health, oxygen, food, water, temperature, jurisdiction and CrimeStat replace the ship's panels.
+
+### Feel it on the stick
+
+- **VKB lights that follow the ship.** Gear, shields, weapons, countermeasures and missile warnings on the SEM module,
+  with one set of lights for combat and one for hauling. *Not confirmed on real hardware yet.*
+
+### Built for a cockpit
+
+- **Made for the Corsair Xeneon Edge** (2560×720 touch): plug it in and the cockpit opens on it, full screen. It also
+  opens in a browser on the same PC.
+- **Nothing to set up for each ship.** It recognises the one you sit in.
+- **It never plays for you.** It reads the game's telemetry and log, never its memory, changes no game file, and sends a
+  command only when you press its button.
+- **Private.** No account, no advertising, no statistics. See [Privacy](#privacy).
+- **Try it without the game:** `scfm --mock` flies a demo hauling run.
 
 ## Setup (Windows)
 
@@ -254,6 +318,9 @@ Everything except the HID calls and the tray/window runs on any OS. The hardware
 are only checked on Windows with the sticks plugged in.
 
 ## Layout
+
+Design and hardware facts: [the design document](docs/plans/2026-11-28-sc-flight-manager-design.md). Cockpit, feature by
+feature: [the cockpit plan](docs/plans/2026-12-21-cockpit-plan.md).
 
 ```
 scfm/schema/   find StarCitizen.exe, read its embedded telemetry schema, verify, diff
