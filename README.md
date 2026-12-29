@@ -1,16 +1,22 @@
 # SC Flight Manager
 
+[![Windows build](https://github.com/kaneda-fr/sc-flight-manager/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/kaneda-fr/sc-flight-manager/actions/workflows/windows.yml)
+[![Tests](https://github.com/kaneda-fr/sc-flight-manager/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/kaneda-fr/sc-flight-manager/actions/workflows/tests.yml)
+[![Release](https://img.shields.io/github/v/release/kaneda-fr/sc-flight-manager?label=release)](https://github.com/kaneda-fr/sc-flight-manager/releases)
+[![Downloads](https://img.shields.io/github/downloads/kaneda-fr/sc-flight-manager/total)](https://github.com/kaneda-fr/sc-flight-manager/releases)
+[![Licence](https://img.shields.io/github/license/kaneda-fr/sc-flight-manager?label=licence)](LICENSE)
+
 **A second instrument panel for your Star Citizen ship.** Live gauges, a hologram of your ship, hauling and trading
 plans, and VKB lights that follow what the ship is doing, all driven by the game's own telemetry.
 
-Free, open source, for Windows. [**Download the latest version**](https://github.com/kaneda-fr/sc-flight-manager/releases)
-· [What it does](#what-it-does) · [Setup](#setup-windows)
+Free, open source, for Windows. [**Download the installer**](https://github.com/kaneda-fr/sc-flight-manager/releases/latest/download/SCFM-Setup.exe)
+· [Zip, no install](https://github.com/kaneda-fr/sc-flight-manager/releases/latest/download/SCFM-windows.zip) · [All versions](https://github.com/kaneda-fr/sc-flight-manager/releases) · [What it does](#what-it-does) · [Setup](#setup-windows)
 
 ![The SCFM cockpit in quantum travel: hologram and gauges, flight data, a green ENGAGE key and the hauling plan](docs/images/cockpit.png)
 
 *Demo mode, with invented data.*
 
-*Pre-release: it works with Star Citizen 5.0, and some features still need testing in the game.*
+*Works with Star Citizen 5.0. Some features still need testing in the game.*
 
 ## What it is for
 
