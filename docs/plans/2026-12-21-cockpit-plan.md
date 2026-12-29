@@ -808,6 +808,9 @@ in name order moves to the next colour far enough, hue counting more than lightn
 32 px wide has its stop number on it, as a small dark tab at the block's start (chamfered corner, light
 digits; not the round list badge); the bar is 26 px tall in HAUL mode to hold it. CONTRACTS mode keeps contract colours and one run.
 
+**Delivered stops** (user, 2026-12-29). A finished stop left the list and nothing said it was done. The stops delivered in the
+active contracts stay on one line under those left: green tick, place, amount; more than three become a count and a total.
+
 **QUANTUM ring.** The hatched slice is the next leg only, off the top of the current level: the
 jump under way while aligning or travelling (`remaining_distance_m`), else the leg into the first
 pending route stop that is not where the player is; times the learned `fuel_per_gm`. Violet stripes

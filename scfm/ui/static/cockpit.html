@@ -554,6 +554,8 @@
           cursor:pointer; background:#0E202C99; box-shadow:inset 0 0 0 1px #234656; }
   .srow:focus-visible, .lg:focus-visible, .crow:focus-visible, .mini:focus-visible { outline:2px solid var(--cyan); outline-offset:-2px; }
   /* route result present: order number, then name and totals over flight time and station services */
+  .dline { flex:none; grid-column:1 / -1; width:100%; box-sizing:border-box; height:36px; display:flex; align-items:center; gap:22px; padding:0 14px; font-size:18px; color:var(--dim); overflow:hidden; }
+  .dline > span { display:flex; align-items:center; gap:8px; min-width:0; white-space:nowrap; } .dline .grow { overflow:hidden; text-overflow:ellipsis; } .dline b { color:var(--green); } .dline .num { font-size:22px; }
   .srow.routed { height:64px; flex-direction:column; align-items:stretch; justify-content:center; gap:3px; padding:0 12px; }
   .srow .rline { display:flex; align-items:center; gap:10px; min-width:0; }
   .rord { flex:none; min-width:24px; height:24px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:700; color:#05030A; background:#8FC7D4; }
@@ -2503,6 +2505,21 @@ function focusCard(s, qn, manual, nRows, autoS, D) {
   card.append(h, sides);
   return card;
 }
+// The stops already delivered, one line under those left: without it a finished stop only vanished from the list.
+function deliveredLine(D) {
+  const left = new Set(D.stations.map(s => normName(s.place))), done = new Map();
+  D.active.forEach(c => arr(c.legs).forEach(g => {
+    if (!g || g.action !== "dropoff" || !g.done || !g.place || left.has(normName(g.place))) return;
+    const x = done.get(normName(g.place)) || { place: g.place, scu: 0 };
+    x.scu += num(g.scu_total) ? g.scu_total : 0; done.set(normName(g.place), x);
+  }));
+  if (!done.size) return null;
+  const line = el("div", "dline"), all = [...done.values()], sum = all.reduce((a, x) => a + x.scu, 0);
+  const item = (name, scu) => { const w = el("span"); w.append(el("b", null, "✓"), el("span", "grow", name), ...(scu ? [el("span", "num", fmtScu(scu))] : [])); return w; };
+  line.append(...(all.length > 3 ? [item(`${all.length} stops`, sum)] : all.map(x => item(x.place, x.scu))));
+  line.setAttribute("role", "img"); line.setAttribute("aria-label", `Delivered: ${all.map(x => x.scu ? `${x.place}, ${fmtScu(x.scu)}` : x.place).join("; ")}`);
+  return line;
+}
 function haulBody(P, D, qn, st, autoS) {              // next stop with what to load and unload there, the other destinations under it
   const un = D.unplaced, body = P.body;
   body.className = "hbody two vert";
@@ -2520,9 +2537,10 @@ function haulBody(P, D, qn, st, autoS) {              // next stop with what to 
   // material lines per row: each row starts with all of them; while the column overflows, the row with the most
   // loses one (the later stop first), so the nearest stops keep their detail
   let shown = others.length;
+  const delivered = deliveredLine(D);
   const ns = others.map(s => Math.max(s.pickups.length, s.deliveries.length));
   const drawOthers = () => right.replaceChildren(...others.slice(0, shown).map((s, i) => stationRow(s, qn, autoS, D, ns[i])),
-    ...(others.length > shown ? [el("div", "more", `+${others.length - shown} more station${others.length - shown > 1 ? "s" : ""}`)] : []));
+    ...(others.length > shown ? [el("div", "more", `+${others.length - shown} more station${others.length - shown > 1 ? "s" : ""}`)] : []), ...(delivered ? [delivered] : []));
   const routed = st.some(s => s.stop);               // even when the focus (HERE) is not one of its stops
   right.className = routed ? "dests rlist" : "dests"; // two columns, visit order left to right; a route is never cut short: it scrolls
   drawOthers();
