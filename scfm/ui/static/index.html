@@ -72,6 +72,7 @@
   #update-progress { display:block; width:min(100%, 420px); height:10px; margin:8px 0; accent-color:var(--warn); }
   #uex-message, #dev-message, #update-message { font-size:14px; margin:8px 0 0; color:var(--warn); }
   #dev-show, #dev-copy { margin:12px 8px 0 0; min-height:32px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 12px; font:inherit; cursor:pointer; }
+  #dev-readers { font-size:14px; margin:12px 0 0; color:var(--dim); } #dev-readers.on { color:var(--ok); }
   #dev-connection { font-size:14px; margin:12px 0 0; } #dev-connection dd { font-size:16px; font-family:ui-monospace,Consolas,monospace; overflow-wrap:anywhere; } #dev-token { user-select:all; }
   #auth-needed { font-size:14px; margin:0 0 8px; color:var(--warn); }
   #perf { margin-top:16px; max-width:70ch; font-size:14px; } #perf table { width:100%; border-collapse:collapse; }
@@ -180,6 +181,7 @@
       <button id="dev-show" type="button" aria-expanded="false" aria-controls="dev-connection" hidden>Show token</button>
       <button id="dev-copy" type="button" hidden>Copy token</button>
       <dl id="dev-connection" hidden><dt>address</dt><dd id="dev-address">—</dd><dt>token</dt><dd id="dev-token">—</dd></dl>
+      <p id="dev-readers" role="status" hidden></p>
       <p class="hint" id="dev-message" role="status" hidden></p>
       <div id="perf" hidden>
         <table><thead><tr><th scope="col">Performance</th><th scope="col">now</th><th scope="col">worst, 5 min</th></tr></thead>
@@ -424,8 +426,20 @@ function showConnection(c) {            // null hides it: the token leaves the p
   devShow.textContent = c ? "Hide token" : "Show token";
   devShow.setAttribute("aria-expanded", String(!!c));
 }
+const READING_S = 15;                   // an open stream is seen every 5 s, a single read counts for this long
+function renderReaders(d) {
+  const p = document.getElementById("dev-readers"), all = d && d.readers || [], age = r => Date.now() / 1000 - r.at;
+  const now = all.filter(r => age(r) < READING_S), latest = all[all.length - 1];
+  const name = r => /^(127\.|::1$)/.test(r.address) ? "this PC" : r.address;
+  const text = !d ? "" : now.length ? `Connected: ${now.map(name).join(", ")}`
+    : latest ? `No computer connected. Last: ${name(latest)} at ${new Date(latest.at * 1000).toLocaleTimeString()}` : "No computer connected";
+  p.hidden = !d; p.classList.toggle("on", now.length > 0);
+  if (p.textContent !== text) p.textContent = text;
+}
+setInterval(() => renderReaders(last.dev), 2000);     // "connected" ends without news from the app
 function renderDev(d) {
   document.getElementById("dev").hidden = !d;
+  renderReaders(d);
   if (devPending) return;
   devBox.disabled = false; devBox.checked = !!d; devShow.hidden = devCopy.hidden = !d;
   if (!d) showConnection(null);

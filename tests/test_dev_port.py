@@ -235,7 +235,7 @@ def test_stream_sends_live_items_and_marks_dev_clients(tmp_path):
             await asyncio.sleep(0.01)
         return during, got, env.hub.snapshot()["dev"]
     during, got, after = serve(tmp_path, body)
-    assert during == {"port": 9242, "clients": 1} and after == {"port": 9242, "clients": 0}
+    assert (during["port"], during["clients"], after["port"], after["clients"]) == (9242, 1, 9242, 0)
     assert got[0]["gamelog"] == "go now" and got[1]["message"] == "going"
 
 

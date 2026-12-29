@@ -3,6 +3,7 @@ import asyncio
 import ipaddress
 import logging
 import socket
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -237,3 +238,31 @@ def test_the_page_shows_performance_in_the_dev_mode_section():
     page = PAGE.read_text(encoding="utf-8")
     section = page[page.index('id="dev-title"'):page.index("</section>", page.index('id="dev-title"'))]
     assert 'id="perf"' in section and "renderPerf(s.perf)" in page
+
+
+def test_the_computers_that_read_are_shown_with_the_time_and_forgotten_with_the_port(tmp_path, monkeypatch):
+    monkeypatch.setattr("scfm.dev.server.KEEPALIVE", 0.05)
+
+    async def body(env, client):
+        await env.dev.set(True)
+        token = (await env.dev.connection())["token"]
+        assert env.hub.snapshot()["dev"]["readers"] == []
+        assert (await env.get(client, "info", "wrong"))[0] == 401
+        assert env.hub.snapshot()["dev"]["readers"] == []            # refused: it has read nothing
+        await env.get(client, "info", token)
+        await env.get(client, "snapshot", token)
+        [reader] = env.hub.snapshot()["dev"]["readers"]
+        assert reader["address"] == "127.0.0.1" and abs(reader["at"] - time.time()) < 5
+        async with client.get(f"http://127.0.0.1:{env.port}/dev/stream?kind=app",
+                              headers={"Authorization": f"Bearer {token}"}) as stream:
+            assert stream.status == 200
+            for _ in range(100):                                     # a stream that stays open stays fresh
+                await asyncio.sleep(0.05)
+                if env.hub.snapshot()["dev"]["readers"][0]["at"] > reader["at"]:
+                    break
+            else:
+                raise AssertionError("the open stream did not count as a read")
+        await env.dev.set(False)
+        await env.dev.set(True)
+        assert env.hub.snapshot()["dev"]["readers"] == []
+    run(tmp_path, body)

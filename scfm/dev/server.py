@@ -28,9 +28,11 @@ PORT = 9242
 MAX_STREAMS = 4
 MAX_LIMIT = 10_000
 MAX_GREP = 200
+MAX_READERS = 8             # computers remembered, the latest ones
 KEEPALIVE = 5.0             # s of silence before a stream comment (finds a gone client)
 # called with the bound port once known (port 0)
 ON_BOUND = web.AppKey("on_bound", Callable)
+ADDRESS = web.RequestKey("address", str)
 
 
 def allowed_peer(host: str | None) -> bool:
@@ -103,8 +105,22 @@ def make_dev_app(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: s
     started = time.monotonic()
     listening = port
 
+    readers: dict[str, float] = {}      # address -> when it last read, for the SCFM window
+
     def publish() -> None:
-        hub.publish(dev={"port": listening, "clients": len(tap.streams)})
+        hub.publish(dev={"port": listening, "clients": len(tap.streams),
+                         "readers": [{"address": a, "at": at} for a, at in readers.items()]})
+
+    def seen(address: str) -> None:
+        """This computer is reading; said again every KEEPALIVE at most."""
+        now = time.time()
+        if 0 <= now - readers.get(address, float("-inf")) < KEEPALIVE:
+            return
+        readers.pop(address, None)
+        readers[address] = now          # the latest is last
+        while len(readers) > MAX_READERS:
+            del readers[next(iter(readers))]
+        publish()
 
     async def token_is(sent: str) -> bool:
         token = await asyncio.to_thread(read_token, token_file)
@@ -120,6 +136,8 @@ def make_dev_app(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: s
             raise web.HTTPForbidden(text="not for web pages")
         if not await token_is(request.headers.get("Authorization", "")):
             raise web.HTTPUnauthorized(text="send Authorization: Bearer <token>")
+        request[ADDRESS] = peer[0].removeprefix("::ffff:") if peer else "unknown"
+        seen(request[ADDRESS])
         return await handler(request)
 
     async def info(_request):
@@ -211,6 +229,7 @@ def make_dev_app(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: s
                     checked = now
                     if not await token_is(request.headers.get("Authorization", "")):
                         break
+                    seen(request[ADDRESS])
                 if item:
                     record = tap.record(item)
                     if tap.matches(record, grep):
@@ -248,6 +267,7 @@ def make_dev_app(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: s
                     break
                 left -= len(chunk)
                 await resp.write(chunk)
+                seen(request[ADDRESS])
             return resp
         finally:
             fh.close()
