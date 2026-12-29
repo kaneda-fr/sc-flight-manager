@@ -2233,15 +2233,39 @@ function orderBadge(stop) { const b = el("span", "rord", String(stop.n)); b.setA
 
 /* ---------- HAUL data (snap.missions; stations from the backend, else derived from the legs) ---------- */
 const PALETTE = ["#5FF3FF", "#FFB23F", "#C8A6FF", "#3BE07F", "#FF7AB6", "#6FA8FF", "#E8E35F", "#FF8A5F"];   // one per contract, same everywhere
-// HAUL colours cargo by commodity (same name, same colour, every session): no alarm red, no warning amber or
-// unload green.
+// HAUL colours cargo by commodity (the same name keeps its colour, unless it would sit beside one too close to
+// it: see spreadCargoColors): no alarm red, no warning amber or unload green.
 const CARGO_COLORS = ["#4C8DFF", "#5FF3FF", "#FF7AB6", "#E8E35F", "#B58CFF", "#C98F5A", "#1FAE96", "#E45CE0", "#9BAA3A", "#F2C6A0"];
+const cargoKey = name => String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+const CARGO_LAB = CARGO_COLORS.map(hex => {                  // OKLab, lightness counted less: a dimmed screen leaves mostly the hue
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4);
+  const l = Math.cbrt(.4122 * r + .5363 * g + .0514 * b), m = Math.cbrt(.2119 * r + .6807 * g + .1074 * b), s = Math.cbrt(.0883 * r + .2817 * g + .63 * b);
+  return [.4 * (.2105 * l + .7936 * m - .0041 * s), 1.978 * l - 2.4286 * m + .4506 * s, .0259 * l + .7828 * m - .8087 * s];
+});
+const CARGO_APART = .17;                                     // pink and magenta are .10 apart, yellow and olive .08
+let cargoSpread = new Map(), cargoSet = "";
+// The cargo of the active contracts, delivered or not: in name order, each takes its own colour, or the next one
+// far enough from those taken (the farthest one when none is).
+function spreadCargoColors(names) {
+  const keys = [...new Set(names.map(cargoKey))].filter(Boolean).sort(), id = keys.join();
+  if (id === cargoSet) return;
+  cargoSet = id; cargoSpread = new Map();
+  const taken = [], n = CARGO_COLORS.length;
+  const gap = i => Math.min(...taken.map(t => Math.hypot(...CARGO_LAB[i].map((x, k) => x - CARGO_LAB[t][k]))));
+  keys.forEach(key => {
+    const order = CARGO_COLORS.map((_, i) => (cargoHash(key) + i) % n);
+    const pick = order.find(i => gap(i) >= CARGO_APART) ?? order.reduce((a, b) => gap(b) > gap(a) ? b : a);
+    taken.push(pick); cargoSpread.set(key, CARGO_COLORS[pick]);
+  });
+}
 function cargoColor(name) {
-  const key = String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
-  if (!key) return "#7A8A92";
+  const key = cargoKey(name);
+  return !key ? "#7A8A92" : cargoSpread.get(key) || CARGO_COLORS[cargoHash(key)];
+}
+function cargoHash(key) {
   let h = 2166136261;                                        // FNV-1a
   for (const ch of key) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  return CARGO_COLORS[(h >>> 0) % CARGO_COLORS.length];
+  return (h >>> 0) % CARGO_COLORS.length;
 }
 const LOG_MSG = { not_found: "Game.log not found", unreadable: "Game.log unreadable", no_game: "Game not detected" };
 const fmtAuec = x => num(x) ? Math.round(x).toLocaleString("en-US") + " aUEC" : "—";
@@ -2258,6 +2282,7 @@ function isAboard(c, g) {
 function haulData() {
   const mi = snap.missions || null, ok = !!mi && mi.status === "ok";
   const active = ok ? arr(mi.active).filter(Boolean) : [];
+  spreadCargoColors(active.flatMap(c => arr(c.legs).map(g => g && g.commodity)));
   const idx = new Map(active.map((c, i) => [c.id, i]));
   const item = x => { const i = idx.get(x.mission_id);
     return { mid: x.mission_id, col: colorOf(x, i), commodity: x.commodity || null, scu: num(x.scu) ? x.scu : null, title: i == null ? null : active[i].title }; };

@@ -803,7 +803,8 @@ The one hold bar above the stations shows what is on board now as a block per un
 stop order (leftmost unloads first; stations off the route last; without a route, the station order
 of the rows), separated by a gap. Inside a block there is one segment per commodity (contracts
 added together), coloured by commodity: a hash of the normalised name into ten fixed colours, grey
-when unknown. The same colours are on the material dots of the card and rows. Each block at least
+when unknown. Two cargoes of the active contracts never get colours that look alike while the ten allow it: the later one
+in name order moves to the next colour far enough, hue counting more than lightness (user, 2026-12-29: iron and construction materials, pink and magenta). The same colours are on the material dots of the card and rows. Each block at least
 32 px wide has its stop number on it, as a small dark tab at the block's start (chamfered corner, light
 digits; not the round list badge); the bar is 26 px tall in HAUL mode to hold it. CONTRACTS mode keeps contract colours and one run.
 
