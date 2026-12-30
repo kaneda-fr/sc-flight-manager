@@ -1,8 +1,8 @@
 """Every mission seen and not finished yet, published as `open_missions`.
 
 Game.log starts again with the game, and the telemetry only gives the tracked contract. So the missions are
-kept here, saved in `<cache>/open_missions.json`, until the log writes their end or the pilot clears them.
-An end written while SCFM was closed and in an older log is never seen: that is what CLEAR is for.
+kept here, saved in `<cache>/open_missions.json`, until the log writes their end, the pilot clears them, or the
+player is back in the universe and the game no longer lists them (`keep_only`).
 """
 from __future__ import annotations
 
@@ -147,6 +147,15 @@ class MissionBook:
     def _forget(self, key: str) -> None:
         self._rows.pop(key, None)
         self._gone[key] = None
+
+    def keep_only(self, ids: set[str]) -> bool:
+        """The game lists these and no other: the rest is over, but for the tracked one. Not remembered as cleared, so
+        one that shows up later is back. True when some went."""
+        over = [k for k in self._rows if k not in ids and k != self._tracked]
+        for key in over:
+            del self._rows[key]
+        self._seen = None
+        return bool(over)
 
     def clear(self, mission_id: str | None) -> bool:
         """One mission, or with None all; never the tracked one. False when there was none."""

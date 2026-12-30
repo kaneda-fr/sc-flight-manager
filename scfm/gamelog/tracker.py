@@ -6,13 +6,14 @@ from datetime import datetime
 
 from scfm.mission import MISSION_TYPES, classify, contract_key, scu_progress
 
-from scfm.gamelog.events import (Accepted, Ended, Event, Item, Leg, Marker, MissionTag,
+from scfm.gamelog.events import (Accepted, Ended, Event, InUniverse, Item, Joined, Leg, Marker, MissionTag,
                                  Objective, ObjectiveState, Reward)
 from scfm.gamelog.payments import Payments
 
 MAX_ENDED_SHOWN = 10
 MAX_ENDED_KEPT = 200
 REWARD_WINDOW_S = 5.0
+SETTLE_S = 60.0                  # in the universe: the missions still open are listed 3 s before it is loaded
 MIN_MATCH = 3
 # From the title, English only: "Senior Rank - Medium Cargo Haul".
 _SIZE = re.compile(r"\b(extra[\s-]+large|small|medium|large)\b(?=.*\b(?:cargo|haul))", re.I)
@@ -284,8 +285,12 @@ class Tracker:
         self._last_ended: _Mission | None = None
         self._said = 0
         self._payments = Payments()
+        self._unheard: set[str] | None = None            # open before the player joined, not listed again; None: no join seen
+        self._arrived: str | None = None
 
     def _mission(self, mission_id: str) -> _Mission:
+        if self._unheard:
+            self._unheard.discard(mission_id)
         return self._missions.setdefault(mission_id, _Mission(mission_id))
 
     # ---- events ----
@@ -298,7 +303,11 @@ class Tracker:
         """`where` is the player's innermost location as the event happens; None for old
         lines read back from the log. A pickup leg that completes keeps it. `now` is the clock
         given to `balance`, None for old lines too: what they paid is not known."""
-        if isinstance(event, Accepted):
+        if isinstance(event, Joined):
+            self._unheard, self._arrived = {m.id for m in self._missions.values() if m.status is None}, None
+        elif isinstance(event, InUniverse):
+            self._arrived = event.time if self._unheard is not None else None
+        elif isinstance(event, Accepted):
             m = self._mission(event.mission_id)
             if m.title is None:
                 m.title, m.accepted_at = event.title, event.time
@@ -347,6 +356,18 @@ class Tracker:
                 gap = (_seconds(event.time) or 0) - (_seconds(m.ended_at) or 0)
                 if 0 <= gap <= REWARD_WINDOW_S:
                     m.reward = event.auec
+
+    def settle(self, now: float) -> set[str] | None:
+        """Once after each arrival in the universe, when the game has had the time to list the missions it still has:
+        the ids of those. The others are over (the game drops them when the player stays away) and forgotten here,
+        neither failed nor abandoned. None the rest of the time. `now`: seconds, as the log's stamps."""
+        arrived = _seconds(self._arrived)
+        if arrived is None or now - arrived < SETTLE_S:
+            return None
+        for mission_id in self._unheard:
+            self._missions.pop(mission_id, None)
+        self._unheard, self._arrived = None, None
+        return {m.id for m in self._missions.values() if m.status is None}
 
     @staticmethod
     def _record_pickup(leg: _Leg, was_done: bool, where: str | None) -> None:

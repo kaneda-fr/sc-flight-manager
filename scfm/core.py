@@ -908,6 +908,11 @@ class Core:
         if self._dev is not None:
             self._dev.gamelog(lines)
         self._publish_missions()
+        listed = self._tracker.settle(self._utcnow().timestamp()) if self._log_caught_up else None
+        if listed is not None:
+            if self.book.keep_only(listed):
+                self._save_learned(save_missions, self.book, self._book_path)
+            self._publish_missions()
         self._publish_flight()
 
     def _recorded_reset(self) -> None:

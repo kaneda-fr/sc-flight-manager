@@ -91,7 +91,19 @@ class Reward:
     auec: int
 
 
-Event = Accepted | Marker | MissionTag | Leg | Objective | Item | ObjectiveState | Ended | Reward
+@dataclass(frozen=True)
+class Joined:
+    """The player asked for the universe: from here on the game lists again the missions it still has."""
+    time: str
+
+
+@dataclass(frozen=True)
+class InUniverse:
+    """The universe is loaded (the menu loads too, and does not count)."""
+    time: str
+
+
+Event = Accepted | Marker | MissionTag | Leg | Objective | Item | ObjectiveState | Ended | Reward | Joined | InUniverse
 
 _NOTIFICATION = re.compile(r'Added notification "(.*)" \[\d+\] to queue')
 _NOTE_MISSION = re.compile(r"MissionId: \[([^\]]*)\]")
@@ -219,4 +231,8 @@ def parse_line(line: str) -> Event | None:
         m = _MISSION_ENDED.search(line)
         status = end_status(m.group(2), strict=True) if m else None
         return Ended(time, m.group(1), status) if status else None
+    if "[CIG] {Join PU}" in line:
+        return Joined(time)
+    if "<Context Establisher Done>" in line and 'gamerules="SC_Default"' in line:
+        return InUniverse(time)
     return None

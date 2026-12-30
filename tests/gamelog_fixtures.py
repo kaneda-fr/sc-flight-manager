@@ -57,3 +57,12 @@ def comms(sec, mid, mtype="Delivery"):
 def update_objective(sec, oid, text):
     return (t(sec) + f"[Notice] <CMissionLogEntry::UpdateActiveObjective> Updating objective "
             f"id={oid}, state=Active, [Text={text}] [Team_Missions]")
+
+
+def join(sec):
+    return t(sec) + "[+] [CIG] {Join PU} [0] id[0] status[1] port[1]"
+
+
+def loaded(sec, rules="SC_Default"):
+    return (t(sec) + '[Notice] <Context Establisher Done> establisher="CReplicationModel" runningTime=48.0 '
+            f'map="megamap" gamerules="{rules}" sessionId="0" [Team_Network][Loading]')

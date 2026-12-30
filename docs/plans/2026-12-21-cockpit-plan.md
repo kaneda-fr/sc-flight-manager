@@ -1321,8 +1321,14 @@ a target chosen, names it 0.1 s before the jump, and calibrates only while the n
 - `scfm/mission_book.py` keeps each mission seen in Game.log or tracked in the telemetry until the log
   writes its end (completed, failed, abandoned) or the pilot clears it. Published as `open_missions`, saved
   in `<cache>/open_missions.json` (titles, places and mission ids only; never from a replay).
-- Why: the log starts again with each game launch and does not list the open contracts again (seen in the
-  recordings of 2026-12-27), and the telemetry gives the tracked contract only.
+- Why: the log starts again with each game launch, and the telemetry gives the tracked contract only.
+- **Back in the universe** (user, 2026-12-30: "missions should clear, like in game"): the game writes "Contract Accepted" again,
+  with the same mission id, for each mission it still has (recordings: after a crash, 2026-12-28 17:42, and a reload, 2026-12-27
+  14:35). Otherwise it lists nothing and those ids never come back (2026-12-27 09:44 and 11:31, 2026-12-30). The server seems to
+  decide, not the time away: kept on the same shard after the crash, gone after 17 minutes on another one (2026-12-27). So,
+  60 s after the universe is loaded, a mission not listed since `Join PU` is taken off, here and in HAUL, and counts neither
+  as failed nor as abandoned. The tracked one stays. Both recordings had one mission open: with several, one that the game
+  would not list comes back with its next log line.
 - MISSION panel: the others under the tracked one, with what comes next and the pickups and drop-offs done.
   One thin line each, with the green progress squares. Dim title: not seen yet in this game session.
   CLEAR brings, for 8 s, touch-size ✕ keys (one mission) and CLEAR ALL (all but the tracked one).
