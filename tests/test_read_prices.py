@@ -109,3 +109,25 @@ def test_a_broken_or_odd_file_is_ignored(tmp_path):
         b = book(path)
         b.load()
         assert b.apply([]) == []
+
+
+def test_the_shared_uex_client_hands_the_read_prices_to_its_sessions():
+    """The real client: the services ask a session, the server gives the reader to the client."""
+    import asyncio
+    import time
+
+    from scfm.haul_route import UexDistances
+    from scfm.trade.prices import load_prices
+
+    class Reader:
+        def apply(self, rows):
+            return [{**row, "price_buy": 7} for row in rows]
+
+    async def body():
+        uex = UexDistances()
+        uex._tables["commodities_prices_all"] = (time.monotonic() + 60, [{"price_buy": 5}])      # cached: no network
+        async with uex.session() as before:
+            plain = await load_prices(before)
+            uex.read_prices = Reader()
+            return plain, await load_prices(before)
+    assert asyncio.run(body()) == ([{"price_buy": 5}], [{"price_buy": 7}])

@@ -488,6 +488,10 @@ class _UexSession:
     def __init__(self, provider: UexDistances, session: aiohttp.ClientSession) -> None:
         self.provider, self.session = provider, session
 
+    @property
+    def read_prices(self):
+        return self.provider.read_prices
+
     async def terminals(self) -> list[dict]:
         self.provider.check()
         now = time.monotonic()
