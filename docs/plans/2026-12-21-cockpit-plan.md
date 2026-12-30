@@ -1434,3 +1434,18 @@ lines on one client; the jurisdiction rule against a real monitored zone.
 
 Not built: the Hull's arms from the log (only the retract command was ever seen); the time until a claimed ship is
 ready (not in the log); mission boxes (WP45).
+
+## WP49 — The bases' layouts from the player's own game files (first part; user, 2026-12-30)
+
+Goal: the base selected as the target, drawn in 3D on the QT screen (a test view of Shubin Hub MGB-229 was shown and
+liked; the choice "from my game files" is the user's). This part only reads the data; nothing is drawn yet.
+
+- `scfm/gamedata/archive.py` finds one entry in `Data.p4k` by searching the directory as bytes, 4 MB at a time, in both
+  known layouts (ZIP64 "v1", and "v2"). Layouts from StarBreaker and unp4k (MIT), own code. **An encrypted entry is
+  refused; SCFM holds no key.** Whether `nyx1.socpak` is encrypted is not known yet.
+- `cryxml.py` reads the game's binary XML; `bases.py` walks sectors > clusters > bases > tiles (tree found by
+  starorg-lab) and keeps the named bases with a landing pad: position, largest pad, and per block its kind, nominal
+  size, metres east and north, and angle. The files give no outline or height.
+- Read once per patch, in a thread, when the game is found; kept in `<cache>/game_bases.json`, never shipped or
+  committed. The app log says `game files: N bases read in S s`, or why there are none. Not in the demo or a replay.
+- Made-up archive of 1.3 million entries on the Mac: 0.15 s (v1), 1.0 s (v2). Not measured on the gaming PC.

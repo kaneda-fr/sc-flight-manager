@@ -31,6 +31,7 @@ from scfm.dev.perf import read_game
 from scfm.flight_log import FlightLog
 from scfm.landing import LandingGuide, load_brakes, save_brakes
 from scfm.gamelog import LogTail, Tracker, parse_line
+from scfm.gamedata.bases import load as load_bases
 from scfm.gamelog.arms import Arms
 from scfm.gamelog.cargo_lift import CargoLift, load_calls, save_calls
 from scfm.gamelog.notices import Notices
@@ -230,7 +231,7 @@ class Core:
                  actions_factory=ActionClient.for_pool,
                  cargo_path=None, mission_path=None, cargo_table: dict | None = None,
                  qt_fuel_path=None, landing_path=None, eta_path=None, jump_path=None, places_path=None,
-                 book_path=None, loads_path=None,
+                 book_path=None, loads_path=None, bases_path=None,
                  recording=None, replay_file: Path | None = None, mock: bool = False,
                  log_listener=None, dev=None,
                  wall_clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)) -> None:
@@ -269,6 +270,8 @@ class Core:
         self._eta_published = None
         self.places = PlaceBook()           # what the game's numbers are called, on each server
         self._places_path = places_path
+        self.bases: list[dict] = []         # WP49: the bases' layouts, from the player's own game files
+        self._bases_path = None if mock or replay_file is not None else bases_path
         self.jump_eta = JumpEta(self.places)    # WP41: time of the selected jump, before it starts
         self._jump_path = jump_path
         self._jumped = False                # out of a jump, its calibration not cleared yet
@@ -349,6 +352,10 @@ class Core:
         if self._recording is not None and report.pool is not None:
             self._recording.set_pool(report.pool)
         self._exe = getattr(report, "exe", None)
+        if self._exe is not None and self._bases_path is not None:
+            task = asyncio.get_running_loop().create_task(self._load_bases(self._exe))
+            self._learned_saves.add(task)
+            task.add_done_callback(self._learned_saves.discard)
         if self._source in ("none", "profile"):
             await self._load_profile()
         if not report.telemetry_ok:
@@ -1007,6 +1014,17 @@ class Core:
             self._client.set_passphrase(passphrase)   # a manual entry always retries
             if self._link == "live":
                 self._refresh_actions()
+
+    async def _load_bases(self, exe) -> None:
+        """The layouts of the bases, read once per patch, off the loop. The app works the same without them."""
+        try:
+            got = await asyncio.to_thread(load_bases, exe, self._bases_path)
+        except Exception:  # noqa: BLE001 - an extra must not stop telemetry
+            log.exception("reading the base layouts failed")
+            return
+        self.bases = got.bases
+        what = f"no base layouts ({got.error})" if got.error else f"{len(got.bases)} bases"
+        log.info("game files: %s %s", what, "from the cache" if got.seconds is None else f"read in {got.seconds:.1f} s")
 
     async def _load_profile(self) -> None:
         """Look for the passphrase in the game profile (off the loop). Never overrides a

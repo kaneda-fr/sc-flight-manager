@@ -14,6 +14,7 @@ dependencies = [
     "pystray>=0.19",    # tray icon
     "pillow>=10.4",     # tray icon image
     "grpcio>=1.85.4",   # telemetry stream (no codegen: grpcio-tools not needed)
+    "zstandard>=0.26.0",   # entries of the game archive (scfm/gamedata)
 ]
 
 [project.scripts]

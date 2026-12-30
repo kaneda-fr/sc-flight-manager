@@ -36,6 +36,8 @@ Python 3.12, managed with uv. Add dependencies with `uv add`, never by hand-edit
 - **Don't commit game data or third-party sources.** No dumped schemas (`schema-*.pb`), no
   copies of the unlicensed community `sc-telemetry-api` protos, no StarCitizen.exe excerpts.
   Test fixtures build their descriptors in code (`tests/schema_fixtures.py`).
+- **Game files are read on the player's PC only** (`scfm/gamedata`): nothing from `Data.p4k` is shipped or committed,
+  and encrypted entries are never decrypted.
 - **VKB protocol facts come from MobiFlight's VKB support** (authoritative) with pyvkb as a
   secondary source. Cite the source in the design doc when you add or change a hardware fact.
   Unverified facts stay marked as unverified until `tools/discover_vkb.py` confirms them.
@@ -69,6 +71,7 @@ change per commit, tests passing. Never commit secrets, `.env`, `discovery.json`
 ```
 scfm/schema/      locate exe, probe embedded schema, load pool, verify, diff
 scfm/mock/        mock mode: hand-built schema, generated session, no-op actions
+scfm/gamedata/    base layouts from the player's own Data.p4k
 scfm/vkb/         LED report encoder, inventory (ids, PIDs, buttons), HID devices
 scfm/ui/          aiohttp status server, status page, tray + window shell
 scfm/dev/         dev mode: debug port (server, rings, token) and its client
