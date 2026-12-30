@@ -112,10 +112,30 @@ def test_a_cut_archive_is_an_error(make):
         archive.read(p, NAME)
 
 
-def test_an_entry_too_big_to_be_a_layout_is_refused(make, monkeypatch):
-    monkeypatch.setattr(archive, "BIGGEST", 100)
+@pytest.mark.parametrize("method", [0, 8, 100])
+def test_a_large_entry_comes_in_pieces(make, monkeypatch, method):
+    data = bytes(range(256)) * 40
+    p = make([(OTHER, b"no", 0, 0), (NAME, data, method, 0)])
+    monkeypatch.setattr(archive, "PIECE", 1000)
+    size, *pieces = archive.stream(p, NAME)
+    assert size == len(data) and b"".join(pieces) == data
+    assert len(pieces) > 5 and max(map(len, pieces)) <= 1000
+
+
+@pytest.mark.parametrize("method", [0, 8, 100])
+@pytest.mark.parametrize("said", [99, 101])
+def test_a_size_that_is_not_the_real_one_is_refused(method, said):
     with pytest.raises(archive.Unreadable):
-        archive.read(make([(NAME, b"y" * 101, 100, 0)]), NAME)
+        archive.unpack(pack(b"x" * 100, method), method, said)
+
+
+def test_more_than_the_size_said_is_not_unpacked(monkeypatch):
+    monkeypatch.setattr(archive, "PIECE", 1000)
+    got = []
+    with pytest.raises(archive.Unreadable):
+        for piece in archive.unpacked(io.BytesIO(pack(b"x" * 10_000_000, 100)), 100, 5000):
+            got.append(len(piece))
+    assert sum(got) <= 5000
 
 
 # ---- the game's binary XML

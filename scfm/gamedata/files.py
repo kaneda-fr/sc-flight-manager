@@ -3,7 +3,7 @@
 Only entries of the game's archive, by their name in it: never a path on the PC. Encrypted entries are refused."""
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from scfm.cargo import _read_json
@@ -34,8 +34,9 @@ class GameFiles:
     def search(self, text: str, limit: int) -> list[dict]:
         return archive.search(self.path(), text, limit)
 
-    def read(self, name: str) -> bytes:
-        return archive.read(self.path(), name)
+    def stream(self, name: str) -> Iterator:
+        """Its size, then its bytes in pieces."""
+        yield from archive.stream(self.path(), name)
 
     def bases(self) -> dict:
         got = bases.load(self.path().parent / "Bin64" / "StarCitizen.exe", self._cache)

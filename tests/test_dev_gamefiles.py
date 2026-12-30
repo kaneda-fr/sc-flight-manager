@@ -137,3 +137,25 @@ def test_bases_is_an_error_when_the_pc_has_none(pc, capsys, monkeypatch):
     monkeypatch.setattr(bases, "load", lambda *a: bases.Loaded([], "encrypted"))
     code, _, err = cli(capsys, "bases")
     assert code == 1 and "encrypted" in err
+
+
+def test_a_large_file_is_sent_in_pieces(tmp_path, game, monkeypatch):
+    monkeypatch.setattr(archive, "PIECE", 100)
+
+    async def body(env):
+        r = await env.client.get("/dev/game/file", params={"name": NAME}, headers=env.auth)
+        again = await env.client.get("/dev/game/files?find=one", headers=env.auth)      # the next request is not blocked
+        return r.status, r.content_length, await r.read(), again.status
+    assert serve(tmp_path, body, game=game) == (200, len(good()), good(), 200)
+
+
+def test_a_file_that_breaks_on_the_way_is_not_kept(pc, capsys, monkeypatch):
+    def broken(self, name):
+        yield 1000
+        yield b"x" * 10
+        yield b"x" * 10
+        raise archive.Unreadable("cut")
+    monkeypatch.setattr(GameFiles, "stream", broken)
+    code, _, err = cli(capsys, "file", XML)
+    assert code == 1 and "cut short" in err
+    assert not [f for f in (pc / "game").rglob("*") if f.is_file()]

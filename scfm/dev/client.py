@@ -124,26 +124,29 @@ def _print(value) -> None:
     print(json.dumps(value), flush=True)
 
 
-def pull(api: Api, name: str, pc: str | None = None) -> Path:
-    folder = remote_dir(pc)
-    folder.mkdir(parents=True, exist_ok=True)
-    target = folder / name
-    with api.open(f"/dev/recordings/{name}") as resp:
-        expected = int(resp.headers["Content-Length"])
-        with tempfile.NamedTemporaryFile(dir=folder, suffix=".part", delete=False) as out:
-            try:
-                got = 0
-                while chunk := resp.read(1 << 20):
-                    out.write(chunk)
-                    got += len(chunk)
-                if got != expected:
-                    raise ClientError(f"download cut short: {got} of {expected} bytes")
-            except BaseException:
-                out.close()
-                os.unlink(out.name)
-                raise
+def download(resp, target: Path) -> Path:
+    """The answer's body into `target`, which appears only once it is whole."""
+    expected = int(resp.headers["Content-Length"])
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=target.parent, suffix=".part", delete=False) as out:
+        try:
+            got = 0
+            while chunk := resp.read(1 << 20):
+                out.write(chunk)
+                got += len(chunk)
+            if got != expected:
+                raise ClientError(f"download cut short: {got} of {expected} bytes")
+        except BaseException:
+            out.close()
+            os.unlink(out.name)
+            raise
     os.replace(out.name, target)
     return target
+
+
+def pull(api: Api, name: str, pc: str | None = None) -> Path:
+    with api.open(f"/dev/recordings/{name}") as resp:
+        return download(resp, remote_dir(pc) / name)
 
 
 def local_name(name: str) -> Path:
@@ -209,8 +212,8 @@ def run(args) -> None:
     elif command == "file":
         name = local_name(args.name)
         with api.open("/dev/game/file", {"name": args.name}, SLOW) as resp:
-            data = resp.read()
-        _print({"saved": str(keep(name, data, pc)), "size": len(data)})
+            path = download(resp, remote_dir(pc) / "game" / name)
+        _print({"saved": str(path), "size": path.stat().st_size})
     elif command == "bases":
         got = api.get("/dev/game/bases", timeout=SLOW)
         if got["error"]:

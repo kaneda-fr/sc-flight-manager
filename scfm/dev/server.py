@@ -12,6 +12,7 @@ import hmac
 import importlib.metadata
 import ipaddress
 import json
+import logging
 import os
 import platform
 import stat
@@ -27,6 +28,7 @@ from scfm.gamedata import archive
 from scfm.gamedata.files import GameFiles, NoGame
 from scfm.telemetry.session import NAME_RE, read_header, recordings
 
+log = logging.getLogger(__name__)
 PORT = 9242
 MAX_STREAMS = 4
 MAX_LIMIT = 10_000
@@ -80,10 +82,13 @@ def _listing(directory: Path) -> list[dict]:
         except OSError:
             continue
         if stat.S_ISREG(st.st_mode):
-            out.append({"name": path.name, "size": st.st_size,
-                        "date": dt.datetime.fromtimestamp(st.st_mtime, dt.timezone.utc)
-                        .isoformat(timespec="seconds")})
+            out.append(_entry(path, st))
     return out
+
+
+def _entry(path: Path, st: os.stat_result) -> dict:
+    return {"name": path.name, "size": st.st_size,
+            "date": dt.datetime.fromtimestamp(st.st_mtime, dt.timezone.utc).isoformat(timespec="seconds")}
 
 
 def _inspect(path: Path) -> int:
@@ -261,7 +266,9 @@ def make_dev_app(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: s
         if not NAME_RE.fullmatch(name):              # never a path built from unchecked input
             raise web.HTTPNotFound()
         path = directory / name
-        left = await asyncio.to_thread(_inspect, path)
+        return await send(request, path, await asyncio.to_thread(_inspect, path))
+
+    async def send(request, path: Path, left: int):
         fh = await asyncio.to_thread(open, path, "rb")
         try:
             resp = web.StreamResponse(headers={"Content-Type": "application/octet-stream"})
@@ -283,20 +290,20 @@ def make_dev_app(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: s
     async def ask_game(what, *args):
         if game is None:
             raise web.HTTPNotFound(text="no game files here")
-        async with one_at_a_time:
-            try:
-                return await asyncio.to_thread(what, game, *args)
-            except NoGame:
-                raise web.HTTPNotFound(text="the game was not found: start it once") from None
-            except archive.Missing:
-                raise web.HTTPNotFound(text="no such file in the game's archive") from None
-            except archive.Encrypted:
-                raise web.HTTPForbidden(text="encrypted in the game's archive: not read") from None
-            except archive.ArchiveError as e:
-                raise web.HTTPInternalServerError(text=f"the archive could not be read: {e}") from None
+        try:
+            return await asyncio.to_thread(what, *args)
+        except NoGame:
+            raise web.HTTPNotFound(text="the game was not found: start it once") from None
+        except archive.Missing:
+            raise web.HTTPNotFound(text="no such file in the game's archive") from None
+        except archive.Encrypted:
+            raise web.HTTPForbidden(text="encrypted in the game's archive: not read") from None
+        except archive.ArchiveError as e:
+            raise web.HTTPInternalServerError(text=f"the archive could not be read: {e}") from None
 
     async def game_bases(_request):
-        return web.json_response(await ask_game(GameFiles.bases))
+        async with one_at_a_time:
+            return web.json_response(await ask_game(GameFiles.bases, game))
 
     async def game_files(request):
         find = request.query.get("find", "")
@@ -308,13 +315,41 @@ def make_dev_app(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: s
             _bad("limit must be a number")
         if not 1 <= limit <= MAX_FOUND:
             _bad(f"limit must be 1..{MAX_FOUND}")
-        return web.json_response({"files": await ask_game(GameFiles.search, find, limit)})
+        async with one_at_a_time:
+            return web.json_response({"files": await ask_game(GameFiles.search, game, find, limit)})
 
     async def game_file(request):
         name = request.query.get("name", "")
         if not 0 < len(name) <= 1000:
             _bad("name is missing or too long")
-        return web.Response(body=await ask_game(GameFiles.read, name), content_type="application/octet-stream")
+        async with one_at_a_time:
+            pieces, job = iter(()) if game is None else game.stream(name), None
+
+            def ask():
+                nonlocal job                # a thread cannot be stopped: the last one is waited for below
+                job = asyncio.ensure_future(ask_game(next, pieces, b""))
+                return asyncio.shield(job)
+            try:
+                size, piece = await ask(), await ask()          # what can be refused is refused before the answer starts
+                resp = web.StreamResponse(headers={"Content-Type": "application/octet-stream"})
+                resp.content_length = size
+                await resp.prepare(request)
+                try:
+                    while piece:
+                        await resp.write(piece)
+                        seen(request[ADDRESS])
+                        piece = await ask()
+                except web.HTTPException as error:      # too late for a refusal: a cut answer says it, at once
+                    log.warning("a game file was cut short: %s", error.text)
+                    if request.transport is not None:
+                        request.transport.close()
+                return resp
+            finally:
+                if job is not None:
+                    await asyncio.wait({job})
+                    job.cancelled() or job.exception()
+                if game is not None:
+                    await asyncio.to_thread(pieces.close)
 
     async def end_streams(_app):
         tap.close()

@@ -9,6 +9,7 @@ between two pieces and the memory stays small.
 """
 from __future__ import annotations
 
+import io
 import os
 import struct
 import zlib
@@ -20,7 +21,6 @@ from typing import BinaryIO, NamedTuple
 import zstandard
 
 PIECE = 4 << 20
-BIGGEST = 256 << 20             # bytes of one unpacked entry; a planet's layout is far below
 _FOOTER, _ROW = 175, 204        # v2
 _V2_END = bytes([2, 0, 0x4A, 0x69, 0x6A, 0x69])
 _V2_NAME, _V2_CRYPTED = 34, 170     # in a row: where the name is, the encryption mark
@@ -53,14 +53,22 @@ class _Entry(NamedTuple):
     header: bool                # a local header stands before the data
 
 
-def read(path: Path, name: str) -> bytes:
-    """The unpacked bytes of entry `name` (any case, either slash). Blocking: call it in a thread."""
+def stream(path: Path, name: str) -> Iterator:
+    """Entry `name` (any case, either slash), whatever its size: first how many bytes it has, then the bytes
+    themselves, in pieces. Blocking: take each piece in a thread."""
     with _opened(path) as (f, tail, tail_at, end):
         wanted = _plain(name.encode())
         entry = _find_v2(f, tail, end, wanted) if tail.endswith(_V2_END) else _find_v1(f, tail, tail_at, end, wanted)
         if entry.crypted:
             raise Encrypted(name)
-        return _unpack(_data(f, entry, end), entry.method, entry.size)
+        yield entry.size
+        yield from unpacked(_Part(f, *_place(f, entry, end)), entry.method, entry.size)
+
+
+def read(path: Path, name: str) -> bytes:
+    """The same in one piece, for an entry known to be small."""
+    _, *pieces = stream(path, name)
+    return b"".join(pieces)
 
 
 def search(path: Path, text: str, limit: int) -> list[dict]:
@@ -83,8 +91,7 @@ def _opened(path: Path) -> Iterator[tuple[BinaryIO, bytes, int, int]]:
 
 
 def unpack(data: bytes, method: int, size: int) -> bytes:
-    """An entry of an archive inside the archive."""
-    return _unpack(data, method, size)
+    return b"".join(unpacked(io.BytesIO(data), method, size))
 
 
 def _plain(name: bytes) -> bytes:
@@ -239,33 +246,61 @@ def _search_v2(f: BinaryIO, tail: bytes, end: int, wanted: bytes, limit: int) ->
     return out
 
 
-def _data(f: BinaryIO, e: _Entry, end: int) -> bytes:
-    if e.packed > BIGGEST or e.size > BIGGEST:
-        raise Unreadable("too big")
+def _place(f: BinaryIO, e: _Entry, end: int) -> tuple[int, int]:
+    """Where the packed bytes are, and how many."""
     at = e.offset
     if e.header:
         head = _bytes(f, at, 30, end)
         if head[:4] not in (b"PK\x03\x04", b"PK\x03\x14"):
             raise Unreadable("no local header")
         at += 30 + sum(struct.unpack_from("<HH", head, 26))
-    return _bytes(f, at, e.packed, end)
+    if at + e.packed > end:
+        raise Unreadable("past the end of the file")
+    return at, e.packed
 
 
-def _unpack(data: bytes, method: int, size: int) -> bytes:
-    if size > BIGGEST:
-        raise Unreadable("too big")
+class _Part:
+    """A part of a file, read as if it were one."""
+
+    def __init__(self, f: BinaryIO, at: int, left: int) -> None:
+        self._f, self._left = f, left
+        f.seek(at)
+
+    def read(self, n: int = -1) -> bytes:
+        data = self._f.read(self._left if n < 0 else min(n, self._left))
+        self._left -= len(data)
+        return data
+
+
+def unpacked(source, method: int, size: int) -> Iterator[bytes]:
+    """The unpacked bytes, `PIECE` at most at a time; an error when they are not exactly `size`."""
+    left = size
     try:
-        if method == 0:
-            out = data
-        elif method == 8:
-            out = zlib.decompressobj(-15).decompress(data, size + 1)
-        elif method == 100:
-            with zstandard.ZstdDecompressor().stream_reader(data) as reader:
-                out = reader.read(size + 1)
-        else:
-            raise Unreadable(f"compression {method}")
+        for piece in _pieces(source, method):
+            left -= len(piece)
+            if left < 0:
+                break
+            yield piece
     except (zlib.error, zstandard.ZstdError) as e:
         raise Unreadable(str(e)) from e
-    if len(out) != size:
+    if left:
         raise Unreadable("the size does not match")
-    return out
+
+
+def _pieces(source, method: int) -> Iterator[bytes]:
+    if method == 0:
+        while piece := source.read(PIECE):
+            yield piece
+    elif method == 8:
+        packer = zlib.decompressobj(-15)
+        while not packer.eof and (packed := packer.unconsumed_tail or source.read(PIECE)):
+            if piece := packer.decompress(packed, PIECE):
+                yield piece
+        while piece := packer.decompress(packer.unconsumed_tail, PIECE):
+            yield piece
+    elif method == 100:
+        with zstandard.ZstdDecompressor().stream_reader(source) as reader:
+            while piece := reader.read(PIECE):
+                yield piece
+    else:
+        raise Unreadable(f"compression {method}")
