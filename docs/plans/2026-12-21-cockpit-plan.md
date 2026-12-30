@@ -1473,7 +1473,7 @@ ready (not in the log); mission boxes (WP45).
 ## WP49 — The bases' layouts from the player's own game files (first part; user, 2026-12-30)
 
 Goal: the base selected as the target, drawn in 3D on the QT screen (a test view of Shubin Hub MGB-229 was shown and
-liked; the choice "from my game files" is the user's). This part only reads the data; nothing is drawn yet.
+liked; the choice "from my game files" is the user's). This part only reads the data; the drawing is the second part, below.
 
 - `scfm/gamedata/archive.py` finds one entry in `Data.p4k` by searching the directory as bytes, 4 MB at a time, in both
   known layouts (ZIP64 "v1", and "v2"). Layouts from StarBreaker and unp4k (MIT), own code. **An encrypted entry is
@@ -1485,3 +1485,38 @@ liked; the choice "from my game files" is the user's). This part only reads the 
   committed; it leaves the PC only when the player's own computer asks for it in dev mode (`scfm.dev bases`, `files`,
   `file`; user, 2026-12-30). The app log says `game files: N bases read in S s`, or why there are none. Not in the demo or a replay.
 - Made-up archive of 1.3 million entries on the Mac: 0.15 s (v1), 1.0 s (v2). Not measured on the gaming PC.
+
+### Second part: the target base in 3D on the QT screen (user, 2026-12-30)
+
+- `scfm/gamedata/terrain.py` reads the planet's height picture (`nyx1_elev.dds`, not encrypted, one point per 1.5 km) with the
+  layouts and keeps 41 x 41 heights around each base (30 km each way). The picture has no scale: it is fitted on the
+  bases' own altitudes, and left out when they do not agree with it. Same cache, same rules: never shipped.
+- Drawn **on approach only** (user, 2026-12-30): from the arrival at a base to the landing. While a target is chosen, aligned on
+  or travelled to, the screen is as before. `quantum.approach` is the name of the base, `quantum.base` the one to draw: a part of a hub
+  is drawn as its hub. The page asks `/api/base?name=` once per base. No layout: no view.
+- The view lies behind the text, without the drive's rows; only the way out (EXIT, below) shows, in a climb. Blocks have their nominal size, guessed heights; the ground is drawn three times as high.
+- **Pads** (user, 2026-12-30): green when the ship's longest side is no longer than the pad's nominal size, red with a cross when it is,
+  plain when the ship's size is not known. Sizes: `longest_side_m` in `scfm/data/ships.json`, from api.star-citizen.wiki
+  (`tools/build_ship_table.py`); 290 of the 298 ships compared agree with the game's own file, the other 8 are longer in the table. An edition
+  has its base ship's size. Green says that the ship fits, not that the pad is free: the telemetry does not tell. The usable part of a
+  pad is not verified by a landing.
+- **Zoom** (user, 2026-12-30): from the base in its hills in to its pads, 4 s there, out again, 2 s, and so on. 6 s each way: compared at 4, 6, 8 and 12 s;
+  at 4 s the picture grows by up to 122 % a second (70 % at 6 s), at 8 and 12 s the pads are too small to read for 10 and 14 s of a cycle (8 at 6 s).
+  With reduced motion it stays at the pads.
+- **Ahead is up**: the view turns with the ship's heading, and its far end comes closer as the ship descends. The recordings show the
+  heading live only near a planet (where the game gives an altitude); far away it stays at its last value, so the view keeps north up or its last
+  direction there. The telemetry gives no ship position, so the ship is not drawn on it.
+- Drawn again only when the heading or the distance changed: 20 times a second while it zooms, 5 while it stays; 1 to 4 ms each on the Mac. Not measured on the gaming PC.
+- From the arrival at a base to the landing the screen is called **APPROACH TARGET** (user, 2026-12-30), without the drive's
+  IDLE; a new target, a jump or the landing ends it.
+- Dark in SCM and replaced by MAINTENANCE when landed, as before.
+- **EXIT ATMOSPHERE** takes over the pill, like OBSTRUCTED, when a target is set and the ship is too low to calibrate (user,
+  2026-12-30). The game says it in its HUD only. In two descents over Nyx I the calibration stopped for good at 9,006 and
+  9,029 m: the limit is 9,000 m there, and nothing is said over a planet whose limit is not known. "Too close" is not
+  detected: no recording holds a case.
+- **EXIT** takes the ETA row under that limit, with a target or in a climb of 10 m/s or more (user, 2026-12-30): the time
+  left, the height left, and the bar filling up to the limit. From the climb of the moment, averaged over about
+  1 s (the total speed would count level flight), and its change, taken to fade over 3 s. On the one recorded climb: 2.5 s
+  off on average, 6.4 s without the change. The G meter gives the same gain but no direction, so braking would read as
+  speeding up. The air density follows the altitude exactly on Nyx I (0.435 at 9,000 m): it adds nothing there, and
+  whether the limit is an altitude or a density needs a second planet.

@@ -1,8 +1,73 @@
-"""Why the game just refused the quantum jump, from Game.log: an obstructed destination, or a preparation
-that failed. The telemetry says neither."""
+"""Why the quantum jump is refused. From Game.log: an obstructed destination, or a preparation that failed. From the
+altitude: too low over a planet to calibrate. The telemetry says none of them."""
 from __future__ import annotations
 
+import math
+
+from scfm.ui.quantum import duration
+
 HOLD_S = 60.0       # after the last such line
+# Metres above sea level under which the drive never calibrates, spooled or not. Nyx I: it stopped at 9,006 and 9,029 m
+# in two descents (recordings of 2026-12-29 and 30). A planet not listed is not guessed.
+FLOOR_M = {"Nyx I": 9000.0}
+CLIMB_MS = 10.0     # slower is not climbing out
+SMOOTH_S = 1.0      # the climb and its change are averaged over about this long
+GAIN_S = 3.0        # a ship gaining speed goes on for about this long: the best fit on a recorded climb
+GAP_S = 5.0         # a climb older than this says nothing
+LONGEST_S = 600.0
+
+
+def in_atmosphere(places: list | None, altitude: float | None) -> bool:
+    """Too low over the planet, the last of `places`, for the drive to calibrate."""
+    return bool(places) and altitude is not None and altitude < FLOOR_M.get(places[-1], float("-inf"))
+
+
+class ClimbOut:
+    """The way left up to where the drive calibrates. At the climb of the moment, not at the speed: level flight gets
+    nowhere. The climb's own change counts too, for a while. The G meter would say as much, but not whether the ship
+    speeds up or brakes. On a recorded climb: 2.5 s off on average, 6.4 s without the change."""
+
+    def __init__(self) -> None:
+        self._climb: float | None = None
+        self._last: float | None = None         # the climb as read, not averaged
+        self._gain = 0.0                        # m/s²
+        self._at = 0.0
+
+    def status(self, places: list | None, altitude: float | None, climb: float | None, target: bool, now: float) -> dict | None:
+        """None above the limit, or with neither a target nor a climb. Without a climb there is no time."""
+        after = now - self._at
+        if climb is None or self._climb is None or not 0 <= after <= GAP_S:
+            self._climb, self._gain = climb, 0.0
+        elif after > 0:
+            share = -math.expm1(-after / SMOOTH_S)
+            self._climb += (climb - self._climb) * share
+            self._gain += ((climb - self._last) / after - self._gain) * share
+        self._last, self._at = climb, now
+        if not in_atmosphere(places, altitude):
+            return None
+        rising = self._climb is not None and self._climb >= CLIMB_MS
+        if not rising and not target:
+            return None
+        floor = FLOOR_M[places[-1]]
+        left = floor - altitude
+        seconds = math.ceil(round(self._time(left), 3)) if rising else None
+        if seconds is not None and seconds > LONGEST_S:
+            seconds = None
+        return {"seconds": seconds, "time": None if seconds is None else duration(seconds),
+                "left_m": round(left, -2), "progress": round(max(0.0, altitude / floor), 3)}
+
+    def _time(self, left: float) -> float:
+        extra = self._gain * GAIN_S                         # the speed still to come, or to go
+        if self._climb + extra < CLIMB_MS:                  # braking to a stop: it will not last
+            return left / self._climb
+        low, high = 0.0, left / min(self._climb, self._climb + extra)
+        for _ in range(30):
+            t = (low + high) / 2
+            if self._climb * t + extra * (t + GAIN_S * math.expm1(-t / GAIN_S)) < left:
+                low = t
+            else:
+                high = t
+        return high
 
 
 class QtBlocked:

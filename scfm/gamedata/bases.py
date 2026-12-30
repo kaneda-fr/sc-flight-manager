@@ -22,12 +22,12 @@ from typing import NamedTuple
 from xml.etree import ElementTree as ET
 
 from scfm.cargo import _read_json, _write
-from scfm.gamedata import archive, cryxml
+from scfm.gamedata import archive, cryxml, terrain
 from scfm.telemetry.profile import channel_root
 
 log = logging.getLogger(__name__)
 
-VERSION = 1
+VERSION = 2                     # 2: with the ground around each base
 PLANET = "Data\\ObjectContainers\\PU\\system\\nyx\\nyx1.socpak"
 _NAME = re.compile(r"\((.*)\)\s*(?:-\d+)?$")
 _TILE = re.compile(r"tile_(?:[a-z]+_[a-z]_|encounter_)(.+?)_(\d+)m(?:_|$)")
@@ -53,6 +53,7 @@ def load(exe: Path, cache: Path) -> Loaded:
     start, found, error = time.perf_counter(), [], None
     try:
         found = layouts(cryxml.parse(_member(archive.read(path, PLANET), "nyx1.xml")))
+        _add_ground(path, found)
     except archive.Missing:
         error = "missing"
     except archive.Encrypted:
@@ -66,6 +67,20 @@ def load(exe: Path, cache: Path) -> Loaded:
     except OSError:
         log.warning("the base layouts could not be saved")
     return got
+
+
+def _add_ground(path: Path, found: list[dict]) -> None:
+    """Adds "alt" and "ground" (scfm/gamedata/terrain.py) to each base. The layouts are worth keeping without them."""
+    try:
+        ground = terrain.around(archive.read(path, terrain.PLANET), [b["loc"] for b in found])
+    except (archive.ArchiveError, ValueError) as e:
+        log.info("no ground around the bases: %s", type(e).__name__)
+        return
+    if ground is None:
+        log.info("no ground around the bases: the height picture is not as expected")
+        return
+    for base, (alt, heights) in zip(found, ground):
+        base["alt"], base["ground"] = alt, heights
 
 
 def _member(pak: bytes, name: str) -> bytes:

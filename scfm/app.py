@@ -228,7 +228,7 @@ def main(argv=None) -> None:
                                   trade_path=state_dir / "trade.json",
                                   trade_log=trade_log,
                                   uex_path=uex_path, dev=dev, xeneon=xeneon, update=update,
-                                  price_reader=price_reader)
+                                  price_reader=price_reader, on_base=core.layout)
         if args.dev:                # before the first frame: its rings miss nothing
             await start_dev()
         loop.create_task(core.load_state())

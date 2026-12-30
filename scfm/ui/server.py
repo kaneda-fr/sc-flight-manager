@@ -174,7 +174,8 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
              dev: DevMode | None = None,
              xeneon: XeneonControl | None = None,
              update: UpdateCheck | None = None,
-             price_reader: PriceReader | None = None) -> web.Application:
+             price_reader: PriceReader | None = None,
+             on_base: Callable[[str], dict | None] | None = None) -> web.Application:
     haul_distances = distances or UexDistances()
 
     async def page(_request):
@@ -193,6 +194,13 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
             raise web.HTTPNotFound()
         return web.FileResponse(STATIC / "ships" / f"{slug}.svg",
                                 headers={"Content-Type": "image/svg+xml"})
+
+    async def base(request):
+        """The layout of the ground base `name`, for the 3D view (snap.quantum.base)."""
+        found = on_base(request.query.get("name", "")) if on_base is not None else None
+        if found is None:
+            raise web.HTTPNotFound()
+        return web.json_response(found, headers={"Cache-Control": "no-cache"})
 
     async def ship_model(request):
         slug = request.match_info["slug"]
@@ -390,6 +398,7 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
                     web.get("/static/quiet.js", quiet),
                     web.get("/static/ships/{slug}.svg", ship_art),
                     web.get("/static/ships3d/{slug}.glb", ship_model),
+                    web.get("/api/base", base),
                     web.get("/api/status", status),
                     web.get("/api/events", events), web.post("/api/page", set_page),
                     web.post("/api/identify", identify), web.post("/api/ledmap", set_ledmap),
@@ -425,7 +434,8 @@ async def serve(hub: StatusHub, port: int = 0,
                 dev: DevMode | None = None,
                 xeneon: XeneonControl | None = None,
                 update: UpdateCheck | None = None,
-                price_reader: PriceReader | None = None
+                price_reader: PriceReader | None = None,
+                on_base: Callable[[str], dict | None] | None = None
                 ) -> tuple[web.AppRunner, int]:
     """Start on 127.0.0.1; port 0 picks a free one. Returns (runner, port)."""
     distances = UexDistances()
@@ -445,7 +455,7 @@ async def serve(hub: StatusHub, port: int = 0,
         trade_log.attach(trade_cargo)
     app = make_app(hub, on_page, on_identify, on_ledmap, on_passphrase, on_action,
                    on_check, on_cargo, on_mission, on_missions_reset, on_missions_clear, distances,
-                   trade_ops(trade, trade_loops, trade_cargo), setting.set, dev, xeneon, update, price_reader)
+                   trade_ops(trade, trade_loops, trade_cargo), setting.set, dev, xeneon, update, price_reader, on_base)
 
     async def uex_watchers(_app):
         # here, not in make_app: only the running app may contact UEX on its own

@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from scfm.base_place import BasePlace
-from scfm.cargo import CargoBook, load_book, load_table, save_book
+from scfm.cargo import CargoBook, load_book, load_sizes, load_table, save_book
 from scfm.dev.perf import read_game
 from scfm.flight_log import FlightLog
 from scfm.landing import LandingGuide, load_brakes, save_brakes
@@ -43,12 +43,13 @@ from scfm.jump_eta import JumpEta, load_jumps, save_jumps
 from scfm.places import PlaceBook, load_places, save_places
 from scfm.mission_book import MissionBook, load_missions, save_missions
 from scfm.mission_eta import MissionEta, load_eta, save_eta
-from scfm.qt_blocked import QtBlocked
+from scfm.qt_blocked import ClimbOut, QtBlocked, in_atmosphere
 from scfm.server_health import ServerHealth
 from scfm.session import Session
 from scfm.qt_fuel import QtFuelMeter, load_rates, save_rates
 from scfm.state import StateStore, translate, translate_cockpit
 from scfm.state.cockpit import ContractDetails
+from scfm.ship_art import size_of
 from scfm.state.tri import Known
 from scfm.telemetry.actions import (ALLOWLIST, LOCAL_MIN_INTERVAL, ActionClient,
                                     ActionUnavailable)
@@ -255,6 +256,7 @@ class Core:
         self._quantum_published = None
         self._cockpit_published = None
         self._cargo_path, self._mission_path, self._cargo_table = cargo_path, mission_path, cargo_table
+        self._ship_sizes: dict[str, float] = {}
         self.cargo = CargoBook(cargo_table)
         self.missions = MissionOverrides()
         self._cargo_status = None
@@ -284,6 +286,7 @@ class Core:
         self._base_published: object = _NEVER
         self._hubs_published: dict = {}     # part of a hub -> its core: one place
         self.qt_blocked = QtBlocked()       # WP48: why the jump was refused
+        self.climb_out = ClimbOut()         # the way left up to where the drive calibrates
         self.session = Session()            # WP48: deaths, blueprints, aUEC spent
         self._session_published = None
         self.server_health = ServerHealth()
@@ -598,6 +601,7 @@ class Core:
         """Read the ship table, the saved hold and the mission overrides, off the loop."""
         if self._cargo_table is None:
             self._cargo_table = await load_table()
+        self._ship_sizes = await load_sizes()
         book = await load_book(self._cargo_path, self._cargo_table)
         seen = self.cargo.status()
         if seen is not None:                 # a frame arrived while the files were loading
@@ -773,7 +777,7 @@ class Core:
         quantum["locked"] = phase in ("IDLE", "ALIGNING") and ready and not self._jumped
         quantum["jump_seconds"] = quantum["jump_time"] = quantum["target"] = None
         quantum["target_set"] = quantum["surface"] = quantum["detour"] = False
-        quantum["blocked"] = quantum["fuel_need"] = None
+        quantum["blocked"] = quantum["fuel_need"] = quantum["exit"] = None
         with _spare_leds("the refused jump"):
             self.qt_blocked.observe(phase)
             quantum["blocked"] = self.qt_blocked.status(self._clock())
@@ -792,6 +796,13 @@ class Core:
             gm, rate = self.jump_eta.route_gm(), quantum["fuel_per_gm"]
             if gm and rate and (quantum["target_set"] or quantum["locked"]):
                 quantum["fuel_need"] = gm * rate
+            places, altitude, climb = (x.value if isinstance(x, Known) else None for x in (
+                getattr(view, k, None) for k in ("location_hierarchy", "altitude", "vertical_speed")))
+            out = self.climb_out.status(places, altitude, climb, quantum["target_set"], self._clock())
+            if phase in ("IDLE", "OFF", "COOLDOWN") and not quantum["calibration_ratio"]:
+                quantum["exit"] = out
+                if quantum["target_set"] and quantum["blocked"] != "obstructed" and in_atmosphere(places, altitude):
+                    quantum["blocked"] = "atmosphere"
         except Exception:  # noqa: BLE001 - the estimate must not cost the LEDs
             log.exception("the jump time failed")
             return
@@ -1027,6 +1038,29 @@ class Core:
             if self._link == "live":
                 self._refresh_actions()
 
+    def approaching(self, quantum: dict) -> str | None:
+        """The name of the ground base just arrived at, until the landing or the next target. The calibration does not
+        count as one: what is left of it lingers after the jump."""
+        if quantum.get("state") == "TRAVELING" or self.jump_eta.target[0] or not self.base.near:
+            return None
+        return self.jump_eta.base_name(self.base.near)
+
+    def base3d(self, quantum: dict) -> str | None:
+        """The ground base to draw: only on approach (user, 2026-12-30). A part of a hub is drawn as its
+        hub. None unless the layout is known."""
+        name = self.approaching(quantum)
+        drawn = self.places.hubs().get(name, name)
+        return drawn if drawn and self.layout(drawn) else None
+
+    def ship_side(self, ship) -> float | None:
+        """The longest side of the ship flown, metres; None when it is not in the table."""
+        return size_of(ship.value, self._ship_sizes) if isinstance(ship, Known) else None
+
+    def layout(self, name: str) -> dict | None:
+        """What the cockpit draws of the base `name`; None when there is none, or more than one."""
+        found = [b for b in self.bases if b["name"] == name]
+        return {k: found[0][k] for k in ("name", "pad", "blocks", "alt", "ground") if k in found[0]} if len(found) == 1 else None
+
     async def _load_bases(self, exe) -> None:
         """The layouts of the bases, read once per patch, off the loop. The app works the same without them."""
         try:
@@ -1112,6 +1146,12 @@ class Core:
          quantum["fuel_rate_live"]) = self.qt_fuel.estimate()
         view = self.store.cockpit_snapshot()
         self._predict_jump(quantum, view)
+        quantum["base"] = quantum["approach"] = quantum["ship_side_m"] = None
+        with _spare_leds("the base in 3D"):
+            quantum["approach"] = self.approaching(quantum)
+            quantum["base"] = self.base3d(quantum)
+            if quantum["base"]:
+                quantum["ship_side_m"] = self.ship_side(getattr(view, "vehicle_class_name", None))
         if quantum != self._quantum_published:
             self._quantum_published = quantum
             self.hub.publish(quantum=quantum)

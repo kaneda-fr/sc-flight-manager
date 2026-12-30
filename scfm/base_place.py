@@ -21,6 +21,7 @@ class BasePlace:
         self._point: str | None = None              # the base's number, arrived at or landed at
         self._until = 0.0                           # when a landing stops being there
         self._landed = False
+        self._touched = False                       # landed since the arrival
         self._places: list | None = None
 
     def observe(self, arrival: str | None, landed: bool | None, traveling: bool, places: list | None, now: float) -> None:
@@ -41,7 +42,13 @@ class BasePlace:
         elif now > self._until:
             self.reset()
         elif landed:
-            self._landed, self._places = True, places
+            self._landed = self._touched = True
+            self._places = places
+
+    @property
+    def near(self) -> str | None:
+        """The number of the base arrived at, until the landing."""
+        return None if self._touched else self._point
 
     @property
     def point(self) -> str | None:
