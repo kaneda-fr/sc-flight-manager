@@ -351,6 +351,16 @@ def make_dev_app(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: s
                 if game is not None:
                     await asyncio.to_thread(pieces.close)
 
+    async def screenshots(_request):
+        return web.json_response({"files": [_entry(path, st) for path, st in
+                                            await ask_game(GameFiles.screenshots, game)]})
+
+    async def screenshot(request):
+        found = await ask_game(GameFiles.screenshot, game, request.query.get("name", ""))
+        if found is None:
+            raise web.HTTPNotFound(text="no such screenshot")
+        return await send(request, *found)
+
     async def end_streams(_app):
         tap.close()
 
@@ -358,7 +368,7 @@ def make_dev_app(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: s
     routes = {"info": info, "snapshot": snapshot, "schema": schema, "actions": actions,
               "recent": recent, "stream": stream, "perf": perf, "recordings": listing,
               "recordings/{name}": download, "game/bases": game_bases, "game/files": game_files,
-              "game/file": game_file}
+              "game/file": game_file, "screenshots": screenshots, "screenshot": screenshot}
     app.add_routes([web.get(f"/dev/{path}", handler, allow_head=False)
                     for path, handler in routes.items()])
     app.on_shutdown.append(end_streams)

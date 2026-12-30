@@ -10,6 +10,8 @@
   python -m scfm.dev bases                  the bases' layouts, from the game's files
   python -m scfm.dev files TEXT [--limit N] names of the game's files that hold TEXT
   python -m scfm.dev file NAME              one of them, unpacked (both into remote/game/)
+  python -m scfm.dev screenshots            pictures taken in the game, newest first
+  python -m scfm.dev screenshot NAME        one of them, into remote/screenshots/
 
 K is frame, gamelog, app or state (several: comma separated). --host HOST[:PORT] replaces the
 saved one; the saved token is only ever sent to the saved host. --pc NAME, on connect and then on
@@ -28,6 +30,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from scfm.dev.server import PORT
+from scfm.gamedata.files import PICTURE
 from scfm.telemetry.session import NAME_RE
 
 
@@ -172,6 +175,8 @@ def run(args) -> None:
         raise ClientError(f"{pc!r} is not a name for a PC: letters, digits and - only")
     if command == "pull" and not NAME_RE.fullmatch(args.name):
         raise ClientError(f"{args.name!r} is not a recording name")
+    if command == "screenshot" and not PICTURE.fullmatch(args.name):
+        raise ClientError(f"{args.name!r} is not a screenshot's name")
     if command == "connect":
         host, port = parse_host(args.target)
         token = (args.token if args.token is not None else getpass.getpass("Token: ")).strip()
@@ -186,8 +191,8 @@ def run(args) -> None:
         answer = api.get("/dev/schema")
         for line in answer["checks"] or [answer]:
             _print(line)
-    elif command == "recordings":
-        for entry in api.get("/dev/recordings")["files"]:
+    elif command in ("recordings", "screenshots"):
+        for entry in api.get(f"/dev/{command}")["files"]:
             _print(entry)
     elif command == "perf":
         for sample in api.get("/dev/perf", {"limit": args.limit})["samples"]:
@@ -214,6 +219,10 @@ def run(args) -> None:
         with api.open("/dev/game/file", {"name": args.name}, SLOW) as resp:
             path = download(resp, remote_dir(pc) / "game" / name)
         _print({"saved": str(path), "size": path.stat().st_size})
+    elif command == "screenshot":
+        with api.open("/dev/screenshot", {"name": args.name}) as resp:
+            path = download(resp, remote_dir(pc) / "screenshots" / args.name)
+        _print({"saved": str(path), "size": path.stat().st_size})
     elif command == "bases":
         got = api.get("/dev/game/bases", timeout=SLOW)
         if got["error"]:
@@ -235,7 +244,7 @@ def main(argv=None) -> int:
     connect = sub.add_parser("connect", parents=[named])
     connect.add_argument("target", metavar="HOST[:PORT]")
     connect.add_argument("--token", help="as --token=TOKEN; without it, asked for and not shown")
-    for name in ("info", "snapshot", "schema", "actions", "recordings", "bases"):
+    for name in ("info", "snapshot", "schema", "actions", "recordings", "bases", "screenshots"):
         sub.add_parser(name, parents=[host])
     sub.add_parser("perf", parents=[host]).add_argument("--limit", type=int)
     for name in ("recent", "tail"):
@@ -248,6 +257,7 @@ def main(argv=None) -> int:
     files = sub.add_parser("files", parents=[host])
     files.add_argument("text", metavar="TEXT")
     files.add_argument("--limit", type=int)
+    sub.add_parser("screenshot", parents=[host]).add_argument("name", metavar="NAME")
     sub.add_parser("file", parents=[host]).add_argument("name", metavar="NAME")
     args = p.parse_args(argv)
     try:

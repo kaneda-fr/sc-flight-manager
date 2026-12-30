@@ -1,5 +1,6 @@
 """The game's files through dev mode. The archives are made up."""
 import json
+import os
 
 import pytest
 
@@ -159,3 +160,69 @@ def test_a_file_that_breaks_on_the_way_is_not_kept(pc, capsys, monkeypatch):
     code, _, err = cli(capsys, "file", XML)
     assert code == 1 and "cut short" in err
     assert not [f for f in (pc / "game").rglob("*") if f.is_file()]
+
+
+# ---- the player's screenshots
+
+SHOT = "ScreenShot-2026-12-30_10-11-12-ABC.jpg"
+
+
+@pytest.fixture
+def shots(game):
+    folder = game.path().parent / "ScreenShots"
+    folder.mkdir()
+    for age, name in ((20, "older shot (1).PNG"), (10, SHOT), (5, "notes.txt")):
+        (folder / name).write_bytes(name.encode())
+        os.utime(folder / name, (1_800_000_000 - age,) * 2)
+    (folder / "folder.jpg").mkdir()
+    return folder
+
+
+def test_screenshots_are_listed_newest_first_and_nothing_else(tmp_path, game, shots):
+    async def body(env):
+        r = await env.client.get("/dev/screenshots", headers=env.auth)
+        return r.status, (await r.json())["files"]
+    status, files = serve(tmp_path, body, game=game)
+    assert status == 200 and [f["name"] for f in files] == [SHOT, "older shot (1).PNG"]
+    assert files[0]["size"] == len(SHOT) and files[0]["date"].startswith("20")
+
+
+def test_no_screenshots_folder_is_an_empty_list(tmp_path, game):
+    async def body(env):
+        return await (await env.client.get("/dev/screenshots", headers=env.auth)).json()
+    assert serve(tmp_path, body, game=game) == {"files": []}
+
+
+@pytest.mark.parametrize("name,status", [
+    (SHOT, 200), ("notes.txt", 404), ("folder.jpg", 404), ("none.jpg", 404), ("../secret.jpg", 404),
+    ("..\\secret.jpg", 404), ("C:secret.jpg", 404), ("link.jpg", 404), ("", 404)])
+def test_only_a_picture_of_that_folder_is_sent(tmp_path, game, shots, name, status):
+    (shots.parent / "secret.jpg").write_bytes(b"secret")
+    try:
+        (shots / "link.jpg").symlink_to(shots.parent / "secret.jpg")
+    except OSError:
+        pass                    # Windows without the right to make links: the name is then missing
+
+    async def body(env):
+        r = await env.client.get("/dev/screenshot", params={"name": name}, headers=env.auth)
+        return r.status, await r.read()
+    got, data = serve(tmp_path, body, game=game)
+    assert got == status and b"secret" not in data and (status != 200 or data == SHOT.encode())
+
+
+def test_screenshots_need_a_token_and_a_game(tmp_path, monkeypatch):
+    monkeypatch.setattr("scfm.gamedata.files.USUAL", ())
+    urls = ("/dev/screenshots", "/dev/screenshot?name=a.jpg")
+
+    async def body(env):
+        return [(await env.client.get(u, headers=h)).status for h in ({}, env.auth) for u in urls]
+    assert serve(tmp_path, body, game=None) == [401, 401, 404, 404]
+
+
+def test_the_screenshot_commands(shots, pc, capsys):
+    code, out, _ = cli(capsys, "screenshots")
+    assert code == 0 and json.loads(out.splitlines()[0])["name"] == SHOT
+    code, out, _ = cli(capsys, "screenshot", SHOT)
+    saved = pc / "screenshots" / SHOT
+    assert code == 0 and json.loads(out) == {"saved": str(saved), "size": len(SHOT)} and saved.read_bytes() == SHOT.encode()
+    assert cli(capsys, "screenshot", "../x.jpg")[0] == 1

@@ -1,8 +1,12 @@
 """The game's files for dev mode: what the player's own computer may ask their PC for. Blocking: call it in a thread.
 
-Only entries of the game's archive, by their name in it: never a path on the PC. Encrypted entries are refused."""
+Only entries of the game's archive, by their name in it, and the pictures the player took in the game, by their
+name alone: never a path on the PC. Encrypted entries are refused."""
 from __future__ import annotations
 
+import os
+import re
+import stat
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -15,6 +19,10 @@ USUAL = tuple(Path(drive, "Program Files", "Roberts Space Industries", "StarCiti
 
 class NoGame(Exception):
     pass
+
+
+# a picture's own name: no folder, no drive
+PICTURE = re.compile(r"[\w .()-]{1,200}\.(?:jpe?g|png)", re.IGNORECASE)
 
 
 class GameFiles:
@@ -41,3 +49,31 @@ class GameFiles:
     def bases(self) -> dict:
         got = bases.load(self.path().parent / "Bin64" / "StarCitizen.exe", self._cache)
         return {"error": got.error, "seconds": got.seconds, "bases": got.bases}
+
+    def screenshots(self) -> list[tuple[Path, os.stat_result]]:
+        """The pictures the player took in the game, newest first."""
+        found = []
+        try:
+            for path in (self.path().parent / "ScreenShots").iterdir():
+                if st := _picture(path):
+                    found.append((path, st))
+        except OSError:
+            pass                                # no picture taken yet: no folder
+        return sorted(found, key=lambda x: x[1].st_mtime, reverse=True)
+
+    def screenshot(self, name: str) -> tuple[Path, int] | None:
+        """One of them by its name, and its size."""
+        path = self.path().parent / "ScreenShots" / name if PICTURE.fullmatch(name) else None
+        st = _picture(path) if path else None
+        return (path, st.st_size) if st else None
+
+
+def _picture(path: Path) -> os.stat_result | None:
+    """What it is, if it is a picture; a link could point anywhere."""
+    if not PICTURE.fullmatch(path.name):
+        return None
+    try:
+        st = path.lstat()
+    except OSError:
+        return None
+    return st if stat.S_ISREG(st.st_mode) else None
