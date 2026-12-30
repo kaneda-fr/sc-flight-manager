@@ -2361,6 +2361,8 @@ function qtName() {                                  // the tracker can retain a
 function hereDepth(place) {                          // how deep in the player's location names this station is; -1 = not there
   const p = normName(place);
   if (!live() || !p) return -1;
+  const hub = x => (snap.hubs || {})[x] || x;       // the parts of a hub are one place (scfm/places.py)
+  if (snap.base && normName(hub(place)) === normName(hub(snap.base))) return 99;
   return arr(vals().location_hierarchy).findLastIndex(h => { const n = normName(h); return n === p || n.includes(p); });
 }
 const isHere = place => hereDepth(place) >= 0;

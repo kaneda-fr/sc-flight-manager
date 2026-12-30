@@ -117,11 +117,14 @@ async def _distances(source, steps: list[_Step], here: list[str], trail: list[st
     return start, sites, far
 
 
-async def plan(rows: list[dict], here: list[str], trail: list[str], uex) -> dict | None:
-    """`uex` None: do not ask it. None when no mission shares a place with the tracked one."""
+async def plan(rows: list[dict], here: list[str], trail: list[str], uex,
+               hubs: dict[str, str] | None = None) -> dict | None:
+    """`uex` None: do not ask it. None when no mission shares a place with the tracked one.
+    `hubs`: the parts of a hub, one stop with its core (scfm/places.py)."""
+    site = lambda place: _name((hubs or {}).get(place, place))
     linked = _linked(rows)
     steps, whole = _steps(linked)
-    if not steps or len(steps) > STEPS or len({_name(s.place) for s in steps}) > PLACES:
+    if not steps or len(steps) > STEPS or len({site(s.place) for s in steps}) > PLACES:
         return None
     known = None
     if uex is not None:
@@ -134,8 +137,8 @@ async def plan(rows: list[dict], here: list[str], trail: list[str], uex) -> dict
         start, sites, far = known
         path = await asyncio.to_thread(_shortest, start, sites, steps, lambda a, b: far.get((a, b), 0))
     else:
-        sites = [_name(s.place) for s in steps]
-        start = next((_name(p) for p in reversed(here) if _name(p) in sites), None)
+        sites = [site(s.place) for s in steps]
+        start = next((site(p) for p in reversed(here) if site(p) in sites), None)
         path = await asyncio.to_thread(_shortest, start, sites, steps, lambda a, b: 1)
     missions = {r["id"]: {"n": None, "next": None, "parcels": [{"from": None, "to": None} for _ in r["parcels"]]} for r in linked}
     for n, (_, did) in enumerate(path, 1):
@@ -182,7 +185,8 @@ class MissionRoute:
         rows, before = snapshot.get("open_missions") or [], self._linked
         if rows is not self._rows:                          # telemetry frames repeat the same list
             self._rows, self._linked = rows, _linked(rows)
-        key = (self._linked, here, uex_enabled(snapshot))
+        hubs = snapshot.get("hubs") or {}
+        key = (self._linked, here, uex_enabled(snapshot), hubs)
         if key == self._key:
             return
         self._key = key
@@ -190,12 +194,13 @@ class MissionRoute:
         if self._linked != before and snapshot.get("mission_route") is not None:
             self._hub.publish(mission_route=None)           # its numbers are for other items
         if self._linked:
-            self._task = asyncio.create_task(self._calculate(self._linked, here, list(self._trail), key[2]))
+            self._task = asyncio.create_task(self._calculate(self._linked, here, list(self._trail), key[2], hubs))
 
-    async def _calculate(self, rows: list[dict], here: list[str], trail: list[str], uex: bool) -> None:
+    async def _calculate(self, rows: list[dict], here: list[str], trail: list[str], uex: bool,
+                         hubs: dict[str, str]) -> None:
         await asyncio.sleep(self._debounce)
         try:
-            route = await plan(rows, here, trail, self._uex if uex else None)
+            route = await plan(rows, here, trail, self._uex if uex else None, hubs)
         except Exception:  # noqa: BLE001 - the order must not cost anything else
             log.exception("mission order failed")
             route = None

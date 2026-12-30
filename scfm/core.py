@@ -282,6 +282,7 @@ class Core:
         self._arms_published = None
         self.base = BasePlace()             # the ground base landed at
         self._base_published: object = _NEVER
+        self._hubs_published: dict = {}     # part of a hub -> its core: one place
         self.qt_blocked = QtBlocked()       # WP48: why the jump was refused
         self.session = Session()            # WP48: deaths, blueprints, aUEC spent
         self._session_published = None
@@ -647,7 +648,7 @@ class Core:
         self._notify_log("line", _LOG_STAMP.sub(f"<{now}Z>", line, count=1))
         if self._dev is not None:
             self._dev.gamelog((line,))
-        self.jump_eta.line(line)
+        self.jump_eta.line(line, now=self._clock())
         self.notices.line(line, self._clock())
         self.cargo_lift.line(line, self._clock())
         self._session_line(line)
@@ -777,12 +778,12 @@ class Core:
             quantum["blocked"] = self.qt_blocked.status(self._clock())
         try:
             name = getattr(view, "vehicle_class_name", None)
-            learned = self.jump_eta.observe(quantum, name.value if isinstance(name, Known) else None)
+            learned = self.jump_eta.observe(quantum, name.value if isinstance(name, Known) else None, self._clock())
             seconds = self.jump_eta.seconds() if quantum["locked"] else None
             chosen, quantum["target"] = self.jump_eta.target
             quantum["surface"] = self.jump_eta.surface
-            if quantum["destination"] and quantum["surface"] and quantum["target"]:
-                quantum["destination"] = quantum["target"]          # the game gives only the planet
+            if (quantum["destination"] or phase == "TRAVELING") and quantum["surface"] and quantum["target"]:
+                quantum["destination"] = quantum["target"]          # the game gives only the planet, or nothing
             # it calibrates only on a target; IDLE alone does not say that there is none
             quantum["target_set"] = phase in ("IDLE", "ALIGNING") and not self._jumped and (
                 chosen or (quantum["calibration_ratio"] or 0) > 0)
@@ -892,7 +893,7 @@ class Core:
             if live:
                 self._notify_log("line", line)
                 self.notices.line(line, self._clock())
-            self.jump_eta.line(line, live)
+            self.jump_eta.line(line, live, self._clock())
             self.cargo_lift.line(line, self._clock(), live)
             self._session_line(line, live)
             event = parse_line(line)
@@ -1127,10 +1128,16 @@ class Core:
             self.base.observe(self.jump_eta.take_arrival(), landed.value if isinstance(landed, Known) else None,
                               quantum["state"] == "TRAVELING",
                               list(places.value) if isinstance(places, Known) else None, now)
-            base = self.base.name(self.jump_eta.place_name)
+            base = self.base.name(self.jump_eta.base_name)
             if base != self._base_published:
                 self._base_published = base
                 self.hub.publish(base=base)
+            self.places.landed(self.base.point)
+            hubs = self.places.hubs()
+            if hubs != self._hubs_published:
+                self._hubs_published = self.book.hubs = hubs
+                self.hub.publish(hubs=hubs)
+                self._publish_book()
         arms = self.arms.status()
         if arms != self._arms_published:
             self._arms_published = arms

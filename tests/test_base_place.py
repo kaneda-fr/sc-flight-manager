@@ -31,7 +31,7 @@ class Trip:
     def see(self, landed=False, after=1, traveling=False, places=MOON):
         self.now += after
         self.place.observe(self.eta.take_arrival(), landed, traveling, places, self.now)
-        return self.place.name(self.eta.place_name)
+        return self.place.name(self.eta.base_name)
 
 
 @pytest.mark.parametrize("state_first", [True, False])

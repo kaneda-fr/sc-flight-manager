@@ -1,7 +1,7 @@
 """The ground base the ship has landed at. The telemetry stops at the planet and Game.log never says it outright.
 
-Worked out, so only when all of it holds: the jump chosen in the map was to a base on the ground, Game.log said
-the drive arrived there, and the ship landed within REACH_S (3 min 45 s in the one trip recorded, 2026-12-29).
+Worked out, so only when all of it holds: the jump was to a base on the ground, the drive arrived there (Game.log
+says so, or the jump ended with nothing left to go, scfm/jump_eta.py), and the ship landed within REACH_S (3 min 45 s in the one trip recorded, 2026-12-29).
 A short hop on the spot keeps it. Another jump, another place in the telemetry, or a longer flight ends it: the
 planet alone is shown again. Not saved, and not known when the app starts after the arrival.
 """
@@ -42,6 +42,11 @@ class BasePlace:
             self.reset()
         elif landed:
             self._landed, self._places = True, places
+
+    @property
+    def point(self) -> str | None:
+        """The number of the base landed at."""
+        return self._point if self._landed else None
 
     def name(self, name_of: Callable[[str], str | None]) -> str | None:
         return name_of(self._point) if self._landed and self._point else None

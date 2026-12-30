@@ -36,27 +36,28 @@ def _same_place(place: str) -> str:
     return " ".join(place.casefold().split()).rstrip(".")
 
 
-def _places(row: dict) -> dict[str, dict[str, str]]:
+def _places(row: dict, key=_same_place) -> dict[str, dict[str, str]]:
     """Where the things not delivered yet are picked up and dropped off. A pickup already made
     counts until the drop-off: something else may still wait at that place."""
     if row["parcels"]:
         steps = [(a, p[k]) for p in row["parcels"] if not p["dropped"] for a, k in (("pickup", "from"), ("dropoff", "to"))]
     else:
         steps = [(s["action"], s["place"]) for s in row["legs"] if s["action"] and not s["done"]]
-    return {action: {_same_place(place): place for a, place in steps if a == action and place}
+    return {action: {key(place): place for a, place in steps if a == action and place}
             for action in ("pickup", "dropoff")}
 
 
-def _shared(row: dict, now: dict | None) -> dict[str, list[str]]:
+def _shared(row: dict, now: dict | None, key=_same_place) -> dict[str, list[str]]:
     """The places of `now` where `row` still has something to pick up, or to drop off."""
     if now is None:
         return {"pickup": [], "dropoff": []}
-    todo = {(s["action"], _same_place(s["place"])) for s in row["legs"] if s["place"] and not s["done"]}
-    return {action: [place for key, place in places.items() if (action, key) in todo] for action, places in now.items()}
+    todo = {(s["action"], key(s["place"])) for s in row["legs"] if s["place"] and not s["done"]}
+    return {action: [place for k, place in places.items() if (action, k) in todo] for action, places in now.items()}
 
 
 class MissionBook:
     def __init__(self) -> None:
+        self.hubs: dict[str, str] = {}          # part of a hub -> its core (scfm/places.py): one place
         self._rows: dict[str, dict] = {}
         self._gone: dict[str, None] = {}        # ended or cleared: not listed again (ordered, as a set)
         self._current: set[str] = set()
@@ -168,12 +169,13 @@ class MissionBook:
         """Oldest first. `current`: this game session says so too. `shared`: the pickups and
         drop-offs of the tracked mission that this one has too."""
         row = self._rows.get(self._tracked)
-        now = _places(row) if row is not None and self._sure else None
+        key = lambda place: _same_place(self.hubs.get(place, place))
+        now = _places(row, key) if row is not None and self._sure else None
         return [{"id": r["id"], "title": r["title"], "giver": r["giver"], "accepted_at": r["accepted_at"],
                  "next": (r["objective"] if k == self._tracked else None) or _next(r), "done": r["done"], "total": r["total"],
                  "parcels": [] if k == self._tracked and not self._sure else r["parcels"],
                  "legs": [{k: s[k] for k in ("action", "place", "goods", "done")} for s in r["legs"] if s["action"]],
-                 "shared": _shared(r, None if k == self._tracked else now),
+                 "shared": _shared(r, None if k == self._tracked else now, key),
                  "tracked": k == self._tracked, "current": k in self._current} for k, r in self._rows.items()]
 
     def to_json(self) -> dict:

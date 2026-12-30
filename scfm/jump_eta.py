@@ -10,6 +10,9 @@ and the cost: the first jump there teaches its name, found again by the number (
 start and cost. A target chosen in the HUD instead of the map is not in the log.
 For a base on the ground the telemetry names only its planet, and all the bases of a planet cost the same fuel:
 its name comes from its number alone.
+
+A target taken elsewhere writes no selection, but often a fuel request with its number, seconds before the jump
+(2026-12-30). Looking at a target in the map writes one too, so it counts only once a jump starts.
 """
 from __future__ import annotations
 
@@ -27,11 +30,15 @@ _LEGS = re.compile(r"New final index (\d+)")
 _COST = re.compile(r"Successfully calculated route to \d+ fuel estimate (\d+(?:\.\d+)?)")
 _POINT = re.compile(r"has selected point (\d+)")
 _START = re.compile(r"Projected Start Location is (.+?) for route to destination")
+_ASKED = re.compile(r"Player has requested fuel calculation to destination (\d+)")
 _SURFACE = "Adding surface location"
 _AROUND = "<Found Obstruction while Routing - Routing Around>"
 _ARRIVED = "<Quantum Drive Arrived - Arrived at Final Destination>"
 _OVER = ("CancelQuantumRoute>", "<Quantum Drive Arrived")
 SAME_COST = .0001       # the same trip, 5 h apart: .00002; a station 30,000 km from its planet: .0016
+HINT_S = 60.0           # a fuel request this long before a jump tells its target; 12 s in the one recorded
+LEG_S = 120.0           # the next jump of the same route starts within: 33 s in the one recorded
+ARRIVED_M = 10_000      # a jump left with less to go, or with 1 % of the way, has arrived: 2 km at most in 11 recorded
 KEEP = 40               # jumps remembered per ship class
 NEAR = .1               # a jump this close in distance is the same one
 
@@ -56,7 +63,11 @@ class JumpEta:
         self._point: str | None = None
         self._start: str | None = None
         self._chosen = False
-        self.surface = False                    # the target is a base on the ground
+        self._hint: tuple[str, float] | None = None     # the last fuel request's number, and when
+        self._guessed = False                   # the target is that number, or the last jump's
+        self._ended = 0.0                       # when the last jump did
+        self._left: tuple[float, float] | None = None   # what the jump under way had to go: at first, now
+        self._surface = False                   # the target is a base on the ground
         self._around = False                    # the route goes round an obstacle
         self._bound: str | None = None          # the base being flown to, from the jump on
         self._arrival: str | None = None
@@ -64,11 +75,15 @@ class JumpEta:
     def reset(self) -> None:
         self._cost, self._asked, self._state, self._jump = None, False, None, None
         self._point = self._start = None
-        self._bound = self._arrival = None
+        self._bound = self._arrival = self._hint = self._left = None
         self._drop()
 
     def _drop(self) -> None:
-        self._chosen = self.surface = self._around = False
+        self._chosen = self._surface = self._around = self._guessed = False
+
+    @property
+    def surface(self) -> bool:
+        return self._surface or self._guessed and self.places.is_base(self._point)
 
     @property
     def target(self) -> tuple[bool, str | None]:
@@ -76,7 +91,7 @@ class JumpEta:
         if not self._chosen:
             return False, None
         name = self.places.name(self._point)
-        if name or self.surface:
+        if name or self._surface or self._guessed:
             return True, name
         routes = self._ships.get(self._ship, {}).get("stops", [])
         names = {name for start, cost, name in routes
@@ -86,21 +101,28 @@ class JumpEta:
     def place_name(self, point: str) -> str | None:
         return self.places.name(point)
 
+    def base_name(self, point: str) -> str | None:
+        """A ground base's name; a station has its own in the telemetry."""
+        return self.places.name(point) if self.places.is_base(point) else None
+
     def take_arrival(self) -> str | None:
         """The number of the ground base the drive just arrived at, once."""
         arrival, self._arrival = self._arrival, None
         return arrival
 
-    def line(self, line: str, live: bool = True) -> None:
+    def line(self, line: str, live: bool = True, now: float = 0.0) -> None:
         """A Game.log line. `live`: just written; a target chosen in an old one may have been reached since."""
         self.places.line(line)
         if _SELECTED in line:
             self._cost, self._asked, self._legs = None, True, 1
             m = _POINT.search(line)
-            self._point, self._start, self._chosen, self.surface = m and m.group(1), None, live, False
-            self._around, self._bound = False, None
+            self._point, self._start, self._chosen, self._surface = m and m.group(1), None, live, False
+            self._around, self._bound, self._guessed, self._hint = False, None, False, None
+        elif "requested fuel calculation" in line:
+            if live and (m := _ASKED.search(line)):
+                self._hint = m.group(1), now
         elif any(mark in line for mark in _OVER):
-            if live and _ARRIVED in line:       # the telemetry may have ended the jump already
+            if live and self._bound and _ARRIVED in line:       # the telemetry may have ended the jump already
                 self._arrival = self._bound
             self._bound = None
             self._drop()
@@ -110,35 +132,58 @@ class JumpEta:
             self._start = m.group(1)
         elif self._asked and "CalculateRoute|" in line:
             if _SURFACE in line:
-                self.surface = self._chosen
+                self._surface = self._chosen
             if m := _LEGS.search(line):
                 self._legs = int(m.group(1))
             elif m := _COST.search(line):
                 self._cost, self._asked = float(m.group(1)) if self._legs <= 1 else None, False
 
-    def observe(self, quantum: dict, ship: str | None) -> bool:
+    def observe(self, quantum: dict, ship: str | None, now: float = 0.0) -> bool:
         """The published quantum block. True when a jump taught something."""
+        before = self._state
+        learned = self._follow(quantum, ship, now)
+        if self._state == "TRAVELING" and before not in (None, "TRAVELING"):
+            hint, self._hint = self._hint, None
+            if not self._chosen:
+                there, point = quantum.get("destination"), None
+                if hint and now - hint[1] <= HINT_S:
+                    point = hint[0]
+                elif now - self._ended <= LEG_S:
+                    point = self._bound             # a route of several jumps
+                if there and not self.places.is_planet(there):
+                    point = None                    # the telemetry names another place
+                self._bound = point
+                if point:
+                    self._point, self._chosen, self._guessed = point, True, True
+        return learned
+
+    def _follow(self, quantum: dict, ship: str | None, now: float) -> bool:
         if quantum.get("status") != "live":
-            self._state = self._jump = None
+            self._state = self._jump = self._left = None
             return False
         before, self._state = self._state, quantum.get("state")
         self._ship = ship or self._ship
         if self._state != "TRAVELING":
             jump, self._jump = self._jump, None
             if before == "TRAVELING":
-                self._cost = None
+                if self._bound and self._left and self._state is not None and self._left[1] <= max(self._left[0] * .01, ARRIVED_M):
+                    self._arrival = self._bound     # the log does not always write it; kept for a next jump
+                self._ended = now
+                self._cost = self._left = None
                 self._drop()
             return jump is not None and self._state is not None and self._learn(jump)
         metres, eta = quantum.get("remaining_distance_m"), quantum.get("eta_seconds")
+        if _positive(metres):
+            self._left = (self._left or (metres,))[0], metres
         if not (_positive(metres) and _positive(eta)):
             return False
         gm = metres / 1e9
         if self._jump is None and before not in (None, "TRAVELING") and self._ship and self._cost:
             self._jump = {"ship": self._ship, "cost": self._cost, "gm": gm, "s": eta, "points": [],
-                          "name": quantum.get("destination"), "start": self._start, "point": self._point, "surface": self.surface}
+                          "name": quantum.get("destination"), "start": self._start, "point": self._point, "surface": self._surface}
             if not self._as_planned(self._jump):
                 self._drop()
-            elif self.surface:
+            elif self._surface:
                 self._bound = self._point
         elif self._jump is not None and .35 <= gm / self._jump["gm"] <= .65:
             self._jump["points"] = [*self._jump["points"][:1], (gm, eta)]       # the first and the last

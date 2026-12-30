@@ -1313,6 +1313,19 @@ a target chosen, names it 0.1 s before the jump, and calibrates only while the n
 - **Landed there** (user, 2026-12-29): on the ground the telemetry still names only the planet. `scfm/base_place.py` adds the base
   to the place on the top display (`base`) when the chosen jump was to a ground base, Game.log said the drive arrived, and the ship
   landed within 10 min. Another jump, another place in the telemetry, or more than 60 s in the air ends it. Seen on one trip only.
+- **Target not chosen in the map** (user's trip, 2026-12-30): neither jump wrote "Player Selected Quantum Target", nor "Arrived". The
+  second one had "Player Requested Fuel … to destination <number>" 12 s before. That line precedes every map selection too, with the
+  same number, but also comes from only looking at targets: so it names the target once a jump starts within 60 s, unless a route was
+  chosen or the telemetry names something else than a planet. Seen for one jump.
+- **Arrived without the log's line**: the jump ended with less than 10 km, or 1 %, to go. The 11 completed jumps recorded ended at
+  2 km or less, or with the distance gone. A jump that follows within 2 min keeps the base as its target: the trip of 2026-12-29
+  was one route in two jumps, 33 s apart.
+- **Hubs in parts**: the mission said Covalex Main Site Q3MF14, the jump went to J6IT41. The log types them `…_hub_002_sublocation_002_storage`
+  and `…_hub_002_core`; the mission's marker is 958 m from the core, and the box was delivered there. `PlaceBook.hubs()` gives each
+  part its core (same kind of hub, numbers within 500), published as `hubs`: one stop for the shared missions, their order and "here".
+  The names shown stay the game's. Known only once the parts are listed, near the planet or on a server seen before.
+- **The game's own place numbers** ("Update Inventory Location"): Levski is 3723364946 on five servers. Those written while the ship
+  stands at a base are kept as `locations` in its server's file, to see whether a base has the same on another server. Not used yet.
 - **Limits**: a target taken in the HUD after a route was chosen in the map may show the route's name. A target chosen before the
   app started is not known until it calibrates.
 

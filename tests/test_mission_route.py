@@ -131,3 +131,9 @@ def test_it_follows_the_missions_and_the_place_on_the_hub():
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
     asyncio.run(go())
+
+
+def test_two_parts_of_one_hub_are_one_stop():
+    rows = [row("a", parcel("P", "Site Core", picked=True), tracked=True), row("b", parcel("P", "Site Store", picked=True))]
+    assert len(solve(rows)["stops"]) == 2
+    assert asyncio.run(plan(rows, [], [], None, {"Site Store": "Site Core"}))["stops"] == ["Site Core"]

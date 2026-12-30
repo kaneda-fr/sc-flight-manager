@@ -303,3 +303,14 @@ def test_a_place_the_game_did_not_write_flags_nothing():
     book = MissionBook()
     see(book, log(*two_parcels(M1, "Now"), *two_parcels(M2, "Other")), tracked_as("Now"))
     assert shared(book)["Other"] == {"pickup": [], "dropoff": []}
+
+
+def test_two_parts_of_one_hub_are_the_same_place():
+    book = MissionBook()
+    see(book, log(accepted(1, M1, "A"), marker(2, M1, O1), leg_note(3, M1, O1, 0, 10, "Waste", "Site Core"),
+                  accepted(4, M2, "B"), marker(5, M2, O2), leg_note(6, M2, O2, 0, 10, "Iron", "Site Store")),
+        {"contract_id": M1, "title": "A", "giver": None, "objective": None, "completed": 0, "total": 1})
+    shared = lambda: next(r["shared"]["dropoff"] for r in book.status() if r["title"] == "B")
+    assert shared() == []
+    book.hubs = {"Site Store": "Site Core"}
+    assert shared() == ["Site Core"]
