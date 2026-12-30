@@ -29,6 +29,8 @@ class Marker:
     contract: str | None
     objective_id: str | None
     definition_id: str | None = None
+    zone: str | None = None     # what `at` is measured in
+    at: tuple[float, float, float] | None = None        # metres
 
 
 @dataclass(frozen=True)
@@ -57,6 +59,20 @@ class Objective:
     mission_id: str
     objective_id: str
     text: str
+
+
+@dataclass(frozen=True)
+class DoneWords:
+    """The words of a finished objective; the next line, a `DoneId`, says which one."""
+    time: str
+    text: str
+
+
+@dataclass(frozen=True)
+class DoneId:
+    time: str
+    mission_id: str
+    objective_id: str
 
 
 @dataclass(frozen=True)
@@ -103,7 +119,7 @@ class InUniverse:
     time: str
 
 
-Event = Accepted | Marker | MissionTag | Leg | Objective | Item | ObjectiveState | Ended | Reward | Joined | InUniverse
+Event = Accepted | Marker | MissionTag | Leg | Objective | DoneWords | DoneId | Item | ObjectiveState | Ended | Reward | Joined | InUniverse
 
 _NOTIFICATION = re.compile(r'Added notification "(.*)" \[\d+\] to queue')
 _NOTE_MISSION = re.compile(r"MissionId: \[([^\]]*)\]")
@@ -114,6 +130,9 @@ _MARKER_GEN = re.compile(r"generator name \[([^\]]*)\]")
 _MARKER_CONTRACT = re.compile(r"contract \[([^\]]*)\]")
 _MARKER_DEF = re.compile(r"contractDefinitionId\[([^\]]*)\]")
 _MARKER_OBJ = re.compile(r"objectiveId \[([^\]\s]+)")
+_MARKER_AT = re.compile(r"zoneHostId \[(\d+)\], position \[x: (-?[\d.]+), y: (-?[\d.]+), z: (-?[\d.]+)\]")
+_DONE_WORDS = re.compile(r'Added notification "Objective Complete: ([^"]+)$')
+_DONE_ID = re.compile(r'^<[^>]+>\s+: " \[\d+\] to queue')
 _COMMS_TYPE = re.compile(r"Missions\.MissionType\.(\w+)")
 _COMMS_MISSION = re.compile(r"Mission: \[([^\]]+)\]")
 _UPDATE_ID = re.compile(r"\bid=([\w-]+)")
@@ -168,7 +187,8 @@ def _first(rx: re.Pattern, line: str) -> str | None:
 def _notification(time: str, line: str) -> Event | None:
     m = _NOTIFICATION.search(line)
     if not m:
-        return None
+        words = _first(_DONE_WORDS, line.rstrip())
+        return DoneWords(time, _clean(words)) if words else None
     text = m.group(1)
     mission = _first(_NOTE_MISSION, line)
     if text.startswith("Awarded"):
@@ -203,8 +223,13 @@ def parse_line(line: str) -> Event | None:
         mission = _first(_MARKER_MISSION, line)
         if not mission:
             return None
+        at = _MARKER_AT.search(line)
         return Marker(time, mission, _first(_MARKER_GEN, line), _first(_MARKER_CONTRACT, line),
-                      _first(_MARKER_OBJ, line), _first(_MARKER_DEF, line))
+                      _first(_MARKER_OBJ, line), _first(_MARKER_DEF, line),
+                      at and at.group(1), at and tuple(float(v) for v in at.groups()[1:]))
+    if _DONE_ID.match(line):
+        mission, objective = _first(_NOTE_MISSION, line), _first(_NOTE_OBJECTIVE, line)
+        return DoneId(time, mission, objective) if mission and mission != _ZERO_ID and objective else None
     if "SendCommsNotification" in line:
         kind, mission = _first(_COMMS_TYPE, line), _first(_COMMS_MISSION, line)
         return MissionTag(time, mission, kind) if kind and mission else None

@@ -48,11 +48,12 @@ def _places(row: dict, key=_same_place) -> dict[str, dict[str, str]]:
 
 
 def _shared(row: dict, now: dict | None, key=_same_place) -> dict[str, list[str]]:
-    """The places of `now` where `row` still has something to pick up, or to drop off."""
+    """The places of `now`, pickups and drop-offs alike, where `row` still has something to pick up, or to drop off."""
     if now is None:
         return {"pickup": [], "dropoff": []}
     todo = {(s["action"], key(s["place"])) for s in row["legs"] if s["place"] and not s["done"]}
-    return {action: [place for k, place in places.items() if (action, k) in todo] for action, places in now.items()}
+    places = {**now["dropoff"], **now["pickup"]}
+    return {action: [place for k, place in places.items() if (action, k) in todo] for action in now}
 
 
 class MissionBook:
@@ -166,8 +167,8 @@ class MissionBook:
         return bool(keys)
 
     def status(self) -> list[dict]:
-        """Oldest first. `current`: this game session says so too. `shared`: the pickups and
-        drop-offs of the tracked mission that this one has too."""
+        """Oldest first. `current`: this game session says so too. `shared`: the places of
+        the tracked mission where this one has something to pick up, or to drop off."""
         row = self._rows.get(self._tracked)
         key = lambda place: _same_place(self.hubs.get(place, place))
         now = _places(row, key) if row is not None and self._sure else None

@@ -735,6 +735,7 @@ class Core:
             **self._tracked_for_missions(),
             **{key: value if type(value) is int else None
                for key, value in (("completed", details.completed), ("total", details.total))}}
+        self._tracker.hear(tracked)
         if self.book.observe(self._tracker.open_missions(), self._tracker.ended_missions(), tracked):
             self._save_learned(save_missions, self.book, self._book_path)
         status = self.book.status()

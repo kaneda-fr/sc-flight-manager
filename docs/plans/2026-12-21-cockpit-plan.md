@@ -1370,6 +1370,22 @@ a target chosen, names it 0.1 s before the jump, and calibrates only while the n
   contract accepted again under another id with the same title and stops takes the old one's place. Whether
   an id survives a relaunch, and the words of a failed or abandoned mission, are not verified.
 
+### Common places (user, 2026-12-30)
+
+- **Shown:** every place left to go to that two open missions share, tracked or not, a pickup of one and a drop-off of
+  the other included. In the list, the place in cyan with ↑ / ↓ for what to do there; on the tracked mission's items, `+n`.
+  Where the player is, or is flying to in quantum, in amber and first in the list, even for one mission alone.
+- **The place of a stop** (`Tracker._where`), in this order: the words of its objective when announced; its words when
+  finished ("Objective Complete: Collect … From …", written over two lines); the telemetry's objective for the tracked
+  mission ("Deliver … To …"), when one stop only can be meant; the name of another stop at the same spot, even of a finished mission;
+  last, where the player was at the pickup, which on the ground is only the planet.
+- **Same spot:** the objective's marker gives a position in a zone. Two within 500 m in the same zone are one place. Measured on
+  three couriers: 100 m at most inside Covalex Main Site Z4FV27, 2.3 km to the next. A stop marked in two zones links them.
+  A spot where two missions meet and that nothing names is "Unnamed place n".
+- "Campsite" is the name of many places: numbered, and compared by position only.
+- Replayed on the user's log of that day; not tried in the game. Positions are kept in memory only: after the game restarts it writes the
+  markers again. HAUL does not use these places.
+
 ## WP47 — Loading and unloading with the freight elevator, in HAUL (prototype; user, 2026-12-28)
 
 One line under the hold bar, from `Game.log` (`scfm/gamelog/cargo_lift.py`, published as `cargo_lift`). Measured on

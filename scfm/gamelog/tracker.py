@@ -1,12 +1,13 @@
 """Events -> missions. Pure; the hub `missions` payload comes from `snapshot`."""
 from __future__ import annotations
 
+import math
 import re
 from datetime import datetime
 
 from scfm.mission import MISSION_TYPES, classify, contract_key, scu_progress
 
-from scfm.gamelog.events import (Accepted, Ended, Event, InUniverse, Item, Joined, Leg, Marker, MissionTag,
+from scfm.gamelog.events import (Accepted, DoneId, DoneWords, Ended, Event, InUniverse, Item, Joined, Leg, Marker, MissionTag,
                                  Objective, ObjectiveState, Reward)
 from scfm.gamelog.payments import Payments
 
@@ -15,6 +16,9 @@ MAX_ENDED_KEPT = 200
 REWARD_WINDOW_S = 5.0
 SETTLE_S = 60.0                  # in the universe: the missions still open are listed 3 s before it is loaded
 MIN_MATCH = 3
+SPOT_M = 500                     # two markers this close are one place: 100 m at most in one, 2.3 km to the next (2026-12-30)
+SPOTS_READ = 200                 # the latest legs with a position
+VAGUE = {"campsite"}             # many places have this name
 # From the title, English only: "Senior Rank - Medium Cargo Haul".
 _SIZE = re.compile(r"\b(extra[\s-]+large|small|medium|large)\b(?=.*\b(?:cargo|haul))", re.I)
 _RANK = re.compile(r"\b([a-z]+)\s+rank\b", re.I)
@@ -63,6 +67,7 @@ class _Leg:
         self.completed = False
         self.said: int | None = None             # order in which its text was first announced
         self.source: _Leg | None = None          # drop-off: the pickup it is listed under
+        self.spots: dict[str, tuple[float, float, float]] = {}      # zone -> its marker there
 
     @property
     def goods(self) -> str | None:
@@ -252,9 +257,18 @@ def _stations(entries: list, matched: set, progress: dict | None) -> dict:
 
 
 _DELIVER = re.compile(r"^deliver\s+(.+?)\s+to\s+(.+)$", re.I)
+_CARRY = re.compile(r"^(?:deliver\s+(?P<a>.+?)\s+to|collect\s+(?P<b>.+?)\s+from)\s+(?P<place>.+?)\s*\.?$", re.I)
 
 
-def _parcels(m: _Mission) -> tuple[list[dict], dict[str, str]]:
+def _said(m: _Mission, key: str) -> tuple[str | None, str | None]:
+    """(goods, place) as the game's words for this objective say them."""
+    leg, words = m.legs.get(key), _CARRY.match(m.words.get(key, ""))
+    if words:
+        return words["a"] or words["b"], words["place"]
+    return (leg.commodity, leg.place) if leg and leg.said is not None else (None, None)
+
+
+def _parcels(m: _Mission, places: dict) -> tuple[list[dict], dict[str, str]]:
     """What the mission has to carry, like things of one pickup and drop-off together, and the
     name of what each objective moves."""
     groups: dict[tuple, dict] = {}
@@ -265,8 +279,8 @@ def _parcels(m: _Mission) -> tuple[list[dict], dict[str, str]]:
         name = (up.commodity if up else None) or (said[1] if said else None) or item.name
         dropped = bool(down and down.done)
         row = groups.setdefault((name, item.pickup_id, item.dropoff_id), {
-            "name": name, "count": 0, "from": up.place if up else None,
-            "to": (down.place if down else None) or (said[2] if said else None),
+            "name": name, "count": 0, "from": places.get((m.id, item.pickup_id)) or (up.place if up else None),
+            "to": places.get((m.id, item.dropoff_id)) or (down.place if down else None),
             "picked": dropped or bool(up and up.done), "dropped": dropped})
         row["count"] += 1
         for key in (item.pickup_id, item.dropoff_id):
@@ -284,6 +298,8 @@ class Tracker:
         self._objective_owner: dict[str, str] = {}       # objective id -> mission id
         self._last_ended: _Mission | None = None
         self._said = 0
+        self._done_words: DoneWords | None = None
+        self._places: dict | None = None                 # see _where
         self._payments = Payments()
         self._unheard: set[str] | None = None            # open before the player joined, not listed again; None: no join seen
         self._arrived: str | None = None
@@ -303,7 +319,15 @@ class Tracker:
         """`where` is the player's innermost location as the event happens; None for old
         lines read back from the log. A pickup leg that completes keeps it. `now` is the clock
         given to `balance`, None for old lines too: what they paid is not known."""
-        if isinstance(event, Joined):
+        if not isinstance(event, (Reward, MissionTag, DoneWords)):
+            self._places = None
+        if isinstance(event, DoneWords):
+            self._done_words = event
+        elif isinstance(event, DoneId):
+            words, self._done_words = self._done_words, None
+            if words and words.time == event.time and event.mission_id in self._missions:
+                self._missions[event.mission_id].words.setdefault(event.objective_id, words.text)
+        elif isinstance(event, Joined):
             self._unheard, self._arrived = {m.id for m in self._missions.values() if m.status is None}, None
         elif isinstance(event, InUniverse):
             self._arrived = event.time if self._unheard is not None else None
@@ -317,7 +341,9 @@ class Tracker:
             m.contract = event.contract or m.contract
             m.definition_id = event.definition_id or m.definition_id
             if event.objective_id:
-                m.leg(event.objective_id, None)
+                leg = m.leg(event.objective_id, None)
+                if leg is not None and event.zone and event.at:
+                    leg.spots[event.zone] = event.at
                 self._objective_owner[event.objective_id] = m.id
         elif isinstance(event, MissionTag):
             self._mission(event.mission_id).tag_kind = event.mission_type
@@ -366,7 +392,7 @@ class Tracker:
             return None
         for mission_id in self._unheard:
             self._missions.pop(mission_id, None)
-        self._unheard, self._arrived = None, None
+        self._unheard, self._arrived, self._places = None, None, None
         return {m.id for m in self._missions.values() if m.status is None}
 
     @staticmethod
@@ -433,17 +459,83 @@ class Tracker:
         """All that ended, even those accepted in an earlier log: these have no title."""
         return [self._brief(m) for m in self._missions.values() if m.status]
 
-    @staticmethod
-    def _brief(m: _Mission) -> dict:
-        parcels, names = _parcels(m)
+    def hear(self, tracked: dict | None) -> None:
+        """The telemetry's objective names the stop when the log did not: the one of the same goods, or the only one
+        left without a place. Nothing when two missions are alike."""
+        text = (tracked or {}).get("objective") or ""
+        words = _CARRY.match(text)
+        if not words or scu_progress(text) and scu_progress(text)["total"] is not None:
+            return
+        alike = [m for m in self._missions.values() if m.status is None and (
+            m.definition_id == tracked["contract_id"] if m.definition_id and tracked.get("contract_id") else m.title == tracked.get("title"))]
+        if len(alike) != 1:
+            return
+        m, action = alike[0], "dropoff" if words["a"] else "pickup"
+        if text in m.words.values():
+            return
+        left = [k for k, leg in m.legs.items() if leg.action == action and not leg.done and not _said(m, k)[1]]
+        source = {item.dropoff_id: item.pickup_id for item in m.items.values()}
+        same = [k for k in left if action == "dropoff" and _norm(_said(m, source.get(k) or "")[0]) == _norm(words["a"])]
+        for keys in (same, left):
+            if len(keys) == 1:
+                m.words[keys[0]], self._places = text, None
+                return
+
+    def _where(self) -> dict[tuple[str, str], str]:
+        """(mission id, objective id) -> its place: the game's words, else the name of another stop at the same spot,
+        even of a finished mission. An unnamed spot where two open missions meet gets a name too."""
+        if self._places is not None:
+            return self._places
+        said = {(m.id, k): _said(m, k)[1] for m in self._missions.values() for k in {**m.legs, **m.words}}
+        placed = [(m, k, leg) for m in self._missions.values() for k, leg in m.legs.items() if leg.spots][-SPOTS_READ:]
+        group = list(range(len(placed)))
+
+        def root(i: int) -> int:
+            while group[i] != i:
+                i = group[i]
+            return i
+
+        for i, (_, _, a) in enumerate(placed):
+            for j in range(i):
+                b = placed[j][2]
+                if any(z in b.spots and math.dist(at, b.spots[z]) <= SPOT_M for z, at in a.spots.items()):
+                    group[root(i)] = root(j)
+        spots: dict[int, list] = {}
+        for i, (m, k, _) in enumerate(placed):
+            spots.setdefault(root(i), []).append((m, (m.id, k)))
+        places = {key: name for key, name in said.items() if name and _norm(name) not in VAGUE}
+        vague = [[key] for key, name in said.items() if name and _norm(name) in VAGUE
+                 and not any(key == k for stops in spots.values() for _, k in stops)]
+        unnamed = 0
+        for stops in spots.values():
+            names = [said.get(key) for _, key in stops if said.get(key)]
+            name = next((n for n in names if _norm(n) not in VAGUE), None)
+            if name is None and names:
+                vague.append([key for _, key in stops])
+                continue
+            if name is None and len({m.id for m, _ in stops if m.status is None}) > 1:
+                unnamed += 1
+                name = f"Unnamed place {unnamed}"
+            if name:
+                for _, key in stops:
+                    places.setdefault(key, name)
+        for n, keys in enumerate(vague, 1):
+            name = next(said[key] for key in keys if said.get(key))
+            places.update({key: f"{name} {n}" for key in keys})
+        self._places = places
+        return places
+
+    def _brief(self, m: _Mission) -> dict:
+        places = self._where()
+        parcels, names = _parcels(m, places)
         # only what the game put into words or gave a parcel: it also makes objectives it never shows
         ids = [k for k in dict.fromkeys([*m.words, *m.legs, *names])
-               if k in m.words or k in names or m.legs[k].place]
+               if k in m.words or k in names or (m.id, k) in places or m.legs[k].place]
         legs = []
         for key in ids:
-            leg, said = m.legs.get(key), _DELIVER.match(m.words.get(key, ""))
+            leg = m.legs.get(key)
             legs.append({"action": leg.action if leg else _action_of(key),
-                         "place": (leg.place if leg else None) or (said[2] if said else None),
+                         "place": places.get((m.id, key)) or (leg.place if leg else None),
                          "goods": (leg.goods if leg else None) or names.get(key), "done": bool(leg and leg.done),
                          "text": m.words.get(key)})
         return {"id": m.id, "title": m.title or m.contract or "Unknown contract", "giver": _giver(m.generator),

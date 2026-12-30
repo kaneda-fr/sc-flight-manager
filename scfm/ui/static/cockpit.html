@@ -374,6 +374,9 @@
   .mopen .rows b, .mopen .rows span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .mopen .rows b { font-size:17px; font-weight:600; color:var(--hi); } .mopen .rows span { font-size:16px; color:#A9CFD8; }
   .mopen .rows .on { display:flex; justify-content:flex-end; gap:4px; } .mopen .on i, .stops .parcel u { flex:none; min-width:20px; padding:0 4px; border-radius:3px; text-align:center; text-decoration:none; font-style:normal; font-weight:700; font-size:16px; line-height:20px; color:#04161B; background:var(--cyan); }
+  /* .meet: a place another open mission goes to as well; .go: where the player is or is flying to */
+  .mopen .rows .meet, .stops .parcel > span em.meet { color:var(--cyan); } .mopen .rows .go, .stops .parcel > span em.go { color:var(--amber); font-weight:700; }
+  .mopen .rows > div:has(> .go) { background:rgba(255,176,32,.12); }
   .mopen .rows .old b { color:var(--dim); } .mopen .rows .num { font-size:22px; line-height:28px; text-align:right; color:var(--hi); }
   /* the stop's number on the way (snap.mission_route): green = the next one, dashed = no distances */
   .stopn { flex:none; box-sizing:border-box; display:inline-block; width:22px; height:22px; border:1.5px solid var(--dim); border-radius:50%; font-size:15px; line-height:19px; font-weight:700; font-style:normal; text-align:center; color:var(--hi) !important; }
@@ -1303,16 +1306,26 @@ function stopNo(n) {
   const approx = snap.mission_route.approx, i = el("i", "stopn" + (n === 1 ? " first" : "") + (approx ? " approx" : ""), n);
   i.setAttribute("role", "img"); i.setAttribute("aria-label", `Stop ${n}${approx ? ", order without distances" : ""}`); return i;
 }
+// Where the open missions meet: the places left to go to, by name, each with its missions. The parts of a hub are one place.
+const placeKey = p => normName((snap.hubs || {})[p] || p);
+function missionPlaces() {
+  const at = new Map();
+  for (const r of Array.isArray(snap.open_missions) ? snap.open_missions : [])
+    for (const s of r.legs || []) if (s.place && !s.done) { const k = placeKey(s.place); at.set(k, (at.get(k) || new Set()).add(r.id)); }
+  return at;
+}
+const goingTo = place => { const q = qtName(); return hereDepth(place) === 99 || !!q && placeKey(q) === placeKey(place) || !q && !!place && placeKey(place) === placeKey(arr(vals().location_hierarchy).at(-1)); };
 // ↑ pickup, ↓ drop-off: a tick once done, lit when it is the next thing to do with this parcel.
 function paintParcels(list, parcels, way) {
   const no = (p, k) => ((way && way.parcels[parcels.indexOf(p)]) || {})[k];
   const rows = [...parcels].sort((a, b) => a.dropped - b.dropped), draw = n => {
-    const others = kind => place => place ? (snap.open_missions || []).filter(r => !r.tracked && ((r.shared || {})[kind] || []).some(x => x.toLowerCase() === place.toLowerCase())).length : 0;
+    const at = missionPlaces(), mine = ((snap.open_missions || []).find(r => r.tracked) || {}).id;
+    const others = place => place ? [...(at.get(placeKey(place)) || [])].filter(id => id !== mine).length : 0;
     const step = (arrow, word, place, ok, now, n, stop) => {
-      const s = el("span", ok ? "ok" : now ? "now" : ""); s.append(el("i", null, arrow + (ok ? " ✓" : ""))); if (stop) s.append(stopNo(stop)); if (place) s.append(el("em", null, place)); if (n) s.append(el("u", null, "+" + n));
+      const s = el("span", ok ? "ok" : now ? "now" : ""); s.append(el("i", null, arrow + (ok ? " ✓" : ""))); if (stop) s.append(stopNo(stop)); if (place) s.append(el("em", ok ? null : goingTo(place) ? "go" : n ? "meet" : null, place)); if (n) s.append(el("u", null, "+" + n));
       s.setAttribute("role", "img"); s.setAttribute("aria-label", `${word}${place ? " " + place : ""}: ${ok ? "done" : "to do"}${n ? `, ${n} other missions here` : ""}`); return s; };
     const out = rows.slice(0, n).map(p => { const d = el("div", "parcel");
-      d.append(el("b", null, p.name + (p.count > 1 ? ` ×${p.count}` : "")), step("↑", "Pick up", p.from, p.picked, !p.picked, p.dropped ? 0 : others("pickup")(p.from), no(p, "from")), step("↓", "Drop off", p.to, p.dropped, p.picked && !p.dropped, p.dropped ? 0 : others("dropoff")(p.to), no(p, "to"))); return d; });
+      d.append(el("b", null, p.name + (p.count > 1 ? ` ×${p.count}` : "")), step("↑", "Pick up", p.from, p.picked, !p.picked, p.dropped ? 0 : others(p.from), no(p, "from")), step("↓", "Drop off", p.to, p.dropped, p.picked && !p.dropped, p.dropped ? 0 : others(p.to), no(p, "to"))); return d; });
     if (rows.length > n) out.push(el("div", "more", `+${rows.length - n} more`));
     list.replaceChildren(...out);
   };
@@ -1335,9 +1348,11 @@ async function clearOpen(o, id) {
 }
 function paintOpenMissions(o) {
   const rows = (Array.isArray(snap.open_missions) ? snap.open_missions : []).filter(r => !r.tracked), stop = r => (wayOf(r.id) || {}).n || 99;
-  rows.sort((a, b) => stop(a) - stop(b));              // on the way first, in order
+  const at = missionPlaces(), left = r => (r.legs || []).filter(s => s.place && !s.done);
+  const going = r => left(r).filter(s => goingTo(s.place)), meets = r => left(r).filter(s => at.get(placeKey(s.place)).size > 1);
+  rows.sort((a, b) => !!going(b).length - !!going(a).length || stop(a) - stop(b));     // where the player goes first, then on the way, in order
   o.box.hidden = !rows.length; o.name.textContent = vals().tracked_contract ? "OTHERS OPEN" : "OPEN";
-  const key = JSON.stringify([rows, snap.mission_route, o.clearing, connected]); if (key === o.key) return; o.key = key;
+  const key = JSON.stringify([rows, rows.map(r => [going(r).length, meets(r).length]), snap.mission_route, o.clearing, connected]); if (key === o.key) return; o.key = key;
   o.n.textContent = rows.length;
   o.all.disabled = !connected; o.all.classList.toggle("arm", o.clearing); o.all.textContent = o.clearing ? "CLEAR ALL" : "CLEAR";
   const top = o.rows.scrollTop; o.rows.classList.toggle("clearing", o.clearing); const routed = rows.some(r => stop(r) < 99); o.rows.classList.toggle("routed", routed);
@@ -1348,7 +1363,10 @@ function paintOpenMissions(o) {
     for (const [k, a, w] of [["pickup", "↑", "Same pickup"], ["dropoff", "↓", "Same drop-off"]]) if ((sh[k] || []).length) {
       const i = el("i", null, a); i.setAttribute("role", "img"); i.setAttribute("aria-label", `${w}: ${sh[k].join(", ")}`); flag.append(i); }
     if (routed) d.append(stop(r) < 99 ? stopNo(stop(r)) : el("i"));
-    d.append(el("b", null, r.title), el("span", null, stop(r) < 99 ? wayOf(r.id).next : r.next || ""), flag, bar, el("span", "num", r.total ? `${r.done}/${r.total}` : ""));
+    const here = going(r), meet = here.length ? here : meets(r);         // what to do there, instead of the next step
+    if (meet.length) { const kinds = ["pickup", "dropoff"].filter(k => meet.some(s => s.action === k && placeKey(s.place) === placeKey(meet[0].place)));
+      flag.replaceChildren(...kinds.map(k => { const i = el("i", null, k === "pickup" ? "↑" : "↓"); i.setAttribute("role", "img"); i.setAttribute("aria-label", k === "pickup" ? "Pick up there" : "Drop off there"); return i; })); }
+    d.append(el("b", null, r.title), el("span", here.length ? "go" : meet.length ? "meet" : null, meet.length ? meet[0].place : stop(r) < 99 ? wayOf(r.id).next : r.next || ""), flag, bar, el("span", "num", r.total ? `${r.done}/${r.total}` : ""));
     if (o.clearing) { const x = el("button", "btn", "✕"); x.type = "button"; x.disabled = !connected; x.setAttribute("aria-label", `Clear ${r.title}`); x.onclick = () => clearOpen(o, r.id); d.append(x); }
     return d;
   }));
