@@ -72,7 +72,7 @@ change per commit, tests passing. Never commit secrets, `.env`, `discovery.json`
 ```
 scfm/schema/      locate exe, probe embedded schema, load pool, verify, diff
 scfm/mock/        mock mode: hand-built schema, generated session, no-op actions
-scfm/gamedata/    base layouts from the player's own Data.p4k
+scfm/gamedata/    base layouts and contract reputation from the player's own Data.p4k
 scfm/vkb/         LED report encoder, inventory (ids, PIDs, buttons), HID devices
 scfm/ui/          aiohttp status server, status page, tray + window shell
 scfm/dev/         dev mode: debug port (server, rings, token) and its client

@@ -31,6 +31,7 @@ from scfm.dev.perf import read_game
 from scfm.flight_log import FlightLog
 from scfm.landing import LandingGuide, load_brakes, save_brakes
 from scfm.gamelog import LogTail, Tracker, parse_line
+from scfm.gamedata import reputation
 from scfm.gamedata.bases import load as load_bases
 from scfm.gamelog.arms import Arms
 from scfm.gamelog.cargo_lift import CargoLift, load_calls, save_calls
@@ -40,8 +41,8 @@ from scfm.policy import POSITIONS, evaluate, to_configs
 from scfm.policy.led import off
 from scfm.policy.evaluate import PAGES
 from scfm.jump_eta import JumpEta, load_jumps, save_jumps
-from scfm.places import PlaceBook, load_places, save_places
 from scfm.lock_countdown import LockCountdown
+from scfm.places import PlaceBook, load_places, save_places
 from scfm.mission_book import MissionBook, load_missions, save_missions
 from scfm.mission_eta import MissionEta, load_eta, save_eta
 from scfm.qt_blocked import ClimbOut, QtBlocked, in_atmosphere
@@ -233,7 +234,7 @@ class Core:
                  actions_factory=ActionClient.for_pool,
                  cargo_path=None, mission_path=None, cargo_table: dict | None = None,
                  qt_fuel_path=None, landing_path=None, eta_path=None, jump_path=None, places_path=None,
-                 book_path=None, loads_path=None, bases_path=None,
+                 book_path=None, loads_path=None, bases_path=None, reputation_path=None,
                  recording=None, replay_file: Path | None = None, mock: bool = False,
                  log_listener=None, dev=None,
                  wall_clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)) -> None:
@@ -275,6 +276,8 @@ class Core:
         self._places_path = places_path
         self.bases: list[dict] = []         # WP49: the bases' layouts, from the player's own game files
         self._bases_path = None if mock or replay_file is not None else bases_path
+        self._reputation_path = None if mock or replay_file is not None else reputation_path
+        self.reputation: dict[str, list] = {}       # contract -> what it gives (scfm/gamedata/reputation.py)
         self.jump_eta = JumpEta(self.places)    # WP41: time of the selected jump, before it starts
         self._jump_path = jump_path
         self._jumped = False                # out of a jump, its calibration not cleared yet
@@ -287,10 +290,10 @@ class Core:
         self._base_published: object = _NEVER
         self._hubs_published: dict = {}     # part of a hub -> its core: one place
         self.qt_blocked = QtBlocked()       # WP48: why the jump was refused
+        self.lock_countdown = LockCountdown()
         self.climb_out = ClimbOut()         # the way left up to where the drive calibrates
         self.session = Session()            # WP48: deaths, blueprints, aUEC spent
         self._session_published = None
-        self.lock_countdown = LockCountdown()
         self.server_health = ServerHealth()
         self._server_health_published: object = _NEVER
         self.cargo_lift = CargoLift()       # WP47: the freight elevator, and the cargo called up with it
@@ -363,8 +366,8 @@ class Core:
         if self._recording is not None and report.pool is not None:
             self._recording.set_pool(report.pool)
         self._exe = getattr(report, "exe", None)
-        if self._exe is not None and self._bases_path is not None:
-            task = asyncio.get_running_loop().create_task(self._load_bases(self._exe))
+        if self._exe is not None and (self._bases_path or self._reputation_path):
+            task = asyncio.get_running_loop().create_task(self._load_game_files(self._exe))
             self._learned_saves.add(task)
             task.add_done_callback(self._learned_saves.discard)
         if self._source in ("none", "profile"):
@@ -729,7 +732,8 @@ class Core:
             self._missions_published = payload
             self.hub.publish(missions=payload)
             self._publish_flight()
-        earnings = {**self._tracker.earnings(self.missions.get), "outcomes": self._tracker.outcomes()}
+        earnings = {**self._tracker.earnings(self.missions.get), "outcomes": self._tracker.outcomes(),
+                    "reputation": reputation.total(self.reputation, self._tracker.completed_contracts())}
         if earnings != self._earnings_published:
             self._earnings_published = earnings
             self.hub.publish(earnings=earnings)
@@ -744,7 +748,9 @@ class Core:
         self._tracker.hear(tracked)
         if self.book.observe(self._tracker.open_missions(), self._tracker.ended_missions(), tracked):
             self._save_learned(save_missions, self.book, self._book_path)
-        status = self.book.status()
+        contracts = self.book.contracts()
+        status = [{**row, "reputation": self.reputation.get((contracts.get(row["id"]) or "").lower(), [])}
+                  for row in self.book.status()]
         if status != self._book_published:
             self._book_published = status
             self.hub.publish(open_missions=status)
@@ -780,15 +786,15 @@ class Core:
         quantum["jump_seconds"] = quantum["jump_time"] = quantum["target"] = quantum["lock_seconds"] = None
         quantum["target_set"] = quantum["surface"] = quantum["detour"] = False
         quantum["blocked"] = quantum["fuel_need"] = quantum["exit"] = None
+        with _spare_leds("the time to lock"):
+            left = self.lock_countdown.seconds(quantum["calibration_ratio"], self._clock())
+            quantum["lock_seconds"] = left if phase in ("IDLE", "ALIGNING") and not self._jumped else None
         with _spare_leds("the refused jump"):
             self.qt_blocked.observe(phase)
             quantum["blocked"] = self.qt_blocked.status(self._clock())
         try:
             name = getattr(view, "vehicle_class_name", None)
             learned = self.jump_eta.observe(quantum, name.value if isinstance(name, Known) else None, self._clock())
-        with _spare_leds("the time to lock"):
-            left = self.lock_countdown.seconds(quantum["calibration_ratio"], self._clock())
-            quantum["lock_seconds"] = left if phase in ("IDLE", "ALIGNING") and not self._jumped else None
             seconds = self.jump_eta.seconds() if quantum["locked"] else None
             chosen, quantum["target"] = self.jump_eta.target
             quantum["surface"] = self.jump_eta.surface
@@ -1065,6 +1071,25 @@ class Core:
         """What the cockpit draws of the base `name`; None when there is none, or more than one."""
         found = [b for b in self.bases if b["name"] == name]
         return {k: found[0][k] for k in ("name", "pad", "blocks", "alt", "ground") if k in found[0]} if len(found) == 1 else None
+
+    async def _load_game_files(self, exe) -> None:
+        if self._bases_path is not None:            # one after the other: the game may be running
+            await self._load_bases(exe)
+        if self._reputation_path is not None:
+            await self._load_reputation(exe)
+
+    async def _load_reputation(self, exe) -> None:
+        """What the contracts give, read once per patch, off the loop. The app works the same without it."""
+        try:
+            got = await asyncio.to_thread(reputation.load, exe, self._reputation_path)
+        except Exception:  # noqa: BLE001 - an extra must not stop telemetry
+            log.exception("reading the reputation of the contracts failed")
+            return
+        self.reputation = got.contracts
+        what = f"no reputation ({got.error})" if got.error else f"reputation of {len(got.contracts)} contracts"
+        log.info("game files: %s %s", what, "from the cache" if got.seconds is None else f"read in {got.seconds:.1f} s")
+        with _spare_leds("the reputation"):
+            self._publish_missions()
 
     async def _load_bases(self, exe) -> None:
         """The layouts of the bases, read once per patch, off the loop. The app works the same without them."""

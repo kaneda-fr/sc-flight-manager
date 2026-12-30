@@ -179,6 +179,10 @@ class MissionBook:
                  "shared": _shared(r, None if k == self._tracked else now, key),
                  "tracked": k == self._tracked, "current": k in self._current} for k, r in self._rows.items()]
 
+    def contracts(self) -> dict[str, str | None]:
+        """{mission id: its contract definition id}"""
+        return {r["id"]: r["definition_id"] for r in self._rows.values()}
+
     def to_json(self) -> dict:
         return {"missions": list(self._rows.values()), "gone": list(self._gone)}
 

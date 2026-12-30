@@ -91,6 +91,7 @@ Text recognition models PP-OCRv6 by PaddlePaddle, converted by RapidAI, Apache-2
 - **Every mission in one list,** with its progress and the ones that share a stop with the mission you follow.
 - **What the session earned,** by type of mission, with those completed, failed and abandoned, and what it cost: money spent, deaths.
   Blueprints received are counted too.
+- **Reputation:** what each open mission gives when completed, and what the session gave by company and guild.
 - **Server trouble at a glance:** a light tells a slow server from a problem on your side.
 - **On foot too:** health, oxygen, food, water, temperature, jurisdiction and CrimeStat replace the ship's panels.
 

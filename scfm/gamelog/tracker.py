@@ -451,6 +451,10 @@ class Tracker:
         rows = sorted(types.values(), key=lambda r: (-r["earned_auec"], -r["count"], r["type"]))
         return {"earned_auec": sum(r["earned_auec"] for r in rows), "types": rows}
 
+    def completed_contracts(self) -> list[str | None]:
+        """The contract definition ids of the completed missions, one for each; None when not known."""
+        return [m.definition_id for m in self._missions.values() if m.known and m.status == "complete"]
+
     def open_missions(self) -> list[dict]:
         """The missions this log says are open, in order, for scfm/mission_book.py."""
         return [self._brief(m) for m in self._missions.values() if m.known and m.status is None]

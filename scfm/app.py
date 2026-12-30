@@ -181,6 +181,7 @@ def main(argv=None) -> None:
                 eta_path=state_dir / "mission_eta.json",
                 jump_path=state_dir / "jumps.json", places_path=state_dir / "places",
                 bases_path=state_dir / "game_bases.json",
+                reputation_path=state_dir / "game_reputation.json",
                 loads_path=state_dir / "loads.json",
                 book_path=state_dir / "open_missions.json")
     game = GameFiles(lambda: args.exe or core.exe, state_dir / "game_bases.json")

@@ -1528,3 +1528,15 @@ liked; the choice "from my game files" is the user's). This part only reads the 
   recorded (Intrepid, Hull B) took 5.0 s. Against 33 recorded ones: 0.5 s too long at the median, at most 1 s in 95 % of the readings.
 - **No heading in space**: the game leaves it at its last value there, so the tape is hidden when it gives no altitude.
   The place stays empty: nothing moves.
+- **Reputation**: neither the telemetry nor Game.log says anything of it. The log gives the id of a contract, and `Data\Game2.dcb`
+  (not encrypted) what that contract is meant to give when completed. `scfm/gamedata/datacore.py` reads the file (version 8,
+  another one is refused), `reputation.py` keeps `{contract: [[name, amount, kind]]}` in `<cache>/game_reputation.json`, once per
+  patch, after the bases. The file (357 MB) is read as it is unpacked, without a copy on the disk (user, 2026-12-30): its tables (65 MB) are
+  in memory for that moment, and 1 MB of the rest. 2,536 contracts. On the Mac, from an archive rebuilt with the real
+  file: 0.3 s, 160 MB of memory at the most, for that moment. Not measured on the gaming PC. Same rules as the bases: never shipped or committed.
+- Shown on each open mission (the company's amount; on the tracked one and the contract cards the guild's too), and by company and
+  guild for the completed missions of the session, on a small on-foot screen under ENVIRONMENT. It is there only with something to show, and gives
+  its place to the impound and ship notices.
+- These are the listed amounts, not what the game really gave: not compared with the mobiGlas; a shared contract may give less.
+  Left out: contracts whose amount the servers work out, and what a failed or abandoned mission costs. The current standing is not in any
+  source found.

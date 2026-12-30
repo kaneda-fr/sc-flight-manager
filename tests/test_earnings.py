@@ -119,14 +119,14 @@ def test_the_core_publishes_them():
     wallet = lambda uec: frame(pool, {"actor": {"state": {"uec_balance": str(uec)}}})
     core = Core(hub, cargo_table={}, clock=lambda: now[0])
     core.on_link("live")
-    assert hub.snapshot()["earnings"] == {"earned_auec": 0, "types": [], "outcomes": none}
+    assert hub.snapshot()["earnings"] == {"earned_auec": 0, "types": [], "outcomes": none, "reputation": []}
     core.on_frame(wallet(1000))
     core.replay_gamelog(accepted(1, M1, "COURIER NEEDED"))
     core.replay_gamelog(end_mission(10, M1, "Complete"))
     now[0] += 1
     core.on_frame(wallet(4000))
     assert hub.snapshot()["earnings"] == {"earned_auec": 3000, "types": [one("delivery", 1, 3000)],
-                                          "outcomes": {**none, "complete": 1}}
+                                          "outcomes": {**none, "complete": 1}, "reputation": []}
     assert hub.snapshot()["flight_log"]["earned_auec"] == 3000
     core.replay_loop()
-    assert hub.snapshot()["earnings"] == {"earned_auec": 0, "types": [], "outcomes": none}
+    assert hub.snapshot()["earnings"] == {"earned_auec": 0, "types": [], "outcomes": none, "reputation": []}
