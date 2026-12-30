@@ -636,7 +636,7 @@ breadcrumb and the lamp.
 |---|---|---|
 | SHIP STATUS | 500 | master mode; shield ring (arc length = face level, amber under 50%, WP15 silhouette) with FRONT/REAR/LEFT/RIGHT/TOTAL beside it; HULL, HYDROGEN, QUANTUM rings; operator mode buttons |
 | POWER CORE / ROLE | 380 | boost ring and the 9 power rows / the 4 role buttons (was JOB PAGE) and SEM LEDs |
-| FLIGHT DATA | 330 | speed, altitude, radar alt, vert speed, g-force tiles with client-side trend lines (last 48 samples, one per 0.5 s, not stored), heading tape. In quantum the game leaves `speed` at its value before the jump (all jumps recorded 2026-12-27 to 29): the tile shows the real speed, from the distance left over 2.5 s, with a violet line; the lines start again going in and coming out (user, 2026-12-30) |
+| FLIGHT DATA | 330 | speed, altitude, radar alt, vert speed, g-force tiles with client-side trend lines (last 48 samples, one per 0.5 s, not stored), heading tape. In quantum the game leaves `speed` at its value before the jump (all jumps recorded 2026-12-27 to 29): the tile shows the real speed, from the distance left over 2.5 s, in Mm/s, with a violet line; the lines start again going in and coming out (user, 2026-12-30) |
 | QUANTUM DRIVE / CAUTION | 380 | destination, ETA/LEFT/DONE, SPOOL, CALIBRATION, ENGAGE QT / 10 lamps, 5×2 |
 | MISSION or HAUL | rest | as before; HAUL is two columns (focus card and active contracts / other stations) |
 

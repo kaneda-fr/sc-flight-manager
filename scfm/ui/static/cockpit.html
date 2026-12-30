@@ -3724,6 +3724,8 @@ function render() {
   else if (wasLive && connected && link !== "auth_required") { wasLive = false; if (allScreensOff()) return; }
   $("stage").classList.toggle("dim", !ok);
   // no telemetry from the game: the screens say so. A lost app: the link lamp in the top bar. Only a wanted passphrase,
+// Three digits at any speed; only a quantum jump reaches Mm/s (1,000 km/s).
+const speedText = v => v == null ? [null] : v >= 1e6 ? [(v / 1e6).toFixed(v < 1e7 ? 2 : v < 1e8 ? 1 : 0), "Mm/s"] : v >= 1000 ? [(v / 1000).toFixed(1), "km/s"] : [v.toFixed(0), "m/s"];
   // which needs an action, has the banner.
   const booting = !ok && (connected ? link !== "auth_required" : !everConnected);
   const stage = $("stage").classList, message = booting || selfTest.boot;     // also shortly after the self-test, as the screens come on
@@ -3842,7 +3844,7 @@ else {
   const spd = leap.on ? leap.speed : v.speed;
   const dist = m => m == null ? [null] : Math.abs(m) >= 10000 ? [(m / 1000).toFixed(1), "km"] : [Math.round(m).toLocaleString("en-US"), "m"];
   const put = (key, [text, unit], minSpan, stroke) => { const t = S.flight[key]; valueUnit(t.v, text, isNA(key), unit || ""); t.trend(TREND[key] || [], minSpan, stroke); };
-  put("speed", spd == null ? [null] : spd >= 1e6 ? [Number((spd / 1000).toPrecision(3)).toLocaleString("en-US"), "km/s"] : spd >= 1000 ? [(spd / 1000).toFixed(1), "km/s"] : [spd.toFixed(0), "m/s"], 20, leap.on ? COL.violet : undefined);
+  put("speed", speedText(spd), 20, leap.on ? COL.violet : undefined);
   put("altitude", dist(v.altitude), 50);
   put("radar_altitude", dist(v.radar_altitude), 50);
   put("vertical_speed", v.vertical_speed == null ? [null] : [(v.vertical_speed > 0 ? "+" : "") + v.vertical_speed.toFixed(0), "m/s"], 10);
