@@ -781,11 +781,12 @@ published as `uex.enabled`; each service watches it and stops, or starts again, 
 by default; kept in `<cache>/uex.json`, shared with mock mode. A file that cannot be read means off.
 **Version check** (`scfm/update_check.py`, published as `update`, `POST /api/update` with `check`, `open`, `install` or `auto`): the
 list of releases at `api.github.com` is read at launch (again after 1 and 10 minutes if it fails) and when the player
-presses *Check for updates* (*Updates* on the status page). The highest `vX.Y.Z` wins, pre-releases included
+presses *Check for updates* (*Updates* on the status page). It is the only check button (user, 2026-12-30: *Refresh* removed;
+the game, devices and telemetry are checked again every 5 s). The highest `vX.Y.Z` wins, pre-releases included
 (all of them up to 0.1.10), which GitHub's "latest release" leaves out. The request carries no player data and no version. Nothing is
 downloaded or installed by itself: the player opens the release page in their browser, at an address built from the
 version number, never taken from the reply, or presses *Install*. The check at launch is on by default; kept in `<cache>/updates.json`, a file that cannot be
-read means off, and the button works either way. Not shown on the cockpit. One button at a time (user, 2026-12-29):
+read means off, and the button works either way. Not shown on the cockpit. The installed version is on the window's top row, before the last check. One button at a time (user, 2026-12-29):
 *Check for updates*, or once a version is found *Install x.y.z* in its place, with *Updates* moved to the top of the page;
 *Open the download page* only for a copy that cannot install, or beside *Install* after a failure.
 **Install** (`scfm/update_install.py`), offered only on Windows, in a copy the installer put there (`unins000.exe` beside

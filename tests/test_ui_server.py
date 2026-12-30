@@ -697,3 +697,17 @@ def test_the_shield_view_takes_every_number_of_faces_the_game_sends():
     """1 on small ships (a single bubble: the L-21 Wolf, 2026-12-27), 2 or 4 on the others."""
     page = (Path(__file__).parents[1] / "scfm/ui/static/cockpit.html").read_text(encoding="utf-8")
     assert "FACE_HALF = { 1: 178, 2: 87, 4: 42 };" in page and "faces.length === 4" not in page
+
+
+def test_the_window_shows_its_version_once_on_the_top_row_before_the_last_check():
+    page = (Path(__file__).parent.parent / "scfm/ui/static/index.html").read_text(encoding="utf-8")
+    top = page[page.index("<header>"):page.index("</header>")]
+    assert page.count('id="update-current"') == 1
+    assert 0 < top.find('id="update-current"') < top.index('id="checked-at"')
+
+
+def test_the_only_check_button_is_the_one_for_updates():
+    """The game, devices and telemetry are checked again every 5 s without asking."""
+    page = (Path(__file__).parent.parent / "scfm/ui/static/index.html").read_text(encoding="utf-8")
+    assert "check-now" not in page and "Refresh" not in page
+    assert page.count('id="update-check"') == 1 and 'askUpdate("check")' in page
