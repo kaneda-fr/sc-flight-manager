@@ -35,6 +35,14 @@ def manager(tmp_path, **kw):
     return m
 
 
+def finish(m):
+    """Close, and wait until the file is written: the app itself gives up after 3 s, too short for a slow test machine."""
+    writing = m._writer._thread
+    m.close()
+    writing.join(60)
+    assert not writing.is_alive()
+
+
 def files(tmp_path):
     def key(p):
         parts = p.name.removesuffix(".jsonl.gz").split("-")
@@ -64,7 +72,7 @@ def test_segment_switch_loses_nothing_and_each_segment_replays_alone(tmp_path):
     for i in range(2, 601):
         m.frame(numbered(i, revision=1))
         m.gamelog(noise(), matched=False)
-    m.close()
+    finish(m)
     paths = files(tmp_path)
     assert len(paths) >= 3
     seqs = []
@@ -89,7 +97,7 @@ def test_unmatched_lines_are_recorded_and_do_not_evict_the_backlog(tmp_path, mon
         m.gamelog(f"noise {i}", matched=False)
     m.on_link("live")
     m.gamelog("noise live", matched=False)
-    m.close()
+    finish(m)
     got = [r["gamelog"] for r in lines(files(tmp_path)[0])[1:]]
     assert got == ["accepted one", "noise live"]
 
@@ -105,7 +113,7 @@ def test_total_limit_deletes_oldest_and_never_the_current_file(tmp_path):
     current = m.status()["file"]
     for i in range(400):
         m.gamelog(noise(), matched=False)
-    m.close()
+    finish(m)
     names = [p.name for p in files(tmp_path)]
     assert "20260101-000000.jsonl.gz" not in names and (d / "notes.txt").exists()
     assert names[-1].startswith("20261223-0900")
@@ -118,7 +126,7 @@ def test_current_file_survives_a_limit_smaller_than_itself(tmp_path):
     m = manager(tmp_path, total_limit=100, flush_every=1)
     m.on_link("live")
     m.gamelog(noise(), matched=False)
-    m.close()
+    finish(m)
     assert len(list(path_dir.glob("*.jsonl.gz"))) >= 1
 
 
@@ -131,7 +139,7 @@ def test_forced_path_is_limited_to_the_total_and_prunes_nothing(tmp_path):
     m.on_link("live")
     for _ in range(2000):
         m.gamelog(noise(), matched=False)
-    m.close()
+    finish(m)
     assert 4000 <= path.stat().st_size < 20_000
     assert (d / "20260101-000000.jsonl.gz").exists()
 
@@ -145,7 +153,7 @@ def test_player_name_and_learned_handle_never_reach_the_file(tmp_path):
     before = msg.SerializeToString()
     m.frame(msg)
     m.gamelog(f"<kill> {H} died at 10.20.30.40", matched=False)
-    m.close()
+    finish(m)
     assert msg.SerializeToString() == before             # the live message is untouched
     raw = gzip.decompress(files(tmp_path)[0].read_bytes()).decode()
     assert H not in raw and "10.20.30.40" not in raw
@@ -162,7 +170,7 @@ def test_enum_names_are_never_rewritten(tmp_path):
     msg.actor.state.player_name = "PILOT"
     msg.actor.state.crew_role = 1
     m.frame(msg)
-    m.close()
+    finish(m)
     path = files(tmp_path)[0]
     [(_, _, back)] = list(replay_events(path, POOL))
     assert back.actor.state.crew_role == 1
@@ -233,7 +241,7 @@ def test_contract_details_that_fill_a_segment_are_still_carried_over(tmp_path):
     m.on_link("live")
     m.frame(numbered(1, revision=1, title="Haul A"))
     m.frame(numbered(2, revision=1))
-    m.close()
+    finish(m)
     for path in files(tmp_path)[1:]:
         titles = [r["frame"]["actor"]["state"]["tracked_contract"].get("details", {}).get("title")
                   for r in lines(path) if "frame" in r]
