@@ -287,12 +287,12 @@ def test_other_missions_with_a_pickup_or_drop_off_of_the_tracked_one_are_flagged
     none = {"pickup": [], "dropoff": []}
     assert shared(book) == {"Now": none, "Same start": {"pickup": ["Levski"], "dropoff": []},
                             "Same end": {"pickup": [], "dropoff": ["Devera's Square"]}}
-    # the tracked parcel is on board: another one may still wait at the same place
+    see(book, log(*lines, upserted(5, M2, "pickup_2_0")), tracked_as("Now"))
+    assert shared(book)["Same start"] == none                # nothing left to do there
+    # the tracked parcel is on board: that place is done with, for the others too
     lines += [upserted(5, M1, "pickup_1_0")]
     see(book, log(*lines), tracked_as("Now"))
-    assert shared(book)["Same start"]["pickup"] == ["Levski"]
-    see(book, log(*lines, upserted(6, M2, "pickup_2_0")), tracked_as("Now"))
-    assert shared(book)["Same start"] == none                # nothing left to do there
+    assert shared(book)["Same start"] == none and shared(book)["Same end"]["dropoff"] == ["Devera's Square"]
     see(book, log(*lines, upserted(6, M1, "dropoff_1_0")), tracked_as("Now"))
     assert shared(book)["Same start"] == shared(book)["Same end"] == none
     see(book, log(*lines))

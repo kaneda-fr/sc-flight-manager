@@ -1362,7 +1362,7 @@ function paintParcels(list, parcels, way) {
       const s = el("span", ok ? "ok" : now ? "now" : ""); s.append(el("i", null, arrow + (ok ? " ✓" : ""))); if (stop) s.append(stopNo(stop)); if (place) s.append(el("em", ok ? null : goingTo(place) ? "go" : n ? "meet" : null, place)); if (n) s.append(el("u", null, "+" + n));
       s.setAttribute("role", "img"); s.setAttribute("aria-label", `${word}${place ? " " + place : ""}: ${ok ? "done" : "to do"}${n ? `, ${n} other missions here` : ""}`); return s; };
     const out = rows.slice(0, n).map(p => { const d = el("div", "parcel");
-      d.append(el("b", null, p.name + (p.count > 1 ? ` ×${p.count}` : "")), step("↑", "Pick up", p.from, p.picked, !p.picked, p.dropped ? 0 : others(p.from), no(p, "from")), step("↓", "Drop off", p.to, p.dropped, p.picked && !p.dropped, p.dropped ? 0 : others(p.to), no(p, "to"))); return d; });
+      d.append(el("b", null, p.name + (p.count > 1 ? ` ×${p.count}` : "")), step("↑", "Pick up", p.from, p.picked, !p.picked, p.picked || p.dropped ? 0 : others(p.from), no(p, "from")), step("↓", "Drop off", p.to, p.dropped, p.picked && !p.dropped, p.dropped ? 0 : others(p.to), no(p, "to"))); return d; });
     if (rows.length > n) out.push(el("div", "more", `+${rows.length - n} more`));
     list.replaceChildren(...out);
   };

@@ -123,3 +123,17 @@ def test_a_meeting_is_known_as_soon_as_the_mission_is_accepted():
     found = rows(read(a, b), tracked_as("A"))["B"]
     assert found["shared"] == {"pickup": [], "dropoff": ["Demo Site AA11"]}
     assert [(s["action"], s["place"]) for s in found["legs"]] == [("dropoff", "Demo Site AA11")]
+
+
+def test_a_place_the_tracked_mission_is_done_with_is_no_longer_common():
+    """The other mission still loads there: it says so in its own next step, not as a common place."""
+    lines = [*job(M1, "A", 1, 0, 9000), talk(1, M1, "pickup_1_0", "Collect Food Supplies From Demo Site AA11"), *job(M2, "B", 2, 60, 30000)]
+    assert rows(read(lines), tracked_as("A"))["B"]["shared"] == {"pickup": ["Demo Site AA11"], "dropoff": []}
+    done = rows(read(lines, upserted(6, M1, "pickup_1_0")), tracked_as("A"))["B"]
+    assert done["shared"] == {"pickup": [], "dropoff": []} and "Demo Site AA11" in done["next"]
+
+
+def test_a_place_with_something_left_to_do_there_stays_common():
+    lines = [*job(M1, "A", 1, 0, 9000), talk(1, M1, "pickup_1_0", "Collect Food Supplies From Demo Site AA11"),
+             *job(M1, "A", 4, 50, 15000), *job(M2, "B", 2, 60, 30000), upserted(6, M1, "pickup_1_0")]
+    assert rows(read(lines), tracked_as("A"))["B"]["shared"]["pickup"] == ["Demo Site AA11"]

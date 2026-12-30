@@ -37,10 +37,10 @@ def _same_place(place: str) -> str:
 
 
 def _places(row: dict, key=_same_place) -> dict[str, dict[str, str]]:
-    """Where the things not delivered yet are picked up and dropped off. A pickup already made
-    counts until the drop-off: something else may still wait at that place."""
+    """Where there is still something to pick up or to drop off. A place goes once its step is done (user, 2026-12-30)."""
     if row["parcels"]:
-        steps = [(a, p[k]) for p in row["parcels"] if not p["dropped"] for a, k in (("pickup", "from"), ("dropoff", "to"))]
+        steps = [(a, p[k]) for p in row["parcels"] if not p["dropped"]
+                 for a, k in (("pickup", "from"), ("dropoff", "to")) if k == "to" or not p["picked"]]
     else:
         steps = [(s["action"], s["place"]) for s in row["legs"] if s["action"] and not s["done"]]
     return {action: {key(place): place for a, place in steps if a == action and place}

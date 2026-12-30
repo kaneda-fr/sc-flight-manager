@@ -1359,7 +1359,8 @@ a target chosen, names it 0.1 s before the jump, and calibrates only while the n
 - The tracked mission takes two lines (title, deadline, DONE IN; giver, progress), then one line per item. The
   objective is written only when no item says it already. The hold is in the header.
 - Same places: a lit ↑ or ↓ on another mission says that it still has something to pick up, or to drop off,
-  where an item of the tracked mission is (until that item is delivered). On the item, +n counts them. A
+  where the tracked mission still has a step to do: a place goes once that step is done (user, 2026-12-30; before, a pickup
+  counted until its drop-off). On the item, +n counts them. A
   place the game did not write flags nothing.
 - **Order (WP46, `scfm/mission_route.py`, `mission_route`):** the tracked mission and those flagged get one
   order of stops: the shortest way through every pickup and drop-off left, each pickup before its drop-off,
