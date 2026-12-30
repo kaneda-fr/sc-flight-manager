@@ -140,7 +140,7 @@ def test_positive_cargo_terminal_data_fills_gaps_in_the_station_catalog():
 
 @pytest.mark.parametrize("legs, message", [
     ([pickup("p", None), delivery("d", "Bravo", "p")], "unknown station"),
-    ([pickup("p", "Alpha"), delivery("d", "Bravo")], "pickup for a delivery"),
+    ([pickup("p", "Alpha"), pickup("q", "Bravo"), delivery("d", "Bravo")], "pickup for a delivery"),
     ([pickup("p", "Far Away"), delivery("d", "Bravo", "p")], "No terminal match"),
 ])
 def test_incomplete_cargo_is_not_turned_into_an_itinerary(legs, message):
@@ -324,3 +324,65 @@ def test_missing_distance_between_orbits_still_has_no_route():
     with pytest.raises(RouteUnavailable, match="Distance estimates are missing"):
         asyncio.run(plan_haul_route(snapshot("Alpha", [pickup("p", "Alpha"), delivery("d", "Bravo", "p")]),
                                     distances))
+
+
+def test_deliveries_without_a_source_come_from_the_only_pickup():
+    """A bulk contract between two systems says nothing of its pickup (2026-12-30)."""
+    distances = Distances(["Alpha", "Bravo", "Charlie"], {(1, 2): 4, (1, 3): 1, (2, 3): 5, (3, 2): 5})
+    drops = [{**delivery(f"d{n}", "Charlie"), "scu_total": scu, "scu_done": 0} for n, scu in enumerate((32, 8))]
+    plan = asyncio.run(plan_haul_route(snapshot("Alpha", [pickup("p", "Bravo"), *drops]), distances))
+    assert [(s["place"], s["pickups"], s["deliveries"], s["load_scu"]) for s in plan["stops"]] == [("Bravo", 1, 0, 40), ("Charlie", 0, 2, 0)]
+    assert plan["approx"] is False
+    two = snapshot("Alpha", [pickup("p", "Bravo"), pickup("q", "Alpha"), *drops])
+    with pytest.raises(RouteUnavailable, match="pickup for a delivery"):
+        asyncio.run(plan_haul_route(two, distances))
+
+
+def test_a_gateway_has_its_system_in_uex():
+    """The game says "Pyro Gateway"; UEX has one in each system: "Pyro Gateway (Nyx)"."""
+    distances = Distances(["Pyro Gateway (Stanton)", "Pyro Gateway (Nyx)", "Ruin Station"], {(2, 3): 86})
+    state = snapshot("Pyro Gateway", [pickup("p", "Ruin Station")])
+    state["cockpit"]["values"]["location_hierarchy"] = ["Nyx System", "Nyx", "Pyro Gateway"]
+    plan = asyncio.run(plan_haul_route(state, distances))
+    assert [(s["place"], s["leg_distance_gm"]) for s in plan["stops"]] == [("Ruin Station", 86)]
+
+
+# ---- jump gates between two star systems (user, 2026-12-30) ----
+
+def in_systems(**systems):
+    """Stations of several systems: name=system, "_" for a space; every distance is 1."""
+    names = [name.replace("_", " ") for name in systems]
+    places = {name: {"space_station_name": name if "Gateway" not in name else f"{name.rsplit(' ', 1)[0]} ({system})",
+                     "id_space_station": i, "star_system_name": system}
+              for i, (name, system) in enumerate(zip(names, systems.values(), strict=True), 1)}
+    ids = range(1, len(names) + 1)
+    return Distances(names, {(a, b): 1 for a in ids for b in ids if a != b}, locations=places)
+
+
+def jumps(origin, *legs, **systems):
+    source = in_systems(**systems)
+    source.names = {name: i for i, name in enumerate((n.replace("_", " ") for n in systems), 1)}
+    state = snapshot(origin, list(legs))
+    state["cockpit"]["values"]["location_hierarchy"][0] = systems[origin.replace(" ", "_")] + " System"
+    return {stop["place"]: stop["jumps"] for stop in asyncio.run(plan_haul_route(state, source))["stops"]}
+
+
+def test_a_stop_in_another_system_says_the_gates_of_the_way():
+    got = jumps("Alpha", pickup("p", "Bravo"), delivery("d", "Charlie", "p"),
+                Alpha="Nyx", Bravo="Pyro", Charlie="Stanton",
+                Pyro_Gateway_1="Nyx", Nyx_Gateway_2="Pyro", Stanton_Gateway_3="Pyro", Pyro_Gateway_4="Stanton")
+    assert got == {"Bravo": [{"gate": "Pyro Gateway", "exit": "Nyx Gateway", "system": "Pyro"}],
+                   "Charlie": [{"gate": "Stanton Gateway", "exit": "Pyro Gateway", "system": "Stanton"}]}
+
+
+def test_the_way_crosses_a_system_when_no_gate_goes_straight_there():
+    got = jumps("Alpha", pickup("p", "Alpha"), delivery("d", "Charlie", "p"),
+                Alpha="Nyx", Charlie="Stanton",
+                Pyro_Gateway_1="Nyx", Nyx_Gateway_2="Pyro", Stanton_Gateway_3="Pyro", Pyro_Gateway_4="Stanton")
+    assert got["Alpha"] == [] and [j["system"] for j in got["Charlie"]] == ["Pyro", "Stanton"]
+
+
+def test_no_gate_in_the_same_system_nor_without_a_known_way():
+    assert jumps("Alpha", pickup("p", "Bravo"), Alpha="Pyro", Bravo="Pyro") == {"Bravo": []}
+    # a gate with nothing on the other side (Terra) is no way
+    assert jumps("Alpha", pickup("p", "Bravo"), Alpha="Stanton", Bravo="Terra", Terra_Gateway_1="Stanton") == {"Bravo": []}

@@ -31,7 +31,7 @@ from scfm.dev.perf import read_game
 from scfm.flight_log import FlightLog
 from scfm.landing import LandingGuide, load_brakes, save_brakes
 from scfm.gamelog import LogTail, Tracker, parse_line
-from scfm.gamedata import reputation
+from scfm.gamedata import reputation, stops
 from scfm.gamedata.bases import load as load_bases
 from scfm.gamelog.arms import Arms
 from scfm.gamelog.cargo_lift import CargoLift, load_calls, save_calls
@@ -234,7 +234,7 @@ class Core:
                  actions_factory=ActionClient.for_pool,
                  cargo_path=None, mission_path=None, cargo_table: dict | None = None,
                  qt_fuel_path=None, landing_path=None, eta_path=None, jump_path=None, places_path=None,
-                 book_path=None, loads_path=None, bases_path=None, reputation_path=None,
+                 book_path=None, loads_path=None, bases_path=None, reputation_path=None, stops_path=None,
                  recording=None, replay_file: Path | None = None, mock: bool = False,
                  log_listener=None, dev=None,
                  wall_clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)) -> None:
@@ -277,6 +277,8 @@ class Core:
         self.bases: list[dict] = []         # WP49: the bases' layouts, from the player's own game files
         self._bases_path = None if mock or replay_file is not None else bases_path
         self._reputation_path = None if mock or replay_file is not None else reputation_path
+        self._stops_path = None if mock or replay_file is not None else stops_path
+        self.stops: dict[str, list] = {}    # planet -> its stations and cities (scfm/gamedata/stops.py)
         self.reputation: dict[str, list] = {}       # contract -> what it gives (scfm/gamedata/reputation.py)
         self.jump_eta = JumpEta(self.places)    # WP41: time of the selected jump, before it starts
         self._jump_path = jump_path
@@ -366,7 +368,7 @@ class Core:
         if self._recording is not None and report.pool is not None:
             self._recording.set_pool(report.pool)
         self._exe = getattr(report, "exe", None)
-        if self._exe is not None and (self._bases_path or self._reputation_path):
+        if self._exe is not None and (self._bases_path or self._stops_path or self._reputation_path):
             task = asyncio.get_running_loop().create_task(self._load_game_files(self._exe))
             self._learned_saves.add(task)
             task.add_done_callback(self._learned_saves.discard)
@@ -1075,8 +1077,27 @@ class Core:
     async def _load_game_files(self, exe) -> None:
         if self._bases_path is not None:            # one after the other: the game may be running
             await self._load_bases(exe)
+        if self._stops_path is not None:
+            await self._load_stops(exe)
         if self._reputation_path is not None:
             await self._load_reputation(exe)
+
+    async def _load_stops(self, exe) -> None:
+        """The stations and cities, read once per patch, off the loop. Without them a stop keeps the game's words."""
+        try:
+            got = await asyncio.to_thread(stops.load, exe, self._stops_path)
+        except Exception:  # noqa: BLE001 - an extra must not stop telemetry
+            log.exception("reading the places of the stations failed")
+            return
+        self.stops = got.stops
+        self._tracker.name_spots(self._stop_at)
+        what = f"stations of {len(got.stops)} planets" + (f" ({got.error})" if got.error else "")
+        log.info("game files: %s %s", what, "from the cache" if got.seconds is None else f"read in {got.seconds:.1f} s")
+        with _spare_leds("the stations"):
+            self._publish_missions()
+
+    def _stop_at(self, zone: str, at: tuple) -> str | None:
+        return stops.name(self.stops, self.places.name(zone), at)
 
     async def _load_reputation(self, exe) -> None:
         """What the contracts give, read once per patch, off the loop. The app works the same without it."""

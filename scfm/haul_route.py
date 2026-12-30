@@ -94,6 +94,8 @@ def _objectives(missions: dict) -> list[_Objective]:
     for number, contract in enumerate(contracts):
         pending = [leg for leg in contract["legs"] if not leg["done"]]
         pickups = {}
+        sources = [leg["id"] for leg in contract["legs"] if leg["action"] == "pickup"]
+        only = sources[0] if len(sources) == 1 else None        # then every delivery comes from it
         for leg in sorted(pending, key=lambda leg: leg["action"] != "pickup"):
             place = leg.get("place")
             if not place or _name(place) == "unknown":
@@ -101,13 +103,13 @@ def _objectives(missions: dict) -> list[_Objective]:
             own = {"mission_id": contract["id"], "color": leg.get("color", number)}
             if leg["action"] == "pickup":
                 loads = [_left(d) for d in pending
-                         if d["action"] == "dropoff" and d.get("from_pickup") == leg["id"]]
+                         if d["action"] == "dropoff" and (d.get("from_pickup") or only) == leg["id"]]
                 pickups[leg["id"]] = 1 << len(objectives)
                 objectives.append(_Objective(
                     place, True, scu=_amount(sum(x or 0 for x in loads)),
                     approx=not loads or None in loads, **own))
             elif leg["action"] == "dropoff":
-                source = leg.get("from_pickup")
+                source = leg.get("from_pickup") or only
                 if (pickups and not source) or (
                     source and not any(p["id"] == source and p["action"] == "pickup" for p in contract["legs"])
                 ):
@@ -190,6 +192,34 @@ async def _location_services(source: DistanceSource, terminals: dict[int, dict],
 def _same_orbit(a: dict, b: dict) -> bool:
     return bool(a.get("star_system_name") and a.get("orbit_name")) and (
         a.get("star_system_name"), a.get("orbit_name")) == (b.get("star_system_name"), b.get("orbit_name"))
+
+
+_GATEWAY = re.compile(r"(?P<to>.+) Gateway \((?P<system>.+)\)")
+
+
+def _gates(terminals: list[dict]) -> dict[str, set[str]]:
+    """The systems each system has an open gate to, from UEX's gateway stations: "Pyro Gateway (Nyx)"."""
+    found = defaultdict(set)
+    for row in terminals:
+        if match := _GATEWAY.fullmatch(row.get("space_station_name") or ""):
+            found[match["system"]].add(match["to"])
+    return {system: {to for to in others if system in found.get(to, ())} for system, others in found.items()}
+
+
+def _jumps(gates: dict[str, set[str]], origin: str | None, destination: str | None) -> list[dict]:
+    """The jumps from one system to another, the fewest; none in the same system or without a known way."""
+    if origin == destination:
+        return []
+    ways, seen = deque([(origin, [])]), {origin}
+    while ways:
+        system, way = ways.popleft()
+        for to in sorted(gates.get(system, set()) - seen):
+            path = [*way, {"gate": f"{to} Gateway", "exit": f"{system} Gateway", "system": to}]
+            if to == destination:
+                return path
+            seen.add(to)
+            ways.append((to, path))
+    return []
 
 
 def _flight_time(origin: dict, destination: dict, distance: float, here: bool,
@@ -346,8 +376,12 @@ async def plan_haul_route(snapshot: dict, source: DistanceSource,
     objectives = _objectives(missions)
     catalog = _commodity_terminals(await source.terminals())
     matches = _terminal_matches(catalog)
+    system = _name(re.sub(r"\s+system$", "", hierarchy[0], flags=re.I)) if hierarchy else ""
+
     def station(names) -> int | None:
-        return next((matches[_name(place)] for place in reversed(names) if _name(place) in matches), None)
+        """A gateway has its system in UEX's name: "Pyro Gateway (Nyx)"."""
+        keys = (key for place in reversed(names) for key in (_name(place), _name(place) + system))
+        return next((matches[key] for key in keys if key in matches), None)
 
     origin = station(hierarchy)
     departed = origin is None
@@ -394,7 +428,7 @@ async def plan_haul_route(snapshot: dict, source: DistanceSource,
     quantum = snapshot.get("quantum") or {}
     live_target = (matches.get(_name(quantum.get("destination")))
                    if quantum.get("status") == "live" and quantum.get("state") == "TRAVELING" else None)
-    previous = origin
+    gates, previous = _gates(catalog), origin
     for stop in stops:
         terminal = stop.pop("terminal")
         here = previous == terminal
@@ -408,7 +442,9 @@ async def plan_haul_route(snapshot: dict, source: DistanceSource,
         if here and departed:
             flight_time, estimate_source = None, "unavailable"      # not "here" any more
         stop.update(leg_distance_gm=round(distance, 3), flight_time_seconds=flight_time,
-                    flight_time_source=estimate_source, services=services[terminal])
+                    flight_time_source=estimate_source, services=services[terminal],
+                    jumps=_jumps(gates, terminals[previous].get("star_system_name"),
+                                 terminals[terminal].get("star_system_name")))
         if not here:
             live_target = None
         previous = terminal

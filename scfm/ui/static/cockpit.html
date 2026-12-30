@@ -547,6 +547,9 @@
   .fch { height:48px; display:flex; align-items:center; gap:10px; padding:0 12px; border-bottom:1px solid #1D2F45; }
   .sname { font-size:19px; color:var(--hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .fch .sname { font-size:21px; font-weight:600; }
+  .jline { flex:none; height:34px; display:flex; align-items:center; gap:10px; padding:0 12px; font-size:17px; color:#DCC8FF; background:#C8A6FF14; border-bottom:1px solid #C8A6FF33; white-space:nowrap; overflow:hidden; }
+  .jgate { min-width:0; overflow:hidden; text-overflow:ellipsis; } .jline svg { flex:none; } .jsep { flex:none; width:1px; height:16px; background:#C8A6FF66; }
+  .hbody.two .srow.jump { height:auto; flex-direction:column; align-items:stretch; gap:0; } .srow.jump .jline { margin:0 -14px; padding:0 14px; border-radius:6px 6px 0 0; } .srow.jump:not(.det) .rline { flex:none; height:48px; }
   .schip { flex:none; display:flex; }                /* icon only: quantum destination, current location */
   .sides { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); }
   .sides.one { grid-template-columns:minmax(0,1fr); }
@@ -1082,14 +1085,14 @@ const glow = (node, col) => { node.style.filter = `drop-shadow(0 0 5px ${col})`;
 // Dial gauge: a screwed flange, a 270 degree scale, a lit band that fills with the level, "nn%" in the middle.
 const DIAL_FROM = -135, DIAL_SWEEP = 270;
 const GAUGES = [], selfTest = { on: false, lamps: false, boot: false };                // the self-test moves every gauge (see runSelfTest)
-function gauge(parent, size, valSize, label, lampWord) {          // lampWord: a word in the gap of the scale, whose letters light up
-  const c = size / 2, id = `dial-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, s = sv("svg", { width: size, height: size, viewBox: `0 0 ${size} ${size}`, role: "img", class: "dial" });
-  const rim = Math.max(5, size * .05), f = c - rim - 2, w = size * .095, tick = size * .045, rt = f - tick - 3 - w / 2, deg = x => DIAL_FROM + x * DIAL_SWEEP;
 // The game stops sending the fuel levels while the engines are cut in quantum: the last one stays, `old`, for the same ship.
 const fuelSeen = (last, ship, x) => {
   if (x != null) Object.assign(last, { ship, x });
   return x != null ? { x, old: false } : ship != null && last.ship === ship ? { x: last.x, old: true } : { x: null, old: false };
 };
+function gauge(parent, size, valSize, label, lampWord) {          // lampWord: a word in the gap of the scale, whose letters light up
+  const c = size / 2, id = `dial-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, s = sv("svg", { width: size, height: size, viewBox: `0 0 ${size} ${size}`, role: "img", class: "dial" });
+  const rim = Math.max(5, size * .05), f = c - rim - 2, w = size * .095, tick = size * .045, rt = f - tick - 3 - w / 2, deg = x => DIAL_FROM + x * DIAL_SWEEP;
   const mark = (x, len) => `M${pt(c, f - 1, deg(x)).join(" ")}L${pt(c, f - 1 - len, deg(x)).join(" ")}`, steps = size > 200 ? 50 : 20;
   const minor = Array.from({ length: steps + 1 }, (_, i) => mark(i / steps, tick * .7)).join(""), major = [0, .25, .5, .75, 1].map(x => mark(x, tick)).join("");
   const o = size * .075, sr = Math.max(3, size * .032), screw = (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})"><circle r="${sr + 1}" fill="#07090A"/><circle r="${sr}" fill="url(#${id}-screw)"/><path d="M${-sr * .7} 0H${sr * .7}" stroke="#14181B" stroke-width="${Math.max(1, sr * .35)}"/></g>`;
@@ -1239,12 +1242,15 @@ function mkHero() {
   row.append(free, used);
   return { row, free, used, amt };
 }
+// The free space of an empty hold is its capacity, already in the right figure.
+const freeShown = (free, capacity, over) => over || capacity == null || free !== capacity;
 // `peak` (HAUL with a route): the right figure is the most on board at once along the route, not on board now.
 function paintHero(h, D, known, peak) {
   const free = known && D.free != null ? fmtScu(Math.abs(D.free)) : "—", over = known && D.over;
   const cap = D.capN == null ? "—" : fmtScu(D.capN);
   swap(h.free, ...(over ? [warnIco()] : []), free, ...(over && h.word ? [el("small", null, "over capacity")] : []));
   h.free.setAttribute("aria-label", !known || D.free == null ? "Free space unknown" : over ? `Over capacity by ${free}` : `Free ${free}`);
+  h.free.hidden = known && !freeShown(D.free, D.capN, over);
   const right = num(peak) ? peak : D.used;
   h.amt.textContent = known ? `${fmtScu(right)} / ${cap}` : "—";
   h.amt.style.color = num(peak) && D.capN != null && peak > D.capN ? "var(--red)" : "";
@@ -2420,6 +2426,7 @@ function routeStops(result) {
     return { place: String(s.place), flightS: num(s.flight_time_seconds) ? s.flight_time_seconds : null, source: s.flight_time_source || "unavailable",
       legGm: num(s.leg_distance_gm) ? s.leg_distance_gm : null,
       freeBefore: num(s.free_before_load_scu) ? s.free_before_load_scu : null,
+      jumps: arr(s.jumps).filter(j => j && j.gate && j.exit && j.system),
       services: { flight: known(v.flight), hangar: known(v.hangar_cargo), external: known(v.external_cargo) } };
   });
 }
@@ -2432,8 +2439,12 @@ function routeOrder(stations) {
     const visits = stops.flatMap((x, i) => normName(x.place) === normName(s.place) ? [i + 1] : []);
     return visits.length ? { ...stops[visits[0] - 1], first: visits[0], n: visits.join("·") } : null;
   };
-  return stations.map(s => ({ ...s, stop: at(s) })).sort((a, b) => (a.stop ? a.stop.first : Infinity) - (b.stop ? b.stop.first : Infinity));
+  const order = stations.map(s => ({ ...s, stop: at(s) })).sort((a, b) => (a.stop ? a.stop.first : Infinity) - (b.stop ? b.stop.first : Infinity));
+  if (order.length && order[0].stop) order[0].stop.jumps = jumpsLeft(order[0].stop.jumps, arr(vals().location_hierarchy)[0]);
+  return order;
 }
+// The jumps still to make before the next stop: `here` is the star system the player is in ("Pyro System").
+const jumpsLeft = (jumps, here) => jumps.slice(jumps.findIndex(j => `${j.system} System` === here) + 1);
 // Whole-route figures, shown once in the HAUL header: distance and the sum of the leg times ("+?" = a leg has none).
 function routeTotal(result) {
   const stops = routeStops(result), known = stops.filter(x => x.flightS != null);
@@ -2635,6 +2646,23 @@ function paintLift(row, x) {
   }
   row.replaceChildren(...out); row.hidden = !out.length;
 }
+// The way into another star system, above the stop it leads to: the gate to fly to, the jump, the gate it comes out of.
+function jumpIco() {                                 // our own drawing: a tunnel between two mouths, chevrons going through it
+  const s = sv("svg", { width: 60, height: 26, viewBox: "0 0 60 26", class: "ico", "aria-hidden": "true" });
+  s.innerHTML = '<path d="M8 2C16 9 44 9 52 2V24C44 17 16 17 8 24Z" fill="#C8A6FF" fill-opacity=".16"/>' +
+    '<g fill="none" stroke="#C8A6FF" stroke-width="1.8"><path d="M8 2C16 9 44 9 52 2M8 24C16 17 44 17 52 24"/><ellipse cx="8" cy="13" rx="4.2" ry="11"/><ellipse cx="52" cy="13" rx="4.2" ry="11"/>' +
+    '<ellipse cx="17" cy="13" rx="2.2" ry="6.6" opacity=".5"/><ellipse cx="43" cy="13" rx="2.2" ry="6.6" opacity=".5"/></g>' +
+    '<path d="M22.5 9L26.5 13L22.5 17M29 9L33 13L29 17M35.5 9L39.5 13L35.5 17" fill="none" stroke="#F3EAFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
+  return s;
+}
+function jumpLine(stop) {
+  if (!stop || !arr(stop.jumps).length) return null;
+  const line = el("span", "jline"), gw = name => el("span", "jgate", name.replace(/ Gateway$/, " GW"));
+  stop.jumps.forEach((j, i) => { if (i) line.append(el("i", "jsep")); line.append(gw(j.gate), jumpIco(), gw(j.exit)); });
+  line.setAttribute("role", "img");
+  line.setAttribute("aria-label", stop.jumps.map(j => `Jump to ${j.system}: from ${j.gate} to ${j.exit}`).join(", then "));
+  return line;
+}
 function chips(s, qn) {
   const out = [];
   const chip = (svg, label) => { const c = el("span", "schip"); c.setAttribute("role", "img"); c.setAttribute("aria-label", label); c.title = label; c.append(svg); return c; };
@@ -2651,10 +2679,12 @@ function totals(s) {
 // What may be called up to the freight elevator here (the game cannot take containers back). Red with the
 // room there is NOW when what waits at this station exceeds it, whatever the route plans; else the route's
 // room after unloading here.
+// Not shown for an empty hold: that is the capacity, already at the top of the panel.
+const roomShown = (now, load, before, capacity) => load != null && load > now ? now : before == null || before >= capacity ? null : before;
 function roomTag(s, D) {
   if (D.capN == null) return null;
   const now = Math.max(0, D.free), short = s.loadN != null && s.loadN > now;
-  const room = short ? now : s.stop ? s.stop.freeBefore : null;
+  const room = roomShown(now, s.loadN, s.stop ? s.stop.freeBefore : null, D.capN);
   if (room == null) return null;
   const t = el("span", "room num" + (short ? " short" : "")); t.setAttribute("role", short ? "alert" : "img");
   t.setAttribute("aria-label", short ? `Warning: only ${fmtScu(room)} of room in the hold now` : `Room before loading: ${fmtScu(room)}`);
@@ -2667,6 +2697,8 @@ function stationRow(s, qn, autoS, D, n = 0) {     // one line; n > 0: up to n ma
   line.append(...(s.stop ? [orderBadge(s.stop)] : []), ...chips(s, qn), el("span", "sname grow", s.place));
   if (s.stop) line.append(el("span", "rtime", flightTxt(s.stop)), serviceIcons(s.stop));
   line.append(totals(s));
+  const jump = jumpLine(s.stop);
+  if (jump) { r.classList.add("jump"); r.append(jump); }
   r.append(line);
   if (n > 0 && (s.pickups.length || s.deliveries.length)) {
     const sides = el("div", "sides"), col = (kind, items) => {
@@ -2738,7 +2770,7 @@ function focusCard(s, qn, manual, nRows, autoS, D) {
     b.onclick = () => { focusManual = null; render(); };
     h.append(b);
   }
-  card.append(h, sides);
+  card.append(...[jumpLine(s.stop), h, sides].filter(Boolean));
   return card;
 }
 // The stops already delivered, one line under those left: without it a finished stop only vanished from the list.
@@ -3692,6 +3724,8 @@ function renderDetails() {
 }
 /* ---------- trends (client side only): the last TREND_N samples, at most one per half second ---------- */
 const TREND = {}; let trendAt = 0;
+// Three digits at any speed; only a quantum jump reaches Mm/s (1,000 km/s).
+const speedText = v => v == null ? [null] : v >= 1e6 ? [(v / 1e6).toFixed(v < 1e7 ? 2 : v < 1e8 ? 1 : 0), "Mm/s"] : v >= 1000 ? [(v / 1000).toFixed(1), "km/s"] : [v.toFixed(0), "m/s"];
 // In quantum the game leaves its speed where it was before the jump: the distance left gives the real one, over 2.5 s.
 // Going in and coming out, the flight curves start again: the two speeds have no common scale.
 const leap = { on: false, left: [], speed: null };
@@ -3729,8 +3763,6 @@ function render() {
   else if (wasLive && connected && link !== "auth_required") { wasLive = false; if (allScreensOff()) return; }
   $("stage").classList.toggle("dim", !ok);
   // no telemetry from the game: the screens say so. A lost app: the link lamp in the top bar. Only a wanted passphrase,
-// Three digits at any speed; only a quantum jump reaches Mm/s (1,000 km/s).
-const speedText = v => v == null ? [null] : v >= 1e6 ? [(v / 1e6).toFixed(v < 1e7 ? 2 : v < 1e8 ? 1 : 0), "Mm/s"] : v >= 1000 ? [(v / 1000).toFixed(1), "km/s"] : [v.toFixed(0), "m/s"];
   // which needs an action, has the banner.
   const booting = !ok && (connected ? link !== "auth_required" : !everConnected);
   const stage = $("stage").classList, message = booting || selfTest.boot;     // also shortly after the self-test, as the screens come on
@@ -4009,6 +4041,10 @@ function retune(sec, page, alarm) {           // another page on the same screen
   sec.classList.add("retune"); clearTimeout(retuned); retuned = setTimeout(() => sec.classList.remove("retune"), 320);
 }
 const isOff = k => vals()[k] === false && !isNA(k);
+// The quantum screen is lit in the QT operator mode, and during a jump whatever the mode. Without an operator mode NAV decides;
+// there a drive that says OFF may only be idle.
+const qtLit = (operator, master, drive) => drive === "ALIGNING" || drive === "TRAVELING" ||
+  (operator != null ? operator === "QUANTUM_NAVIGATION" : master === "NAVIGATION" || master !== "SCM" && drive !== "OFF");
 function renderQuantum(q, ok) {
   const Q = S.q, states = { OFF: "DRIVE OFF", IDLE: "IDLE", ALIGNING: "ALIGNING", TRAVELING: "TRAVELING", COOLDOWN: "COOLDOWN" };
   const qa = q.availability || {}, na = k => qa[k] === "unsupported";
@@ -4037,10 +4073,6 @@ function renderQuantum(q, ok) {
   const aimed = there ? there + (base ? " · " + base.toLowerCase() : "") : get("target_set") && (get("target") || base);
   const near = get("approach"), shown = near || aimed;                 // after the arrival the base stays, until the landing
   if (shown) { Q.dv.classList.remove("na"); Q.dv.textContent = shown; } else set(Q.dv, "destination", null);
-// The quantum screen is lit in the QT operator mode, and during a jump whatever the mode. Without an operator mode NAV decides;
-// there a drive that says OFF may only be idle.
-const qtLit = (operator, master, drive) => drive === "ALIGNING" || drive === "TRAVELING" ||
-  (operator != null ? operator === "QUANTUM_NAVIGATION" : master === "NAVIGATION" || master !== "SCM" && drive !== "OFF");
   Q.dv.title = shown || "";
   const out = get("exit");                                 // under the height where the drive calibrates: the way left up there
   Q.sec.classList.toggle("go", !!out);

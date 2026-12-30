@@ -180,7 +180,7 @@ def main(argv=None) -> None:
                 qt_fuel_path=state_dir / "qt_fuel.json", landing_path=state_dir / "landing.json",
                 eta_path=state_dir / "mission_eta.json",
                 jump_path=state_dir / "jumps.json", places_path=state_dir / "places",
-                bases_path=state_dir / "game_bases.json",
+                bases_path=state_dir / "game_bases.json", stops_path=state_dir / "game_stops.json",
                 reputation_path=state_dir / "game_reputation.json",
                 loads_path=state_dir / "loads.json",
                 book_path=state_dir / "open_missions.json")

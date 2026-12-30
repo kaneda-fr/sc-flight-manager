@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Callable
 from datetime import datetime
 
 from scfm.mission import MISSION_TYPES, classify, contract_key, scu_progress
@@ -19,6 +20,7 @@ MIN_MATCH = 3
 SPOT_M = 500                     # two markers this close are one place: 100 m at most in one, 2.3 km to the next (2026-12-30)
 SPOTS_READ = 200                 # the latest legs with a position
 VAGUE = {"campsite"}             # many places have this name
+_SYSTEM = re.compile(r"\s*\w+ system\s*", re.I)       # "Stanton System": no place to fly to
 # From the title, English only: "Senior Rank - Medium Cargo Haul".
 _SIZE = re.compile(r"\b(extra[\s-]+large|small|medium|large)\b(?=.*\b(?:cargo|haul))", re.I)
 _RANK = re.compile(r"\b([a-z]+)\s+rank\b", re.I)
@@ -68,6 +70,8 @@ class _Leg:
         self.said: int | None = None             # order in which its text was first announced
         self.source: _Leg | None = None          # drop-off: the pickup it is listed under
         self.spots: dict[str, tuple[float, float, float]] = {}      # zone -> its marker there
+        self.told: str | None = None             # what the game said, when `place` comes from the marker
+        self.named = False                       # `place` comes from the marker
 
     @property
     def goods(self) -> str | None:
@@ -263,9 +267,10 @@ _CARRY = re.compile(r"^(?:deliver\s+(?P<a>.+?)\s+to|collect\s+(?P<b>.+?)\s+from)
 def _said(m: _Mission, key: str) -> tuple[str | None, str | None]:
     """(goods, place) as the game's words for this objective say them."""
     leg, words = m.legs.get(key), _CARRY.match(m.words.get(key, ""))
+    named = leg.place if leg and leg.named else None
     if words:
-        return words["a"] or words["b"], words["place"]
-    return (leg.commodity, leg.place) if leg and leg.said is not None else (None, None)
+        return words["a"] or words["b"], named if named and _SYSTEM.fullmatch(words["place"]) else words["place"]
+    return (leg.commodity, leg.place) if leg and leg.said is not None else (None, named)
 
 
 def _parcels(m: _Mission, places: dict) -> tuple[list[dict], dict[str, str]]:
@@ -291,6 +296,7 @@ def _parcels(m: _Mission, places: dict) -> tuple[list[dict], dict[str, str]]:
 
 class Tracker:
     def __init__(self) -> None:
+        self._namer: Callable[[str, tuple], str | None] | None = None
         self.reset()
 
     def reset(self) -> None:
@@ -303,6 +309,25 @@ class Tracker:
         self._payments = Payments()
         self._unheard: set[str] | None = None            # open before the player joined, not listed again; None: no join seen
         self._arrived: str | None = None
+
+    def name_spots(self, namer: Callable[[str, tuple], str | None]) -> None:
+        """`namer` gives the station at a marker (its zone, its position), for the stops the game does not name."""
+        self._namer, self._places = namer, None
+
+    def _name_legs(self) -> None:
+        if self._namer is None:
+            return
+        for m in self._missions.values():
+            shared = {}
+            if (m.contract or "").startswith("HaulCargo_AToB_"):        # one pickup, one delivery: one marker for all
+                shared = {leg.action: leg.spots for leg in m.legs.values() if leg.spots}
+            for leg in m.legs.values():
+                if leg.named or leg.place is not None and not _SYSTEM.fullmatch(leg.place):
+                    continue
+                spots = leg.spots or shared.get(leg.action, {})
+                name = next(filter(None, (self._namer(zone, at) for zone, at in spots.items())), None)
+                if name:
+                    leg.told, leg.place, leg.named, self._places = leg.place, name, True, None
 
     def _mission(self, mission_id: str) -> _Mission:
         if self._unheard:
@@ -416,7 +441,8 @@ class Tracker:
         if e.total is not None:
             leg.done_scu, leg.total = e.done, e.total
         leg.commodity = e.commodity or leg.commodity
-        leg.place = e.place or leg.place
+        if e.place and not (leg.named and _SYSTEM.fullmatch(e.place)):
+            leg.place, leg.named = e.place, False
         self._record_pickup(leg, was_done, where)
 
     def _prune(self) -> None:
@@ -488,6 +514,7 @@ class Tracker:
     def _where(self) -> dict[tuple[str, str], str]:
         """(mission id, objective id) -> its place: the game's words, else the name of another stop at the same spot,
         even of a finished mission. An unnamed spot where two open missions meet gets a name too."""
+        self._name_legs()
         if self._places is not None:
             return self._places
         said = {(m.id, k): _said(m, k)[1] for m in self._missions.values() for k in {**m.legs, **m.words}}
@@ -573,6 +600,7 @@ class Tracker:
         capacity = None
         if capacity_status and capacity_status.get("capacity_scu") is not None:
             capacity = capacity_status["capacity_scu"]
+        self._name_legs()
         active = [m for m in self._missions.values() if m.known and m.status is None]
         tracked_title = tracked.get("title") if tracked else None
         progress = scu_progress(tracked.get("objective")) if tracked else None
@@ -663,7 +691,7 @@ class Tracker:
         if not progress or progress["action"] != "deliver":
             return
         legs = [leg for m in missions for leg in m.dropoffs() if leg.total == progress["total"]
-                and leg.place == progress["place"] and progress["commodity"] in (None, leg.goods)]
+                and progress["place"] in (leg.place, leg.told) and progress["commodity"] in (None, leg.goods)]
         if len(legs) == 1:
             legs[0].done_scu = max(legs[0].done_scu, progress["done"])
 
@@ -677,7 +705,7 @@ class Tracker:
         if m.title and tracked.get("title") and m.title == tracked["title"]:
             return True
         return bool(progress and progress["place"] and any(
-            leg.place == progress["place"] and leg.commodity == progress["commodity"]
+            progress["place"] in (leg.place, leg.told) and leg.commodity == progress["commodity"]
             for leg in m.dropoffs()))
 
     @staticmethod

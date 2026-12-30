@@ -1554,3 +1554,31 @@ liked; the choice "from my game files" is the user's). This part only reads the 
 - **Minutes on each mission** (user, 2026-12-30): a clock and the whole minutes since it was accepted, on the tracked mission, the other open
   ones and the contract cards. From the time Game.log gives the acceptance, so it is right when the app starts later; time out of the
   game counts too. Nothing when the acceptance was not seen.
+
+### The stations of a contract between two systems (user, 2026-12-30)
+
+- Such a contract ("Direct Bulk Shipment", `HaulCargo_AToB_Interstellar_…`) has no text for its pickup, and "Stanton System" for each
+  delivery: HAUL had no pickup, a card for a whole star system and no route. Game.log gives each marker's zone (the planet's
+  number, named by `scfm/places.py`) and its position in metres from the planet's centre.
+- `scfm/gamedata/stops.py` reads the stations in low orbit and the cities of Hurston, Crusader, ArcCorp, microTech, Bloom and Terminus
+  from the planets' files, once per patch, into `<cache>/game_stops.json` (same rules as the bases). A marker within 500 m of a station,
+  or 12 km of a city's origin, has its name. Checked on one contract: Ruin Station at the same position, Lorville 9.1 km away (the port).
+- Used only where the game gives no place, or only a system; a place it names is kept. Not covered: stations at the
+  Lagrange points and the gateways. There the game's words stay.
+- In an `AToB` contract only the first delivery has a marker: the others share it. With one pickup in the contract, every delivery comes from it.
+- The route starts from a gateway too: UEX adds the system to its name, "Pyro Gateway (Nyx)". No flight time between two systems.
+- **Jump gates** (user, 2026-12-30): a stop in another star system has a violet line above its name: the gate to fly to, a tunnel, the
+  gate it comes out of ("Stanton GW", "Pyro GW"). The gates are UEX's gateway stations with a counterpart on the other side, the way with
+  the fewest jumps (`_jumps` in `scfm/haul_route.py`). A jump already made goes away with the star system the player is in.
+- **No repeated capacity** (user, 2026-12-30): with an empty hold the free space at the top left and the room before loading in the next stop's
+  card are not shown: both are the capacity, already in "66 / 512". They come back once there is cargo aboard; a load that does not fit always shows.
+- **In the jump tunnel** (one failed and one completed passage, Nyx to Pyro): the telemetry has no field for it, and nothing says that the
+  jump point opens. Quantum stays IDLE and the place stays the gateway. Both passages began with a jump of the G reading to 203.94, 31 s before
+  the ship was thrown out, a minute before the way out of the other. The failed one read about 1,250 m/s and 20 g, and ended 25 Gm away with the system alone as the place. The way out shows
+  at once: the first place becomes "Pyro System", then "Nyx Gateway". Nothing is shown for the tunnel itself.
+
+### Fuel levels the game stops sending (user, 2026-12-30)
+
+- In two of the three jumps of that session the game cut the engines 6 to 7 s after the start and stopped sending both fuel levels;
+  they came back 18 s after the arrival. None of the 8 jumps of the earlier recordings did it. Same thing just before the failed passage.
+- HYDROGEN and QUANTUM then keep the last level in grey, for the same ship only. The next level sent brings the colour back.
