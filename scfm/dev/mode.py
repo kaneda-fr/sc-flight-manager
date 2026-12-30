@@ -14,6 +14,7 @@ from pathlib import Path
 from scfm.dev.server import PORT, allowed_peer, serve_dev
 from scfm.dev.tap import DevTap, capture_app_log
 from scfm.dev.token import load_or_create_token
+from scfm.gamedata.files import GameFiles
 from scfm.telemetry.redact import Redactor
 
 log = logging.getLogger(__name__)
@@ -51,12 +52,12 @@ def lan_addresses() -> list[str]:
 class DevMode:
     def __init__(self, hub, redactor: Redactor, token_file: Path, directory: Path, *, mode: str,
                  set_tap: Callable[[DevTap | None], None], port: int = PORT, host: str = "0.0.0.0",
-                 recording_dropped: Callable[[], int] = lambda: 0,
+                 recording_dropped: Callable[[], int] = lambda: 0, game: GameFiles | None = None,
                  addresses: Callable[[], list[str]] = lan_addresses) -> None:
         self._hub, self._redactor, self._set_tap = hub, redactor, set_tap
         self._token_file, self._directory, self._mode = token_file, directory, mode
         self._host, self._asked_port, self._recording_dropped = host, port, recording_dropped
-        self._addresses = addresses
+        self._addresses, self._game = addresses, game
         self._lock = asyncio.Lock()
         self._tap: DevTap | None = None
         self._runner = self._release_log = self._perf_task = None
@@ -91,7 +92,8 @@ class DevMode:
         try:
             self._runner, self._port = await serve_dev(
                 tap, self._hub, self._token_file, self._directory, mode=self._mode,
-                port=self._asked_port, host=self._host, recording_dropped=self._recording_dropped)
+                port=self._asked_port, host=self._host, recording_dropped=self._recording_dropped,
+                game=self._game)
         except OSError as error:
             why = ("is already in use" if error.errno == errno.EADDRINUSE
                    else f"cannot be opened: {error.strerror or error}")

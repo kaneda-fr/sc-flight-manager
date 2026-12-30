@@ -37,7 +37,8 @@ Python 3.12, managed with uv. Add dependencies with `uv add`, never by hand-edit
   copies of the unlicensed community `sc-telemetry-api` protos, no StarCitizen.exe excerpts.
   Test fixtures build their descriptors in code (`tests/schema_fixtures.py`).
 - **Game files are read on the player's PC only** (`scfm/gamedata`): nothing from `Data.p4k` is shipped or committed,
-  and encrypted entries are never decrypted.
+  and encrypted entries are never decrypted. It leaves the PC only through dev mode, when the player's own computer
+  asks for it; what arrives there stays in `~/.cache/scfm/remote/`.
 - **VKB protocol facts come from MobiFlight's VKB support** (authoritative) with pyvkb as a
   secondary source. Cite the source in the design doc when you add or change a hardware fact.
   Unverified facts stay marked as unverified until `tools/discover_vkb.py` confirms them.

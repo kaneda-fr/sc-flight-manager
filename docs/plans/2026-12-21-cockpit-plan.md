@@ -1447,5 +1447,6 @@ liked; the choice "from my game files" is the user's). This part only reads the 
   starorg-lab) and keeps the named bases with a landing pad: position, largest pad, and per block its kind, nominal
   size, metres east and north, and angle. The files give no outline or height.
 - Read once per patch, in a thread, when the game is found; kept in `<cache>/game_bases.json`, never shipped or
-  committed. The app log says `game files: N bases read in S s`, or why there are none. Not in the demo or a replay.
+  committed; it leaves the PC only when the player's own computer asks for it in dev mode (`scfm.dev bases`, `files`,
+  `file`; user, 2026-12-30). The app log says `game files: N bases read in S s`, or why there are none. Not in the demo or a replay.
 - Made-up archive of 1.3 million entries on the Mac: 0.15 s (v1), 1.0 s (v2). Not measured on the gaming PC.

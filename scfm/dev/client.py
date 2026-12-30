@@ -7,6 +7,9 @@
   python -m scfm.dev tail [--kind K] [--grep TEXT] [--hz N]
   python -m scfm.dev perf [--limit N]       performance samples, one every 2 s, newest last
   python -m scfm.dev pull NAME              download a recording into ~/.cache/scfm/remote/
+  python -m scfm.dev bases                  the bases' layouts, from the game's files
+  python -m scfm.dev files TEXT [--limit N] names of the game's files that hold TEXT
+  python -m scfm.dev file NAME              one of them, unpacked (both into remote/game/)
 
 K is frame, gamelog, app or state (several: comma separated). --host HOST[:PORT] replaces the
 saved one; the saved token is only ever sent to the saved host. --pc NAME, on connect and then on
@@ -26,6 +29,9 @@ from urllib.parse import urlencode
 
 from scfm.dev.server import PORT
 from scfm.telemetry.session import NAME_RE
+
+
+SLOW = 180.0        # s: the PC searches a very large file
 
 
 class ClientError(Exception):
@@ -109,8 +115,8 @@ class Api:
             raise ClientError("the token has characters a token never has") from None
         return resp
 
-    def get(self, path: str, query: dict | None = None):
-        with self.open(path, query) as resp:
+    def get(self, path: str, query: dict | None = None, timeout: float = 30.0):
+        with self.open(path, query, timeout) as resp:
             return json.loads(resp.read())
 
 
@@ -137,6 +143,23 @@ def pull(api: Api, name: str, pc: str | None = None) -> Path:
                 os.unlink(out.name)
                 raise
     os.replace(out.name, target)
+    return target
+
+
+def local_name(name: str) -> Path:
+    """Where a game file goes under remote/game/: its own name, never outside."""
+    parts = name.replace("\\", "/").split("/")
+    if not all(re.fullmatch(r"[\w .()\[\]+&,'@#$~=-]{1,200}", x) and x.strip(". ") for x in parts):
+        raise ClientError(f"{name!r} is not the name of a game file")
+    return Path(*parts)
+
+
+def keep(name: Path, data: bytes, pc: str | None) -> Path:
+    target = remote_dir(pc) / "game" / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    part = target.with_name(target.name + ".part")
+    part.write_bytes(data)
+    os.replace(part, target)
     return target
 
 
@@ -180,6 +203,20 @@ def run(args) -> None:
     elif command == "pull":
         path = pull(api, args.name, pc)
         _print({"saved": str(path), "size": path.stat().st_size})
+    elif command == "files":
+        for entry in api.get("/dev/game/files", {"find": args.text, "limit": args.limit}, SLOW)["files"]:
+            _print(entry)
+    elif command == "file":
+        name = local_name(args.name)
+        with api.open("/dev/game/file", {"name": args.name}, SLOW) as resp:
+            data = resp.read()
+        _print({"saved": str(keep(name, data, pc)), "size": len(data)})
+    elif command == "bases":
+        got = api.get("/dev/game/bases", timeout=SLOW)
+        if got["error"]:
+            raise ClientError(f"the PC has no base layouts: {got['error']}")
+        path = keep(Path("bases.json"), json.dumps(got).encode(), pc)
+        _print({"saved": str(path), "bases": len(got["bases"]), "seconds": got["seconds"]})
 
 
 def main(argv=None) -> int:
@@ -195,7 +232,7 @@ def main(argv=None) -> int:
     connect = sub.add_parser("connect", parents=[named])
     connect.add_argument("target", metavar="HOST[:PORT]")
     connect.add_argument("--token", help="as --token=TOKEN; without it, asked for and not shown")
-    for name in ("info", "snapshot", "schema", "actions", "recordings"):
+    for name in ("info", "snapshot", "schema", "actions", "recordings", "bases"):
         sub.add_parser(name, parents=[host])
     sub.add_parser("perf", parents=[host]).add_argument("--limit", type=int)
     for name in ("recent", "tail"):
@@ -205,6 +242,10 @@ def main(argv=None) -> int:
         s.add_argument("--limit" if name == "recent" else "--hz",
                        type=int if name == "recent" else float)
     sub.add_parser("pull", parents=[host]).add_argument("name", metavar="NAME")
+    files = sub.add_parser("files", parents=[host])
+    files.add_argument("text", metavar="TEXT")
+    files.add_argument("--limit", type=int)
+    sub.add_parser("file", parents=[host]).add_argument("name", metavar="NAME")
     args = p.parse_args(argv)
     try:
         run(args)

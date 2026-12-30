@@ -43,6 +43,7 @@ from scfm.core import Core, ReplayClient
 from scfm.dev.mode import DevMode, DevUnavailable
 from scfm.dev.server import PORT as DEV_PORT
 from scfm.dev.server import app_version
+from scfm.gamedata.files import GameFiles
 from scfm.display.control import XeneonControl
 from scfm.haul_route import UEX_OFF, RouteUnavailable, UexDistances
 from scfm.mock import scenario, trading
@@ -183,7 +184,8 @@ def main(argv=None) -> None:
     dev = DevMode(hub, redactor, args.cache / "dev-token", args.cache / "recordings",
                   mode="mock" if mock else "replay" if args.replay else "live",
                   port=args.dev_port, set_tap=core.set_dev,
-                  recording_dropped=lambda: recording.dropped if recording else 0)
+                  recording_dropped=lambda: recording.dropped if recording else 0,
+                  game=GameFiles(lambda: args.exe or core.exe, state_dir / "game_bases.json"))
     sup = Supervisor(hub, args.cache, PHASE_A + COCKPIT + ACTOR + PERF + EVENTS + ACTIONS,
                      find_exe=(lambda: args.exe) if args.exe else running_exe,
                      on_level=lambda level: shell.set_level(level) if shell else None,

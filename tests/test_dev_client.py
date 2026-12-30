@@ -16,7 +16,13 @@ from tests.test_dev_port import record
 
 
 @pytest.fixture
-def server(tmp_path):
+def game_options():
+    """What the port is given to read the game's files; none here."""
+    return {}
+
+
+@pytest.fixture
+def server(tmp_path, game_options):
     loop = asyncio.new_event_loop()
     thread = threading.Thread(target=loop.run_forever, daemon=True)
     thread.start()
@@ -30,7 +36,7 @@ def server(tmp_path):
         return asyncio.run_coroutine_threadsafe(coro, loop).result(10)
 
     runner, port = run(serve_dev(tap, hub, token_file, tmp_path / "recordings", port=0,
-                                 host="127.0.0.1", mode="mock"))
+                                 host="127.0.0.1", mode="mock", **game_options))
     try:
         yield type("S", (), {"port": port, "token": token, "tap": tap, "hub": hub, "loop": loop,
                              "dir": tmp_path / "recordings"})

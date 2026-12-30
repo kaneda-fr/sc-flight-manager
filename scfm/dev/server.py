@@ -2,7 +2,8 @@
 
 GET routes only, and no callback that could press a key or change a setting is given to it.
 Every request needs a private or loopback peer, no Origin header (no browser page may use
-it) and the bearer token. Plain HTTP, as Node's inspector is: the data is redacted."""
+it) and the bearer token. Plain HTTP, as Node's inspector is: the data is redacted. `game/…` reads
+the game's archive (public game data, no player in it) by entry name, one request at a time."""
 from __future__ import annotations
 
 import asyncio
@@ -22,12 +23,16 @@ from aiohttp import web
 
 from scfm.dev.tap import KINDS, RINGS, DevTap
 from scfm.dev.token import read_token
+from scfm.gamedata import archive
+from scfm.gamedata.files import GameFiles, NoGame
 from scfm.telemetry.session import NAME_RE, read_header, recordings
 
 PORT = 9242
 MAX_STREAMS = 4
 MAX_LIMIT = 10_000
 MAX_GREP = 200
+MIN_FIND = 3                # characters of a file name to look for
+MAX_FOUND = 1000
 MAX_READERS = 8             # computers remembered, the latest ones
 KEEPALIVE = 5.0             # s of silence before a stream comment (finds a gone client)
 # called with the bound port once known (port 0)
@@ -100,6 +105,7 @@ def _inspect(path: Path) -> int:
 
 def make_dev_app(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: str,
                  port: int = PORT, recording_dropped: Callable[[], int] = lambda: 0,
+                 game: GameFiles | None = None,
                  peer_allowed: Callable[[str | None], bool] = allowed_peer) -> web.Application:
     directory, token_file = Path(directory), Path(token_file)
     started = time.monotonic()
@@ -272,13 +278,52 @@ def make_dev_app(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: s
         finally:
             fh.close()
 
+    one_at_a_time = asyncio.Lock()          # each reads hundreds of MB from the game's disk
+
+    async def ask_game(what, *args):
+        if game is None:
+            raise web.HTTPNotFound(text="no game files here")
+        async with one_at_a_time:
+            try:
+                return await asyncio.to_thread(what, game, *args)
+            except NoGame:
+                raise web.HTTPNotFound(text="the game was not found: start it once") from None
+            except archive.Missing:
+                raise web.HTTPNotFound(text="no such file in the game's archive") from None
+            except archive.Encrypted:
+                raise web.HTTPForbidden(text="encrypted in the game's archive: not read") from None
+            except archive.ArchiveError as e:
+                raise web.HTTPInternalServerError(text=f"the archive could not be read: {e}") from None
+
+    async def game_bases(_request):
+        return web.json_response(await ask_game(GameFiles.bases))
+
+    async def game_files(request):
+        find = request.query.get("find", "")
+        if not MIN_FIND <= len(find) <= MAX_GREP:
+            _bad(f"find must be {MIN_FIND}..{MAX_GREP} characters")
+        try:
+            limit = int(request.query.get("limit", "100"))
+        except ValueError:
+            _bad("limit must be a number")
+        if not 1 <= limit <= MAX_FOUND:
+            _bad(f"limit must be 1..{MAX_FOUND}")
+        return web.json_response({"files": await ask_game(GameFiles.search, find, limit)})
+
+    async def game_file(request):
+        name = request.query.get("name", "")
+        if not 0 < len(name) <= 1000:
+            _bad("name is missing or too long")
+        return web.Response(body=await ask_game(GameFiles.read, name), content_type="application/octet-stream")
+
     async def end_streams(_app):
         tap.close()
 
     app = web.Application(middlewares=[guard])
     routes = {"info": info, "snapshot": snapshot, "schema": schema, "actions": actions,
               "recent": recent, "stream": stream, "perf": perf, "recordings": listing,
-              "recordings/{name}": download}
+              "recordings/{name}": download, "game/bases": game_bases, "game/files": game_files,
+              "game/file": game_file}
     app.add_routes([web.get(f"/dev/{path}", handler, allow_head=False)
                     for path, handler in routes.items()])
     app.on_shutdown.append(end_streams)
@@ -294,11 +339,11 @@ def make_dev_app(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: s
 
 async def serve_dev(tap: DevTap, hub, token_file: Path, directory: Path, *, mode: str,
                     port: int = PORT, host: str = "0.0.0.0",
-                    recording_dropped: Callable[[], int] = lambda: 0
-                    ) -> tuple[web.AppRunner, int]:
+                    recording_dropped: Callable[[], int] = lambda: 0,
+                    game: GameFiles | None = None) -> tuple[web.AppRunner, int]:
     """Listen on the network (port 0 picks a free one). Returns (runner, port)."""
     app = make_dev_app(tap, hub, token_file, directory, mode=mode, port=port,
-                       recording_dropped=recording_dropped)
+                       recording_dropped=recording_dropped, game=game)
     runner = web.AppRunner(app, access_log=None, handler_cancellation=True,
                            shutdown_timeout=2)      # a slow download must not hold the port
     await runner.setup()

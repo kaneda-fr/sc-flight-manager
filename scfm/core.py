@@ -345,6 +345,11 @@ class Core:
 
     # ---- telemetry side ----
 
+    @property
+    def exe(self):
+        """The game's program, once found."""
+        return self._exe
+
     async def on_report(self, report) -> None:
         if self._closed:
             return

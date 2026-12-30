@@ -306,7 +306,13 @@ uv run python -m scfm.dev perf --limit 30          # performance, one sample eve
 uv run python -m scfm.dev recent --kind gamelog --grep Mission --limit 50
 uv run python -m scfm.dev tail --kind frame --hz 1
 uv run python -m scfm.dev pull 20261223-203000.jsonl.gz    # to ~/.cache/scfm/remote/
+uv run python -m scfm.dev bases                    # the bases' layouts, from the game's files
+uv run python -m scfm.dev files nyx1 --limit 50    # names of the game's files that hold this text
+uv run python -m scfm.dev file 'Data\ObjectContainers\PU\system\nyx\nyx1.socpak'
 ```
+
+The last three read the game's own archive (`Data.p4k`) on the gaming PC, never another file there, and save into
+`remote/game/`. Encrypted files are refused. The content belongs to Cloud Imperium: do not commit or share it.
 
 Output is JSON lines. Kinds: `frame`, `gamelog`, `app`, `state`. The port only answers GET
 requests with the token, from private or loopback addresses; it cannot press a key or change a
