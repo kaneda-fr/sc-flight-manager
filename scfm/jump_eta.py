@@ -41,6 +41,8 @@ LEG_S = 120.0           # the next jump of the same route starts within: 33 s in
 ARRIVED_M = 10_000      # a jump left with less to go, or with 1 % of the way, has arrived: 2 km at most in 11 recorded
 KEEP = 40               # jumps remembered per ship class
 NEAR = .1               # a jump this close in distance is the same one
+HOP_GM = .01            # shorter: around one planet, where the fuel no longer follows the distance (.37 and .47 of it, 2026-12-30)
+HOP_PART = .25          # a hop goes at least this part of the distance its fuel stands for
 
 
 def _positive(x) -> bool:
@@ -54,7 +56,7 @@ def _route(r) -> bool:
 class JumpEta:
     def __init__(self, places: PlaceBook | None = None) -> None:
         self.places = places if places is not None else PlaceBook()
-        self._ships: dict[str, dict] = {}       # class -> {units (per Gm), speed (Gm/s) | None, jumps [[gm, s]]}
+        self._ships: dict[str, dict] = {}       # class -> {units (per Gm), far (from a long jump), speed (Gm/s) | None, jumps [[gm, s]]}
         self._ship: str | None = None
         self._cost: float | None = None         # of the selected route
         self._asked, self._legs = False, 1
@@ -189,10 +191,18 @@ class JumpEta:
             self._jump["points"] = [*self._jump["points"][:1], (gm, eta)]       # the first and the last
         return False
 
+    def _part(self, jump: dict) -> float:
+        """The jump's distance, as a part of the one its fuel stands for."""
+        units = self._ships.get(jump["ship"], {}).get("units")
+        return jump["gm"] * units / jump["cost"] if units else 1
+
     def _as_planned(self, jump: dict) -> bool:
         """False when another target was taken in the HUD since: the distance is not the chosen route's."""
-        units = self._ships.get(jump["ship"], {}).get("units")
-        return not units or abs(jump["gm"] * units / jump["cost"] - 1) <= NEAR
+        part, ship = self._part(jump), self._ships.get(jump["ship"], {})
+        if not ship.get("far"):             # the rate itself comes from a hop, or from a version that did not say
+            return HOP_PART <= part <= 1 / HOP_PART
+        hop = jump["cost"] / ship["units"] < HOP_GM
+        return (HOP_PART if hop else 1 - NEAR) <= part <= 1 + NEAR
 
     def _remember(self, jump: dict, name: str) -> None:
         if jump["start"]:
@@ -202,11 +212,12 @@ class JumpEta:
 
     def _learn(self, jump: dict) -> bool:
         ship = self._ships.setdefault(jump["ship"], {"units": 0, "speed": None, "jumps": []})
-        if self._as_planned(jump) and jump["name"] and not jump["surface"]:
+        if abs(self._part(jump) - 1) <= NEAR and jump["name"] and not jump["surface"]:
             if jump["point"]:
                 self.places.learn(jump["point"], jump["name"], "stop")
             self._remember(jump, jump["name"])
-        ship["units"] = jump["cost"] / jump["gm"]
+        if jump["gm"] >= HOP_GM or not ship.get("far"):
+            ship["units"], ship["far"] = jump["cost"] / jump["gm"], jump["gm"] >= HOP_GM
         if len(jump["points"]) == 2:
             (gm, s), (gm2, s2) = jump["points"]
             if s > s2 and gm > gm2:         # the longest jump is the one that surely reached its cruise speed
@@ -253,7 +264,7 @@ class JumpEta:
             jumps = [j for j in raw["jumps"] if isinstance(j, list) and len(j) == 2 and all(map(_positive, j))]
             if jumps:
                 speed = raw.get("speed")
-                self._ships.setdefault(name, {"units": raw["units"], "speed": speed if _positive(speed) else None,
+                self._ships.setdefault(name, {"units": raw["units"], "far": raw.get("far") is True, "speed": speed if _positive(speed) else None,
                                               "jumps": jumps[-KEEP:],
                                               "stops": [r for r in raw.get("stops") or [] if _route(r)][-KEEP:]})
 

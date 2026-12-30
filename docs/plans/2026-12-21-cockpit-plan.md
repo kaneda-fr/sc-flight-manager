@@ -1320,6 +1320,9 @@ a target chosen, names it 0.1 s before the jump, and calibrates only while the n
 - **Arrived without the log's line**: the jump ended with less than 10 km, or 1 %, to go. The 11 completed jumps recorded ended at
   2 km or less, or with the distance gone. A jump that follows within 2 min keeps the base as its target: the trip of 2026-12-29
   was one route in two jumps, 33 s apart.
+- **Short hops** (user, 2026-12-30: the target's name went away as the jump started): around one planet the fuel no longer follows the
+  distance. Two recorded hops went .37 and .47 of the distance their fuel stands for, so they looked like another target. Under
+  0.01 Gm a quarter of it is enough, and a hop no longer changes the rate a long jump taught (`far` in `jumps.json`).
 - **Hubs in parts**: the mission said Covalex Main Site Q3MF14, the jump went to J6IT41. The log types them `…_hub_002_sublocation_002_storage`
   and `…_hub_002_core`; the mission's marker is 958 m from the core, and the box was delivered there. `PlaceBook.hubs()` gives each
   part its core (same kind of hub, numbers within 500), published as `hubs`: one stop for the shared missions, their order and "here".
