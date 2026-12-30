@@ -342,3 +342,10 @@ def test_the_mock_shows_each_state_of_wp48(events):
     assert seen["deaths"] == {0, 1} and max(seen["blueprints"], key=len) and max(seen["spent"]) > 0
     needs = [x for x in seen["fuel_need"] if x is not None]
     assert needs and all(0 < x < 1 for x in needs)
+
+
+def test_the_mock_speed_stays_frozen_in_quantum_as_the_game_leaves_it(events):
+    seen = [(translate(msg, set()), translate_cockpit(msg, set())) for _, kind, msg in events if kind == "frame"]
+    speeds = {round(v.speed.value) for s, v in seen
+              if isinstance(s.quantum_state, Known) and s.quantum_state.value == "TRAVELING"}
+    assert speeds == {1150}
