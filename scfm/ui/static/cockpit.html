@@ -1952,7 +1952,7 @@ const S = {};
   S.flight.vertical_speed = tile(pairs, "VERT SPEED", 112, 52, COL.amber); S.flight.g_meter = tile(pairs, "G-FORCE", 112, 52, COL.cyan);
   const hw = el("div"); hw.style.marginTop = "auto";
   S.tape = sv("svg", { width: 286, height: 54, viewBox: "0 0 286 54", role: "img" }); S.tape.style.display = "block";
-  hw.append(el("div", "lbl", "HEADING"), S.tape); air.append(hw);
+  hw.append(el("div", "lbl", "HEADING"), S.tape); air.append(hw); S.hdg = hw;
   m4.body.append(air); buildGround(m4.body); buildLanding(m4.body);
 
   // MFD-04 QUANTUM TRAVEL, then CAUTION
@@ -3802,6 +3802,8 @@ else {
   S.doors.className = "lamp" + (doorNA || !open ? "" : aloft ? " rd" : " am");
   S.doorsText.textContent = doorNA ? "n/a" : open == null ? "—" : "";
   S.doors.setAttribute("aria-label", "Doors " + (doorNA ? "n/a" : open == null ? "unknown" : !open ? "closed" : aloft ? "open in flight" : "open"));
+  // in space the game leaves the heading at its last value; it gives an altitude only near a planet
+  S.hdg.style.visibility = h != null && v.altitude == null && !isNA("altitude") ? "hidden" : "";
   paintHold(S.hold);
   paintMission(S.mission);
 }

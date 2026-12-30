@@ -1526,3 +1526,5 @@ liked; the choice "from my game files" is the user's). This part only reads the 
 - **LOCK IN** takes the ETA row while calibrating (`scfm/lock_countdown.py`): whole seconds, never going up within a
   calibration, waiting while the ship is off target. The bar fills at 20 % a second: every uninterrupted calibration
   recorded (Intrepid, Hull B) took 5.0 s. Against 33 recorded ones: 0.5 s too long at the median, at most 1 s in 95 % of the readings.
+- **No heading in space**: the game leaves it at its last value there, so the tape is hidden when it gives no altitude.
+  The place stays empty: nothing moves.
