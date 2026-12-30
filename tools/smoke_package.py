@@ -69,7 +69,19 @@ def running(folder: Path, name: str, *options: str):
             process.wait(10)
 
 
+def check_reader(folder: Path, name: str) -> None:
+    """The price reader's child process (scfm/ocr/worker.py) answers over its pipes and its engine's code loads:
+    numpy and onnxruntime are only imported there."""
+    done = subprocess.run([folder / (name + EXE), "--read-pictures", folder], input=b'{"check": true}\n',
+                          capture_output=True, timeout=60)
+    if done.returncode != 0 or done.stdout.strip() != b'{"ok": true}':
+        raise SystemExit(f"FAILED: {name}: the price reader's engine does not load")
+    print(f"ok: {name}: the price reader's engine loads", flush=True)
+
+
 def check_console(folder: Path) -> None:
+    for name in ("scfm-console", "scfm"):     # the windowed one has no console of its own
+        check_reader(folder, name)
     with running(folder, "scfm-console", "--headless") as (process, port):
         wait_for("scfm-console answers", lambda: get(port, "/api/status"))
         for path, start in PAGES.items():

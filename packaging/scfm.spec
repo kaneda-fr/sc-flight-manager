@@ -24,7 +24,11 @@ a = Analysis(
            (str(ROOT / "scfm" / "data"), "scfm/data"),
            # the version shown by the dev port, and the licence texts of what is shipped
            *copy_metadata("sc-flight-manager", recursive=True)],
-    excludes=["tkinter", "pytest", "hypothesis"],
+    # only the price reader's child process imports these (scfm/ocr/worker.py)
+    hiddenimports=["scfm.ocr.engine", "scfm.ocr.terminal"],
+    # onnxruntime only runs a model here: not its model-building tools
+    excludes=["tkinter", "pytest", "hypothesis", "onnxruntime.tools", "onnxruntime.transformers",
+              "onnxruntime.quantization", "sympy"],
 )
 # where this checkout sits on the build machine: nobody else's business
 a.datas = [entry for entry in a.datas if Path(entry[0]).name != "direct_url.json"]

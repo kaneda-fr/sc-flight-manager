@@ -187,6 +187,9 @@
   .crumbs .arm { color:var(--green); font-weight:600; letter-spacing:.1em; }
   .crumbs > .jur { flex:0 20 auto; min-width:56px; overflow:hidden; text-overflow:ellipsis; }   /* short of room, the authority gives way too */
   .crumbs.short :is(.up, .up + .sep) { display:none; }
+  #rail .acq { flex:none; display:flex; flex-direction:column; gap:3px; padding-left:18px; border-left:1px solid var(--line); white-space:nowrap; color:var(--cyan); } #rail .acq[hidden] { display:none; }
+  .acq span { font-size:14px; line-height:1; letter-spacing:.18em; color:#A9CFD8; } .acq b { font-size:18px; line-height:1.1; font-weight:600; letter-spacing:.06em; } .acq i { font-style:normal; color:var(--amber); }
+  .acq.busy b { animation:acq 1s steps(2, jump-none) infinite; } @keyframes acq { to { opacity:.35; } }
   .crumbs .mon { color:var(--amber); font-weight:600; letter-spacing:.1em; }
   #rail .pill.state { margin-left:0; font-size:16px; color:var(--cyan); }
   .lamp-link { display:flex; gap:8px; margin:auto 8px; } .lamp-link .lamp { width:86px; height:38px; }
@@ -792,7 +795,7 @@
   #stage.lamps .leds i { background:var(--green); box-shadow:0 0 10px var(--green); animation:none; }
   #stage.lamps .lamp.airlamp.monlamp { background:#FFB23F29; color:#FFC870; box-shadow:inset 0 0 0 1px var(--amber); }
   #stage.lamps .lamp.airlamp:not(.monlamp) { background:#3BE07F24; color:#8CF2B6; box-shadow:inset 0 0 0 1px var(--green); }
-  @media (prefers-reduced-motion:reduce) { .pullup, .boot > * > *, .crt > .scr > *, .minilcd .run, .flash, .dial .need.waiting, .ldbot .lamp, .ann .lamp.flash::before, .ann .lamp.flash b, .leds i, .valert.crit { animation:none !important; } }
+  @media (prefers-reduced-motion:reduce) { .pullup, .acq.busy b, .boot > * > *, .crt > .scr > *, .minilcd .run, .flash, .dial .need.waiting, .ldbot .lamp, .ann .lamp.flash::before, .ann .lamp.flash b, .leds i, .valert.crit { animation:none !important; } }
 </style>
 </head>
 <body>
@@ -1701,11 +1704,30 @@ const R = {};
 (function buildRail() {
   R.ship = el("h1"); R.state = el("span", "pill state");
   R.crumbs = el("div", "crumbs"); R.link = el("div", "ann lamp-link"); R.live = el("div", "lamp"); R.live.append(el("b", null, "LIVE")); R.live.setAttribute("role", "status");
+  R.acq = el("div", "acq"); R.acq.words = el("b"); R.acq.append(el("span", null, "DATA ACQUISITION"), R.acq.words); R.acq.setAttribute("role", "status"); R.acq.hidden = true;
   R.server = el("div", "lamp"); R.server.append(el("b", null, "SERVER")); R.server.setAttribute("role", "img"); R.link.append(R.server, R.live);
-  $("rail").querySelector(".scr").append(R.ship, R.state, el("span", "div"), R.crumbs); $("rail").lastElementChild.append(R.link);
+  $("rail").querySelector(".scr").append(R.ship, R.state, el("span", "div"), R.crumbs, R.acq); $("rail").lastElementChild.append(R.link);
 })();
+// A terminal picture is being read, then for 12 s what came out of it (snap.price_reader, scfm/price_reader.py).
+// A picture that is no terminal says nothing.
+const ACQ_MS = 12000, acq = { series: null, busy: false, words: [], until: 0, timer: 0 };
+function paintAcq() {
+  const p = snap.price_reader;
+  if (!p) { R.acq.hidden = true; return; }
+  const l = p.last || {}, series = l.series || 0, failed = acq.busy && !p.busy && p.message;
+  if (acq.series !== null && series && series !== acq.series || failed) {
+    const some = (n, word) => n ? [el("i", null, ` · ${n} ${word}`)] : [];
+    acq.words = failed ? [el("i", null, "PICTURE NOT READ")] : l.reason ? [el("i", null, "NO PRICE USED")]
+      : [`${l.total} ${l.total === 1 ? "PRICE" : "PRICES"}`, ...some(l.doubtful, "TO CHECK"), ...some(l.missed, "NOT READ")];
+    acq.until = Date.now() + ACQ_MS; clearTimeout(acq.timer); acq.timer = setTimeout(render, ACQ_MS + 50);
+  }
+  acq.series = series; acq.busy = p.busy;
+  R.acq.hidden = !p.busy && Date.now() >= acq.until; R.acq.classList.toggle("busy", p.busy);
+  if (!R.acq.hidden) swap(R.acq.words, ...(p.busy ? ["READING"] : acq.words));
+}
 function paintRail(v, ship, link, linkTitle) {       // link: live, wait or lost
   const ok = link === "live";
+  paintAcq();                                        // first: the places share what room is left
   R.ship.hidden = !ship; R.state.hidden = ship;
   if (ship) {                                        // the ship's name only; the manufacturer is in the title
     const full = [v.vehicle_manufacturer, v.vehicle_name].filter(Boolean).join(" ");

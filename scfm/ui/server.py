@@ -2,7 +2,7 @@
 
 Binds 127.0.0.1 and refuses requests whose Host header is not a loopback name,
 so a web page in a browser cannot reach it through DNS rebinding. The write
-endpoints (page, identify, LED mapping, telemetry passphrase, actions, screen, version check and check-now) share one guard: they refuse a
+endpoints (page, identify, LED mapping, telemetry passphrase, actions, screen, version check, price reader and check-now) share one guard: they refuse a
 non-loopback Origin and any body that is not application/json (CSRF: a foreign page can send a form POST to
 127.0.0.1 without a CORS preflight, but it cannot make it JSON or hide its
 Origin). That matters most once phase B adds endpoints that inject game input.
@@ -27,6 +27,7 @@ from scfm.display.control import ControlUnavailable, XeneonControl
 from scfm.haul_route import RouteUnavailable, UexDistances, uex_enabled
 from scfm.mission import MissionUnavailable
 from scfm.mission_route import MissionRoute
+from scfm.price_reader import PriceReader
 from scfm.ship_art import SLUGS
 from scfm.telemetry.actions import ActionUnavailable
 from scfm.trade.cargo import TradeCargo
@@ -172,7 +173,8 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
              on_uex: Callable[[bool], Awaitable[dict]] | None = None,
              dev: DevMode | None = None,
              xeneon: XeneonControl | None = None,
-             update: UpdateCheck | None = None) -> web.Application:
+             update: UpdateCheck | None = None,
+             price_reader: PriceReader | None = None) -> web.Application:
     haul_distances = distances or UexDistances()
 
     async def page(_request):
@@ -347,6 +349,13 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
         except ValueError as e:
             raise web.HTTPBadRequest(text=str(e)) from None
 
+    async def price_reader_op(request):
+        body = await _json_body(request, price_reader is not None)
+        try:
+            return web.json_response(await price_reader.op(body.get("op"), body.get("value")))
+        except ValueError as e:
+            raise web.HTTPBadRequest(text=str(e)) from None
+
     async def dev_mode(request):
         body = await _json_body(request, dev is not None)
         if not isinstance(body.get("enabled"), bool):
@@ -393,6 +402,7 @@ def make_app(hub: StatusHub, on_page: Callable[[str], None] | None = None,
                     web.post("/api/trade", trade), web.post("/api/uex", uex),
                     web.post("/api/xeneon", xeneon_control),
                     web.post("/api/update", update_op),
+                    web.post("/api/price_reader", price_reader_op),
                     web.post("/api/dev", dev_mode), web.post("/api/dev/connection", dev_connection),
                     web.post("/api/check", check)])
     return app
@@ -414,12 +424,17 @@ async def serve(hub: StatusHub, port: int = 0,
                 uex_path: Path | None = None,
                 dev: DevMode | None = None,
                 xeneon: XeneonControl | None = None,
-                update: UpdateCheck | None = None
+                update: UpdateCheck | None = None,
+                price_reader: PriceReader | None = None
                 ) -> tuple[web.AppRunner, int]:
     """Start on 127.0.0.1; port 0 picks a free one. Returns (runner, port)."""
     distances = UexDistances()
     setting = UexSetting(hub, distances, uex_path)
     await setting.load()                    # before anything can ask UEX
+    if price_reader is not None:
+        price_reader.attach(distances)
+        distances.read_prices = price_reader        # before the services ask for prices
+        await price_reader.load()
     trade = AutoTrade(hub, distances, trade_path)
     def beside(name: str) -> Path | None:
         return None if trade_path is None else trade_path.with_name(name)
@@ -430,7 +445,7 @@ async def serve(hub: StatusHub, port: int = 0,
         trade_log.attach(trade_cargo)
     app = make_app(hub, on_page, on_identify, on_ledmap, on_passphrase, on_action,
                    on_check, on_cargo, on_mission, on_missions_reset, on_missions_clear, distances,
-                   trade_ops(trade, trade_loops, trade_cargo), setting.set, dev, xeneon, update)
+                   trade_ops(trade, trade_loops, trade_cargo), setting.set, dev, xeneon, update, price_reader)
 
     async def uex_watchers(_app):
         # here, not in make_app: only the running app may contact UEX on its own
@@ -440,6 +455,8 @@ async def serve(hub: StatusHub, port: int = 0,
                  asyncio.create_task(trade.run()),
                  asyncio.create_task(trade_loops.run()),
                  asyncio.create_task(trade_cargo.run())]
+        if price_reader is not None:
+            tasks.append(asyncio.create_task(price_reader.run()))
         yield
         for task in tasks:
             task.cancel()

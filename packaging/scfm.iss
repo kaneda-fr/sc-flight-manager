@@ -6,6 +6,14 @@
   #error Pass /DAppVersion=x.y.z
 #endif
 #define AppName "SC Flight Manager"
+; the Price reader's model files: the same names, sizes and SHA-256 as scfm/ocr/models.py (a test compares them)
+#define OcrUrl "https://github.com/kaneda-fr/sc-flight-manager/releases/download/ocr-models-1/"
+#define OcrDet "PP-OCRv6_det_small.onnx"
+#define OcrDetSize 9929594
+#define OcrDetHash "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f"
+#define OcrRec "PP-OCRv6_rec_small.onnx"
+#define OcrRecSize 21234383
+#define OcrRecHash "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884"
 
 [Setup]
 ; never change AppId: it is how a new version replaces the old one
@@ -45,6 +53,8 @@ FinishedLabelNoIcons=[name] is installed. Start it before or after the game: it 
 
 [Tasks]
 Name: autostart; Description: "Start with Windows (in the tray)"; Flags: unchecked
+; not shown when both files are already there: they are downloaded once
+Name: pricereader; Description: "Price reader: download its files (31 MB)"; Flags: unchecked; Check: NeedsPriceReader
 
 [InstallDelete]
 ; libraries of the previous version, and the shortcut in case the task is now unticked
@@ -69,6 +79,9 @@ const
   // learn.microsoft.com/microsoft-edge/webview2/concepts/distribution
   WebView2Key = 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
   WebView2Url = 'https://go.microsoft.com/fwlink/p/?LinkId=2124703';
+
+var
+  UntickedOnce: Boolean;
 
 function VersionIn(const Root: Integer): Boolean;
 var
@@ -104,11 +117,69 @@ begin
     Result := '{#AppName} is still running. Quit it from its tray icon, then run this installer again.';
 end;
 
-procedure CurStepChanged(CurStep: TSetupStep);
+// The Price reader's files live in the user data folder, which updates never touch (scfm/ocr/models.py)
+function ModelFolder: String;
+begin
+  Result := ExpandConstant('{localappdata}\scfm\ocr');
+end;
+
+function HasModel(const Name: String; const Size: Int64): Boolean;
+var
+  Found: Int64;
+begin
+  Result := FileSize64(ModelFolder + '\' + Name, Found) and (Found = Size);
+end;
+
+function NeedsPriceReader: Boolean;
+begin
+  Result := not (HasModel('{#OcrDet}', {#OcrDetSize}) and HasModel('{#OcrRec}', {#OcrRecSize}));
+end;
+
+// Inno ticks what was ticked last time: the player ticks this one each time it is offered
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpSelectTasks) and not UntickedOnce and not WizardSilent then
+  begin
+    UntickedOnce := True;
+    WizardSelectTasks('!pricereader');
+  end;
+end;
+
+// Only a missing file is fetched; DownloadTemporaryFile checks the SHA-256 and raises otherwise
+procedure GetModel(const Name, Hash: String; const Size: Int64);
+begin
+  if HasModel(Name, Size) then
+    exit;
+  DownloadTemporaryFile('{#OcrUrl}' + Name, Name, Hash, nil);
+  if not ForceDirectories(ModelFolder) then
+    RaiseException('Could not create ' + ModelFolder);
+  DeleteFile(ModelFolder + '\' + Name);
+  if not CopyFile(ExpandConstant('{tmp}\') + Name, ModelFolder + '\' + Name, False) then
+    RaiseException('Could not copy ' + Name);
+end;
+
+// Never fails the installation: the app has its own Download button
+procedure InstallPriceReader;
+begin
+  // an update started from the app downloads nothing: what was wanted is there, what was removed stays removed
+  if Relaunch or not WizardIsTaskSelected('pricereader') then
+    exit;
+  WizardForm.StatusLabel.Caption := 'Downloading the Price reader''s files (31 MB)...';
+  try
+    GetModel('{#OcrDet}', '{#OcrDetHash}', {#OcrDetSize});
+    GetModel('{#OcrRec}', '{#OcrRecHash}', {#OcrRecSize});
+  except
+    Log(GetExceptionMessage);
+    SuppressibleMsgBox('The Price reader''s files could not be downloaded. {#AppName} is installed: use the '
+      + 'Price reader section of its window to download them.', mbInformation, MB_OK, IDOK);
+  end;
+end;
+
+procedure InstallWebView2;
 var
   Code: Integer;
 begin
-  if (CurStep <> ssPostInstall) or HasWebView2 then
+  if HasWebView2 then
     exit;
   Log('WebView2 Runtime missing: installing it');
   try
@@ -121,6 +192,14 @@ begin
   if not HasWebView2 then
     SuppressibleMsgBox('The Microsoft WebView2 Runtime could not be installed. {#AppName} needs it to '
       + 'show its windows: install it from Microsoft''s site, then start the app.', mbError, MB_OK, IDOK);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep <> ssPostInstall then
+    exit;
+  InstallWebView2;
+  InstallPriceReader;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

@@ -240,6 +240,7 @@ class AutoLoops:
         self._here: str | None = None           # the station the proposals start from
         self._key = self._refresh_key = None
         self._paused = False
+        self._prices = 0                        # the price reader's revision last seen
         self._search: asyncio.Task | None = None
         self._update: asyncio.Task | None = None
         self._last: dict = {}
@@ -306,8 +307,12 @@ class AutoLoops:
                    "budget": None if inputs["wallet"] is None else math.floor(inputs["wallet"] * share),
                    "other": {x["commodity"]: x["scu"]
                              for x in (snapshot.get("trade_cargo") or {}).get("aboard", [])},
-                   "rank": rank, "uex": uex_enabled(snapshot)}
+                   "rank": rank, "uex": uex_enabled(snapshot), "prices": inputs["prices"]}
         self._paused = inputs["contracts"]
+        if inputs["prices"] != self._prices:
+            self._prices = inputs["prices"]
+            if self._pin is not None:
+                self._touch()           # new prices: fresh quantities for the stops left
         if hierarchy and not inputs["contracts"] and self._pin is not None:
             if self._move(hierarchy):
                 await self._save_all()

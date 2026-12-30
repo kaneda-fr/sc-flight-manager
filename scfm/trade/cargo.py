@@ -258,7 +258,7 @@ class TradeCargo:
         if hierarchy:
             self._hierarchy = hierarchy
             uex = uex_enabled(snapshot)
-            key = json.dumps([hierarchy, uex])
+            key = json.dumps([hierarchy, uex, _inputs(snapshot)["prices"]])
             if key != self._station_key:
                 self._station_key = key
                 if self._task is not None:

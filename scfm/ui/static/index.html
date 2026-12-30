@@ -66,6 +66,14 @@
   .line :is(select, button) { font:inherit; min-height:32px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 10px; } .line button { cursor:pointer; } .line button:disabled { opacity:.5; cursor:default; }
   #screen-message { font-size:14px; margin:8px 0 0; color:var(--warn); }
   #uex-note, #dev-note, #icue-note, #update-note, #update-install-note { max-width:70ch; font-size:14px; margin:0; }
+  #reader-note, #reader-last { max-width:70ch; font-size:14px; }
+  #reader-download, #reader-on, #reader-remove, #reader-check button, #reader-check input { font:inherit; min-height:32px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:4px 10px; }
+  #reader-download, #reader-on, #reader-remove, #reader-check button { cursor:pointer; }
+  .line:has(> #reader-download[hidden]) { display:none; }
+  #reader-progress { display:block; width:min(100%, 420px); height:10px; margin:8px 0; accent-color:var(--ok); }
+  #reader-check li { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:4px 0; font-size:14px; font-family:inherit; }
+  #reader-check li > span { flex:1; min-width:200px; } #reader-check input { width:9em; }
+  #reader-message { font-size:14px; margin:8px 0 0; color:var(--warn); }
   #update-install { background:var(--warn); border-color:var(--warn); color:#14181B; font-weight:600; }
   #updates.found { order:-1; border-color:var(--warn); }       /* first on the page: it is the only sign of a new version */
   #update-status { color:var(--dim); } #update-status.new { color:var(--warn); }
@@ -157,6 +165,18 @@
       <p class="hint" id="uex-note">UEX is a community website: it gives trade prices, station services and distances for the cargo
         route. Off, SCFM never contacts it, and everything else keeps working.</p>
       <p class="hint" id="uex-message" role="status" hidden></p>
+    </section>
+    <section aria-labelledby="reader-title">
+      <h2 id="reader-title">Price reader</h2>
+      <p class="hint" id="reader-note">Reads the commodity terminal from your Print Screen pictures and uses those prices.</p>
+      <div class="line"><button id="reader-download" type="button" hidden>Download and activate (31 MB)</button></div>
+      <progress id="reader-progress" max="100" value="0" aria-label="Download of the Price reader files" hidden></progress>
+      <div id="reader-installed" hidden>
+        <p class="hint" id="reader-last" role="status"></p>
+        <ul id="reader-check" aria-label="Prices to check"></ul>
+        <div class="line"><button id="reader-on" type="button">Deactivate</button><button id="reader-remove" type="button">Remove</button></div>
+      </div>
+      <p class="hint" id="reader-message" role="alert" hidden></p>
     </section>
     <section id="updates" aria-labelledby="update-title">
       <h2 id="update-title">Updates</h2>
@@ -375,6 +395,61 @@ uexBox.onchange = async () => {
   } catch (e) { note.textContent = `Not changed: ${e.message}`; note.hidden = false; }
   finally { uexPending = false; renderUex(last.uex); }
 };
+const readerEl = name => document.getElementById(`reader-${name}`);
+let readerPending = false, readerRows = "", readerNote = "";
+async function askReader(op, value) {
+  readerPending = true; readerNote = "";
+  try {
+    const r = await post("/api/price_reader", { op, value });
+    if (r.saved === false) readerNote = "Not saved: this choice lasts until SCFM closes.";
+  } catch (e) { readerNote = `Not done: ${e.message}`; }
+  finally { readerPending = false; renderReader(last.price_reader); }
+}
+function readerLine(l) {
+  if (!l) return "";
+  const where = l.place || "Picture", side = l.side ? `, ${l.side === "buy" ? "buying" : "selling"}` : "";
+  if (l.reason) return `${where}${side}: ${l.reason} ${l.unused.map(u => `${u.name} ${u.price.toLocaleString("en-US")}`).join(", ")}`;
+  const parts = [`${l.used} ${l.used === 1 ? "price" : "prices"} used`];
+  if (l.check) parts.push(`${l.check} to check`);
+  if (l.missed) parts.push(`${l.missed} not read`);
+  return `${where}${side}: ${parts.join(", ")}`;
+}
+function readerRow(item) {
+  const form = el("form"), li = el("li"), number = v => v.toLocaleString("en-US");
+  const text = `${item.name}, ${item.side === "buy" ? "buy" : "sell"}: read ${number(item.price)}` +
+    (item.uex == null ? "" : `, UEX ${number(item.uex)}`);
+  const input = el("input"), right = el("button", null, "Right"), drop = el("button", null, "Drop");
+  input.type = "number"; input.min = 1; input.step = 1; input.placeholder = "right price";
+  input.setAttribute("aria-label", `Right price of ${item.name}, then press Enter`);
+  right.type = drop.type = "button";
+  right.onclick = () => askReader("right", item.id);
+  drop.onclick = () => askReader("drop", item.id);
+  form.onsubmit = ev => { ev.preventDefault(); if (input.value) askReader("correct", { id: item.id, price: Number(input.value) }); };
+  form.append(input);
+  li.append(el("span", null, text), right, form, drop);
+  return li;
+}
+function renderReader(p) {
+  if (!p) return;
+  const loading = p.downloading != null;
+  readerEl("download").hidden = p.installed || loading;
+  readerEl("progress").hidden = !loading; readerEl("progress").value = loading ? p.downloading : 0;
+  readerEl("installed").hidden = !p.installed;
+  readerEl("note").textContent = p.installed ? "At a commodity terminal, press Print Screen. Scroll and press again for the rest. A picture read in full then goes to the Recycle Bin."
+    : "Reads the commodity terminal from your Print Screen pictures and uses those prices.";
+  if (!readerPending) readerEl("on").textContent = p.enabled ? "Deactivate" : "Activate";
+  const text = !p.enabled ? "Not active." : p.busy ? "Reading a picture…" : readerLine(p.last) || "Active: waiting for a picture.";
+  if (readerEl("last").textContent !== text) readerEl("last").textContent = text;
+  // rebuilt only when the rows change: a price being typed stays
+  const rows = JSON.stringify(p.check.map(c => c.id));
+  if (rows !== readerRows) { readerRows = rows; readerEl("check").replaceChildren(...p.check.map(readerRow)); }
+  const note = readerEl("message"), message = readerNote || p.message || "";
+  if (note.textContent !== message) note.textContent = message;
+  note.hidden = !message;
+}
+readerEl("download").onclick = () => askReader("download");
+readerEl("remove").onclick = () => askReader("remove");
+readerEl("on").onclick = () => askReader("enable", !last.price_reader.enabled);
 const updateEl = name => document.getElementById(`update-${name}`);
 let updatePending = false;
 function renderUpdate(u) {
@@ -539,6 +614,7 @@ function render(s) {
   renderScreen(s.xeneon_control);
   renderUex(s.uex);
   renderUpdate(s.update);
+  renderReader(s.price_reader);
   renderDev(s.dev);
   renderPerf(s.perf);
   document.getElementById("auth-source").textContent = `Passphrase source: ${s.passphrase_source || "none"}`;

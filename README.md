@@ -73,6 +73,18 @@ Three rules follow from that:
   community prices from [UEX](https://uexcorp.space).
 - **Trading loops** over several stops, updated as you fly them.
 - **Contracts first:** a trade only uses the space your hauling leaves free.
+- **Prices from your own pictures:** press Print Screen at a commodity terminal and the advice uses what it shows.
+
+#### Price reader
+
+In the SCFM window, under *Price reader*, press **Download and activate (31 MB)** once (or tick the box in the installer). At a
+commodity terminal, press Print Screen; scroll and press again for the rest. SCFM reads the new pictures in the
+game's `ScreenShots` folder on your PC and uses those prices for that terminal in the trade advice and the loops,
+until UEX has a newer one or 7 days have passed. A doubtful price waits for you: press *Right*, type the right one,
+or drop it. A picture whose rows were all read goes to the Recycle Bin; every other picture stays. Nothing is copied
+or sent anywhere.
+
+Text recognition models PP-OCRv6 by PaddlePaddle, converted by RapidAI, Apache-2.0.
 
 ### Keep track
 
@@ -343,6 +355,7 @@ scfm/schema/   find StarCitizen.exe, read its embedded telemetry schema, verify,
 scfm/vkb/      VKB LED report encoder, device inventory, HID access
 scfm/ui/       status server (JSON + SSE), status page, tray + window shell
 scfm/dev/      dev mode: read-only debug port and its client
+scfm/ocr/      the price reader: model files, text recognition, the terminal page
 scfm/preflight.py, scfm/supervisor.py   launch checks and the 5 s re-check loop
 tools/         discovery and schema-dump scripts
 docs/plans/    design doc (source of truth for behaviour and hardware facts)
@@ -367,7 +380,7 @@ free. If the project is accepted, this section will say: "Free code signing prov
 SCFM has no account, no advertising and no usage statistics. It never sends your player name, your wallet or your
 recordings over the internet: settings, trade journal and recordings stay in `%LOCALAPPDATA%\scfm` on your PC.
 
-It uses the internet for three things:
+It uses the internet for four things:
 
 - **[UEX](https://uexcorp.space) (`api.uexcorp.uk`)**, a community service, for prices, places and distances. SCFM asks
   it by itself when you are at a trading station, have contracts to deliver or use the trading loop. UEX receives
@@ -380,6 +393,7 @@ It uses the internet for three things:
   (installed copy, versions after 0.1.9) press *Install*: SCFM downloads the installer from this project's GitHub
   releases, checks it against the checksum GitHub lists, closes, installs it and starts again.
   **To turn off the check at launch** (versions after 0.1.7), untick *Check when SCFM starts* under *Updates*.
+- **GitHub (`github.com`)**, once, when you ask for the Price reader's files (31 MB, from this project's releases).
 - **Microsoft**, only during installation and only when the WebView2 Runtime is missing: the installer downloads it.
   That component shows SCFM's windows and follows
   [Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement).

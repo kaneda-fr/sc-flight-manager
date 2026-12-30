@@ -73,7 +73,7 @@ async def download(url: str, folder: Path, version: str, size: int, sha256: str,
     part = file.with_name(file.name + ".part")
     try:
         await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
-        await _fetch(url, part, size, sha256, progress, hosts)
+        await fetch(url, part, size, sha256, progress, hosts)
         await asyncio.to_thread(os.replace, part, file)
     except (aiohttp.ClientError, TimeoutError) as error:
         log.info("update download failed: %r", error)
@@ -86,7 +86,12 @@ async def download(url: str, folder: Path, version: str, size: int, sha256: str,
     return file
 
 
-async def _fetch(url, part, size, sha256, progress, hosts) -> None:
+async def fetch(url: str, part: Path, size: int, sha256: str, progress: Callable[[int], None],
+                hosts: tuple[str, ...] = HOSTS,
+                damaged: str = "The download is damaged or not the published file. Nothing was installed.") -> None:
+    """Into `part`, which must end up with exactly this size and SHA-256; InstallFailed with the text to show
+    otherwise (`damaged` when it is not that file). Network and disk errors are the caller's. Also used for the
+    Price reader's files (scfm/ocr/models.py)."""
     seen, shown, digest = 0, 0, hashlib.sha256()
     timeout = aiohttp.ClientTimeout(total=None, sock_connect=15, sock_read=30)      # slow lines may take minutes
     async with aiohttp.ClientSession(timeout=timeout) as session:
@@ -106,7 +111,7 @@ async def _fetch(url, part, size, sha256, progress, hosts) -> None:
                         shown = percent
                         progress(percent)
     if seen != size or digest.hexdigest() != sha256:
-        raise InstallFailed("The download is damaged or not the published file. Nothing was installed.")
+        raise InstallFailed(damaged)
 
 
 def start_installer(file: Path, *, popen=subprocess.Popen, lock=console) -> None:

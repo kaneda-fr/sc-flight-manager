@@ -420,6 +420,7 @@ class UexDistances:
 
     def __init__(self) -> None:
         self.enabled = True             # off: every lookup is refused, cached or not
+        self.read_prices = None         # the price reader, laid over UEX's prices (trade/prices.py)
         self._catalog: tuple[float, list[dict]] = (0, [])
         self._locations: dict[str, tuple[float, list[dict]]] = {}
         self._distances: dict[tuple[int, int], tuple[float, float]] = {}

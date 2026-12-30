@@ -48,6 +48,7 @@ from scfm.display.control import XeneonControl
 from scfm.haul_route import UEX_OFF, RouteUnavailable, UexDistances
 from scfm.mock import scenario, trading
 from scfm.mock.actions import MockActions
+from scfm.price_reader import PriceReader
 from scfm.schema.locate import running_exe
 from scfm.schema.requirements import ACTIONS, ACTOR, COCKPIT, EVENTS, PERF, PHASE_A
 from scfm.supervisor import Supervisor
@@ -56,6 +57,7 @@ from scfm.telemetry.redact import Redactor
 from scfm.preflight import report_from_pool
 from scfm.telemetry.session import RecordingError, RecordingManager, decode_schema, read_header
 from scfm.trade.log_watch import TradeLog
+from scfm.trade.read_prices import PriceBook
 from scfm.ui import console
 from scfm.ui.server import StatusHub, serve
 from scfm.uex_setting import read_choice
@@ -181,11 +183,12 @@ def main(argv=None) -> None:
                 bases_path=state_dir / "game_bases.json",
                 loads_path=state_dir / "loads.json",
                 book_path=state_dir / "open_missions.json")
+    game = GameFiles(lambda: args.exe or core.exe, state_dir / "game_bases.json")
     dev = DevMode(hub, redactor, args.cache / "dev-token", args.cache / "recordings",
                   mode="mock" if mock else "replay" if args.replay else "live",
                   port=args.dev_port, set_tap=core.set_dev,
                   recording_dropped=lambda: recording.dropped if recording else 0,
-                  game=GameFiles(lambda: args.exe or core.exe, state_dir / "game_bases.json"))
+                  game=game)
     sup = Supervisor(hub, args.cache, PHASE_A + COCKPIT + ACTOR + PERF + EVENTS + ACTIONS,
                      find_exe=(lambda: args.exe) if args.exe else running_exe,
                      on_level=lambda level: shell.set_level(level) if shell else None,
@@ -205,6 +208,9 @@ def main(argv=None) -> None:
 
     update = UpdateCheck(hub, args.cache / "updates.json", app_version(), folder=args.cache / "update",
                          launch=start_installer if is_installed() else None, close=request_quit)
+    # mock and replay watch no real folder: their place is not where a picture was taken
+    price_reader = PriceReader(hub, args.cache / "price_reader.json", args.cache / "ocr",
+                               PriceBook(state_dir / "prices_read.json"), None if mock or args.replay else game)
     threading.Thread(target=loop.run_forever, name="scfm-core", daemon=True).start()
 
     background: list[asyncio.Task] = []
@@ -221,7 +227,8 @@ def main(argv=None) -> None:
                                   on_missions_reset=core.reset_missions, on_missions_clear=core.clear_missions,
                                   trade_path=state_dir / "trade.json",
                                   trade_log=trade_log,
-                                  uex_path=uex_path, dev=dev, xeneon=xeneon, update=update)
+                                  uex_path=uex_path, dev=dev, xeneon=xeneon, update=update,
+                                  price_reader=price_reader)
         if args.dev:                # before the first frame: its rings miss nothing
             await start_dev()
         loop.create_task(core.load_state())
@@ -280,6 +287,10 @@ def main(argv=None) -> None:
             asyncio.run_coroutine_threadsafe(xeneon.cockpit(False), loop).result(timeout=3)
         except Exception as e:  # noqa: BLE001 - exiting anyway
             print(f"SC Flight Manager: iCUE was not switched back: {e!r}", flush=True)
+        try:                        # its process gone before an installer replaces the files
+            asyncio.run_coroutine_threadsafe(price_reader.close(), loop).result(timeout=5)
+        except Exception as e:  # noqa: BLE001 - exiting anyway
+            print(f"SC Flight Manager: the price reader did not stop: {e!r}", flush=True)
         finished.set()
 
 if __name__ == "__main__":

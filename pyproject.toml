@@ -15,6 +15,8 @@ dependencies = [
     "pillow>=10.4",     # tray icon image
     "grpcio>=1.85.4",   # telemetry stream (no codegen: grpcio-tools not needed)
     "zstandard>=0.26.0",   # entries of the game archive (scfm/gamedata)
+    "onnxruntime>=1.23",
+    "numpy>=2.0",
 ]
 
 [project.scripts]

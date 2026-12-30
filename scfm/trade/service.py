@@ -67,6 +67,8 @@ def _inputs(snapshot: dict) -> dict:
         "contracts": contracts,
         "peak": None if route is None else route.get("peak_scu"),
         "stops": None if route is None else [s["place"] for s in route.get("stops", [])],
+        # goes up when the price reader changes the prices: calculate again
+        "prices": (snapshot.get("price_reader") or {}).get("revision") or 0,
     }
 
 
