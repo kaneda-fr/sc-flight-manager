@@ -144,7 +144,7 @@ def test_a_company_is_named_only_when_it_is_not_the_missions_giver():
     code = page[page.index("const repNum ="):page.index("function repTag(")]
     calls = [[COURIER_GIVES, "FTL Courier"], [COURIER_GIVES, "FTL Courier Service"], [COURIER_GIVES, None], [STORY_GIVES, "Big Movers"], [[], "x"]]
     out = subprocess.run(["node", "-e", code + f"console.log(JSON.stringify({json.dumps(calls)}.map(a => repText(...a))))"],
-                         capture_output=True, text=True, timeout=20)
+                         capture_output=True, encoding="utf-8", timeout=20)
     assert out.returncode == 0, out.stderr
     assert json.loads(out.stdout) == ["+100 · GUILD +50", "+100 · GUILD +50", "FTL Courier +100 · GUILD +50",
                                       "FTL Courier AFFINITY +50 · −50", ""]
