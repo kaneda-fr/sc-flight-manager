@@ -33,7 +33,7 @@
   .view { display:flex; gap:8px; flex:1; min-height:0; }
   /* in a ship the top bar covers the three middle columns only: the holo panel and HAUL take the whole height.
      Its own height puts the tops of the holo, middle and HAUL screens on one line */
-  #screen:has(> #view-ship:not([hidden])) > #rail { position:absolute; left:516px; top:8px; width:1106px; height:73px; }
+  #screen:has(> #view-ship:not([hidden])) > #rail { position:absolute; left:516px; top:8px; width:1106px; }
   #view-ship > :is(.col, .mod:nth-child(3)) { margin-top:81px; } #view-ship .holoscr { margin-top:2px; }
   #stage.dim .view .mod, #stage.dim #rail .scr > * { filter:grayscale(1) brightness(.5); }
   #stage.dim .view .mod .mod { filter:none; }                              /* a screen set in a plate is dimmed with it, once */
@@ -176,7 +176,7 @@
   @keyframes blink { 50% { opacity:.3; } }
 
   /* ---------- top rail ---------- */
-  #rail { flex:none; height:58px; display:flex; gap:8px; } #rail > .screen { flex:1; }      /* the screen, framed like the others, then the LIVE lamp on its own plate */
+  #rail { flex:none; height:73px; display:flex; gap:8px; } #rail > .screen { flex:1; }      /* the screen, framed like the others, then the LIVE lamp on its own plate */
   #rail > .screen > .scr { flex-direction:row; align-items:center; gap:18px; padding:0 15px; }
   #rail h1 { margin:0; font-size:20px; font-weight:600; letter-spacing:.2em; color:var(--cyan); white-space:nowrap; max-width:720px; overflow:hidden; text-overflow:ellipsis; }
   #rail .div { width:1px; height:28px; background:var(--line); flex:none; }
@@ -388,10 +388,11 @@
   .armrow { display:flex; gap:8px; } .armrow > .lamp:first-child { flex:1; } .footcol .armrow > .monlamp { padding-inline:12px; font-size:18px; }
   .valert.notice { margin-top:auto; letter-spacing:.04em; } .valert.notice b { display:block; letter-spacing:.12em; } .valert.notice span { font-size:18px; color:#E6D3D3; }
   .valert[hidden], .shipin[hidden] { display:none; }
+  .mod:has(.valert:not(.notice, [hidden])) .mh { display:none; }      /* a warning on the vital signs takes the place of their title: the gauges keep their room */
   .shipin { margin-top:auto; display:flex; flex-direction:column; gap:8px; padding:8px 14px; border:1px solid var(--line, #2F7387); border-radius:6px; }
   .shipin b { font-size:22px; letter-spacing:.12em; color:#E6FBFF; } .shipin.ready b { color:var(--green); } .notice:not([hidden]) + .shipin { margin-top:8px; }
   .footcol { width:420px; } .footcol .kv.vrow { min-height:38px; } .footcol .airlamp { min-height:44px; height:44px; padding-block:0; }
-  .footenv .kv.vrow { min-height:52px; } .footcol .kv.vrow > .num { font-size:26px; }
+  .footenv .kv.vrow { min-height:46px; } .footcol .kv.vrow > .num { font-size:26px; }
   .ends { display:flex; justify-content:space-between; padding:3px 0 5px; border-top:1px solid #16394A; } .ends > span { display:flex; align-items:baseline; gap:7px; }
   .ends .num { font-size:22px; line-height:26px; } .ends .lbl { font-size:14px; letter-spacing:.08em; }
   .earn { display:flex; flex-direction:column; gap:3px; padding-top:5px; border-top:1px solid #16394A; }
@@ -399,7 +400,7 @@
   .shipin .skews { display:flex; } .shipin .skews i { flex:1; } .shipin.claim .skews { visibility:hidden; }
   .ends.spend { border-bottom:0; padding-bottom:0; }
   /* EARNINGS holds the session line too: tighter rows in the column, so that three mission types still fit */
-  .footcol .scr { gap:7px; } .footcol .armrow > .lamp.airlamp { min-height:44px; height:44px; } .footcol .kv.vrow { min-height:32px; } .footcol .ends { padding:1px 0 3px; } .footcol .ends.spend { padding:3px 0 0; }
+  .footcol .scr { gap:5px; } .footcol .armrow > .lamp.airlamp { min-height:44px; height:44px; } .footcol .kv.vrow { min-height:32px; } .footcol .ends { padding:1px 0 3px; } .footcol .ends.spend { padding:3px 0 0; }
   @keyframes edge { 50% { box-shadow:inset 0 0 0 1px #3A0E10; } }
   .hero { flex:1; min-height:0; display:flex; justify-content:space-around; align-items:center; }
   .hero > div { display:flex; flex-direction:column; align-items:center; gap:2px; }

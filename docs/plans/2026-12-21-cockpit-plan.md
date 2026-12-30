@@ -625,7 +625,7 @@ corner brackets), navy gradient, SVG arc rings with fine ticks, thin-outline rou
 medium-weight type. Telemetry reads and actions are unchanged; only `cockpit.html` moved.
 Where this section differs from WP2–WP15 on layout, this one applies.
 
-**Top rail** (58 px, both views): ship view shows the vehicle name, the location breadcrumb,
+**Top rail** (73 px, both views; user, 2026-12-30: on foot as high as in flight): ship view shows the vehicle name, the location breadcrumb,
 jurisdiction, an ARMISTICE note and the link lamp; on foot it shows the locomotion pill, the
 breadcrumb and the lamp.
 
