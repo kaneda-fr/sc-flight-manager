@@ -1520,3 +1520,9 @@ liked; the choice "from my game files" is the user's). This part only reads the 
   off on average, 6.4 s without the change. The G meter gives the same gain but no direction, so braking would read as
   speeding up. The air density follows the altitude exactly on Nyx I (0.435 at 9,000 m): it adds nothing there, and
   whether the limit is an altitude or a density needs a second planet.
+
+### Time to lock, heading in space, reputation (user, 2026-12-30)
+
+- **LOCK IN** takes the ETA row while calibrating (`scfm/lock_countdown.py`): whole seconds, never going up within a
+  calibration, waiting while the ship is off target. The bar fills at 20 % a second: every uninterrupted calibration
+  recorded (Intrepid, Hull B) took 5.0 s. Against 33 recorded ones: 0.5 s too long at the median, at most 1 s in 95 % of the readings.

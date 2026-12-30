@@ -41,6 +41,7 @@ from scfm.policy.led import off
 from scfm.policy.evaluate import PAGES
 from scfm.jump_eta import JumpEta, load_jumps, save_jumps
 from scfm.places import PlaceBook, load_places, save_places
+from scfm.lock_countdown import LockCountdown
 from scfm.mission_book import MissionBook, load_missions, save_missions
 from scfm.mission_eta import MissionEta, load_eta, save_eta
 from scfm.qt_blocked import ClimbOut, QtBlocked, in_atmosphere
@@ -289,6 +290,7 @@ class Core:
         self.climb_out = ClimbOut()         # the way left up to where the drive calibrates
         self.session = Session()            # WP48: deaths, blueprints, aUEC spent
         self._session_published = None
+        self.lock_countdown = LockCountdown()
         self.server_health = ServerHealth()
         self._server_health_published: object = _NEVER
         self.cargo_lift = CargoLift()       # WP47: the freight elevator, and the cargo called up with it
@@ -775,7 +777,7 @@ class Core:
         phase, ready = quantum["state"], (quantum["calibration_ratio"] or 0) >= .995
         self._jumped = phase == "TRAVELING" or self._jumped and ready
         quantum["locked"] = phase in ("IDLE", "ALIGNING") and ready and not self._jumped
-        quantum["jump_seconds"] = quantum["jump_time"] = quantum["target"] = None
+        quantum["jump_seconds"] = quantum["jump_time"] = quantum["target"] = quantum["lock_seconds"] = None
         quantum["target_set"] = quantum["surface"] = quantum["detour"] = False
         quantum["blocked"] = quantum["fuel_need"] = quantum["exit"] = None
         with _spare_leds("the refused jump"):
@@ -784,6 +786,9 @@ class Core:
         try:
             name = getattr(view, "vehicle_class_name", None)
             learned = self.jump_eta.observe(quantum, name.value if isinstance(name, Known) else None, self._clock())
+        with _spare_leds("the time to lock"):
+            left = self.lock_countdown.seconds(quantum["calibration_ratio"], self._clock())
+            quantum["lock_seconds"] = left if phase in ("IDLE", "ALIGNING") and not self._jumped else None
             seconds = self.jump_eta.seconds() if quantum["locked"] else None
             chosen, quantum["target"] = self.jump_eta.target
             quantum["surface"] = self.jump_eta.surface
