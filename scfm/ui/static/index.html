@@ -75,6 +75,7 @@
   #reader-check li > span { flex:1; min-width:200px; } #reader-check input { width:9em; }
   #reader-message { font-size:14px; margin:8px 0 0; color:var(--warn); }
   #update-install { background:var(--warn); border-color:var(--warn); color:#14181B; font-weight:600; }
+  #updates { scroll-margin-top:120px; }       /* scrolling to it at the top of the page shows the header too */
   #updates.found { order:-1; border-color:var(--warn); }       /* first on the page: it is the only sign of a new version */
   #update-status { color:var(--dim); } #update-status.new { color:var(--warn); }
   #update-progress { display:block; width:min(100%, 420px); height:10px; margin:8px 0; accent-color:var(--warn); }
@@ -458,7 +459,8 @@ function renderUpdate(u) {
   updateEl("current").textContent = `Version ${u.current}`;
   updateEl("check").disabled = busy || !!step; updateEl("check").textContent = busy ? "Checking…" : "Check for updates";
   // one button at a time; the download page is for a copy that cannot install, or after an install that failed
-  document.getElementById("updates").classList.toggle("found", found);
+  const section = document.getElementById("updates"), wasFound = section.classList.contains("found");
+  section.classList.toggle("found", found);
   updateEl("check").hidden = found || !!step;
   updateEl("install").hidden = updateEl("install-note").hidden = !found || !u.can_install || !!step;
   updateEl("open").hidden = !found || !!step || u.can_install && !u.message;
@@ -469,6 +471,7 @@ function renderUpdate(u) {
   updateEl("status").className = found ? "new" : "";
   if (updateEl("status").textContent !== text) updateEl("status").textContent = text;
   updateEl("auto").disabled = false; updateEl("auto").checked = u.auto;
+  if (found && !wasFound) section.scrollIntoView();     // once, when it is found: later scrolling is the user's
 }
 async function askUpdate(op, value) {
   const note = updateEl("message");

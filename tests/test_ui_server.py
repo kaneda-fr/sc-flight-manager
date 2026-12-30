@@ -706,6 +706,15 @@ def test_the_window_shows_its_version_once_on_the_top_row_before_the_last_check(
     assert 0 < top.find('id="update-current"') < top.index('id="checked-at"')
 
 
+def test_an_update_that_is_found_is_scrolled_into_view_once():
+    """Updates moves to the top when a version is found; someone further down the page would not see it."""
+    page = (Path(__file__).parent.parent / "scfm/ui/static/index.html").read_text(encoding="utf-8")
+    was = page.index('wasFound = section.classList.contains("found")')
+    moved = page.index('section.classList.toggle("found", found)')
+    scrolled = page.index("if (found && !wasFound) section.scrollIntoView();")
+    assert was < moved < page.index("updateEl(\"auto\").checked = u.auto;") < scrolled
+
+
 def test_the_only_check_button_is_the_one_for_updates():
     """The game, devices and telemetry are checked again every 5 s without asking."""
     page = (Path(__file__).parent.parent / "scfm/ui/static/index.html").read_text(encoding="utf-8")

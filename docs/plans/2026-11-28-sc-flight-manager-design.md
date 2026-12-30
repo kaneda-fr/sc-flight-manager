@@ -787,7 +787,8 @@ the game, devices and telemetry are checked again every 5 s). The highest `vX.Y.
 downloaded or installed by itself: the player opens the release page in their browser, at an address built from the
 version number, never taken from the reply, or presses *Install*. The check at launch is on by default; kept in `<cache>/updates.json`, a file that cannot be
 read means off, and the button works either way. Not shown on the cockpit. The installed version is on the window's top row, before the last check. One button at a time (user, 2026-12-29):
-*Check for updates*, or once a version is found *Install x.y.z* in its place, with *Updates* moved to the top of the page;
+*Check for updates*, or once a version is found *Install x.y.z* in its place, with *Updates* moved to the top of the page
+and the window scrolled to it, once, when the version is found (user, 2026-12-30);
 *Open the download page* only for a copy that cannot install, or beside *Install* after a failure.
 **Install** (`scfm/update_install.py`), offered only on Windows, in a copy the installer put there (`unins000.exe` beside
 the program), and when GitHub lists a size and SHA-256 for `SCFM-Setup.exe`. The file is downloaded over HTTPS to
