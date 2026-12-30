@@ -1085,6 +1085,11 @@ const GAUGES = [], selfTest = { on: false, lamps: false, boot: false };         
 function gauge(parent, size, valSize, label, lampWord) {          // lampWord: a word in the gap of the scale, whose letters light up
   const c = size / 2, id = `dial-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, s = sv("svg", { width: size, height: size, viewBox: `0 0 ${size} ${size}`, role: "img", class: "dial" });
   const rim = Math.max(5, size * .05), f = c - rim - 2, w = size * .095, tick = size * .045, rt = f - tick - 3 - w / 2, deg = x => DIAL_FROM + x * DIAL_SWEEP;
+// The game stops sending the fuel levels while the engines are cut in quantum: the last one stays, `old`, for the same ship.
+const fuelSeen = (last, ship, x) => {
+  if (x != null) Object.assign(last, { ship, x });
+  return x != null ? { x, old: false } : ship != null && last.ship === ship ? { x: last.x, old: true } : { x: null, old: false };
+};
   const mark = (x, len) => `M${pt(c, f - 1, deg(x)).join(" ")}L${pt(c, f - 1 - len, deg(x)).join(" ")}`, steps = size > 200 ? 50 : 20;
   const minor = Array.from({ length: steps + 1 }, (_, i) => mark(i / steps, tick * .7)).join(""), major = [0, .25, .5, .75, 1].map(x => mark(x, tick)).join("");
   const o = size * .075, sr = Math.max(3, size * .032), screw = (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})"><circle r="${sr + 1}" fill="#07090A"/><circle r="${sr}" fill="url(#${id}-screw)"/><path d="M${-sr * .7} 0H${sr * .7}" stroke="#14181B" stroke-width="${Math.max(1, sr * .35)}"/></g>`;
@@ -3813,8 +3818,9 @@ function renderShip(v, a, q, ok) {
   // the jump selected in the game comes before the next stop of the route, and blinks until it starts
   const jump = selectedNeed(), need = jump ?? nextLegNeed();
   S.gauges.forEach(g => {
-    const x = v[g.k] ?? null, leg = g.k === "quantum_fuel" && num(x) ? need : null;
-    const col = leg == null ? g.col : leg > x ? COL.red : x - leg < .1 ? COL.amber : g.col;   // too little for the next leg, or nearly
+    const kept = g.k === "health" ? null : fuelSeen(g.last ??= {}, v.vehicle_name ?? null, v[g.k] ?? null);
+    const x = kept ? kept.x : v[g.k] ?? null, leg = g.k === "quantum_fuel" && num(v[g.k]) ? need : null;
+    const col = kept && kept.old ? "#7C8A92" : leg == null ? g.col : leg > x ? COL.red : x - leg < .1 ? COL.amber : g.col;   // too little for the next leg, or nearly
     g.g.set(x, col, isNA(g.k), leg, leg != null && jump != null && leg <= x);
   });
   // under the ring: the next leg, only when it cannot be flown (the whole route's need belongs to the maintenance screen)
