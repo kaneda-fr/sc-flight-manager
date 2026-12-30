@@ -373,21 +373,20 @@
   .mopen .btn.arm { background:#33230A !important; color:#FFD08A !important; border-color:var(--amber) !important; box-shadow:inset 0 0 0 1px var(--amber) !important; }
   .mopen .rows { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
   /* one thin line each, so that they stack; the ✕ keys come, touch size, with CLEAR */
-  .mopen .rows > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) 92px 62px 46px 150px 44px; align-items:center; gap:0 14px; height:30px; border-top:1px solid #10283A; }
-  .mopen .rows.clearing > div { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 92px 62px 46px 150px 44px 56px; height:52px; }
+  .mopen .rows > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) 92px 62px 72px 44px; align-items:center; gap:0 14px; height:30px; border-top:1px solid #10283A; }
+  .mopen .rows.clearing > div { grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) 92px 62px 72px 44px 56px; height:52px; }
   .mopen .rows > div:first-child { border-top:0; }
   .mopen .rows b, .mopen .rows span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .mopen .rows b { font-size:17px; font-weight:600; color:var(--hi); } .mopen .rows span { font-size:16px; color:#A9CFD8; }
-  .mopen .rows .on { display:flex; justify-content:flex-end; gap:4px; } .mopen .on i, .stops .parcel u { flex:none; min-width:20px; padding:0 4px; border-radius:3px; text-align:center; text-decoration:none; font-style:normal; font-weight:700; font-size:16px; line-height:20px; color:#04161B; background:var(--cyan); }
-  /* .meet: a place another open mission goes to as well; .go: where the player is or is flying to */
-  .mopen .rows .meet, .stops .parcel > span em.meet { color:var(--cyan); } .mopen .rows .go, .stops .parcel > span em.go { color:var(--amber); font-weight:700; }
-  .mopen .rows > div:has(> .go) { background:rgba(255,176,32,.12); }
+  .mopen .rows .at { display:flex; align-items:center; gap:7px; } .mopen .rows .at small { flex:0 1000 auto; min-width:0; font-size:16px; font-weight:400; color:var(--dim); overflow:hidden; text-overflow:ellipsis; } .mopen .rows .at em { min-width:0; font-style:normal; overflow:hidden; text-overflow:ellipsis; } .mopen .at > .on { flex:none; display:flex; gap:4px; } .mopen .at > .on:empty { display:none; } .mopen .at > .on i, .stops .parcel u { flex:none; min-width:20px; padding:0 4px; border-radius:3px; text-align:center; text-decoration:none; font-style:normal; font-weight:700; font-size:16px; line-height:20px; color:#04161B; background:var(--cyan); }
+  /* .go: the next stop, in cyan; green is for what is done */
+  .mopen .rows .go, .stops .parcel > span em.go { color:var(--cyan); font-weight:700; }
+  .mopen .at:not(.go) > .on i, .stops .parcel u { background:#7E9CA6; }
+  .mopen .rows > div:has(> .go) { background:rgba(95,243,255,.09); } .mopen .go ~ .segs i:not(.on) { background:#1E4A5C; } .mopen .rows > .then { border-top:2px solid #2B5A70; }
   .mopen .rows .old b { color:var(--dim); } .mopen .rows .num { font-size:22px; line-height:28px; text-align:right; color:var(--hi); }
-  /* the stop's number on the way (snap.mission_route): green = the next one, dashed = no distances */
+  /* the stop's number on the way (snap.mission_route): filled = the next one, dashed = no distances */
   .stopn { flex:none; box-sizing:border-box; display:inline-block; width:22px; height:22px; border:1.5px solid var(--dim); border-radius:50%; font-size:15px; line-height:19px; font-weight:700; font-style:normal; text-align:center; color:var(--hi) !important; }
-  .stopn.first { border-color:var(--green); color:var(--green) !important; } .stopn.approx { border-style:dashed; } .mline > .stopn { align-self:center; margin-right:-4px; }
-  .mopen .rows.routed > div { grid-template-columns:22px minmax(0,1fr) minmax(0,1fr) 92px 62px 46px 150px 44px; }
-  .mopen .rows.routed.clearing > div { grid-template-columns:22px minmax(0,1fr) minmax(0,1fr) 92px 62px 46px 150px 44px 56px; }
+  .stopn.first { border-color:var(--cyan); background:var(--cyan); color:#04161B !important; } .stopn.approx { border-style:dashed; } .mline > .stopn { align-self:center; margin-right:-4px; }
   /* the time since the acceptance: a clock, never the word */
   .age, .mopen .rows .age { flex:none; white-space:nowrap; font-size:17px; color:var(--hi); text-align:right; } .age:empty { visibility:hidden; }
   .age::before { content:""; display:inline-block; width:13px; height:13px; margin-right:6px; vertical-align:-1px; background:var(--dim);
@@ -1317,8 +1316,33 @@ function mkMission(panel) {   // panel = mfd(); the type chip goes in its header
 }
 // The order of the stops of the missions that share a place (scfm/mission_route.py); a mission has its next stop's number.
 const wayOf = id => ((snap.mission_route || {}).missions || {})[id] || null;
+// What can be done now: a pickup, or a drop-off whose goods are picked up (all of them when the goods are not said).
+const canDo = (legs, s) => s.action === "pickup" || !legs.some(p => p.action === "pickup" && !p.done && (!s.goods || !p.goods || p.goods === s.goods));
+// Each mission's next stop: {n, place, steps}. The order is the route's, with the place where the player is (near: 0), or is
+// flying to (near: 1), as number 1 when there is something to do there. Without an order, a place two missions share has no number.
+function stopPlan(rows, route, key, near) {
+  const left = r => (r.legs || []).filter(s => s.place && !s.done), seen = new Map(), stops = route ? route.stops : [];
+  let first = null;
+  for (const r of rows) for (const s of left(r)) {
+    const k = key(s.place), d = near(s.place); seen.set(k, (seen.get(k) || new Set()).add(r.id));
+    if (d != null && canDo(r.legs, s) && (!first || d < first.d)) first = { d, k };
+  }
+  const at = first ? stops.findIndex(x => key(x) === first.k) : -1;
+  const renum = n => !first ? n : at < 0 || n <= at ? n + 1 : n === at + 1 ? 1 : n;
+  const of = {};
+  for (const r of rows) {
+    const mine = left(r), way = route && route.missions[r.id];
+    const here = first && mine.find(s => key(s.place) === first.k && canDo(r.legs, s)), shared = mine.find(s => seen.get(key(s.place)).size > 1);
+    const n = here ? 1 : way && way.n ? renum(way.n) : null, place = here ? here.place : n ? stops[way.n - 1] : shared ? shared.place : null;
+    const there = place ? mine.filter(s => key(s.place) === key(place)) : [], ready = there.filter(s => canDo(r.legs, s));
+    of[r.id] = { n, place, steps: ready.length ? ready : there };
+  }
+  return { of, renum };
+}
+const nearTo = place => hereDepth(place) >= 99 ? 0 : goingTo(place) ? 1 : null;
+const stopsNow = () => stopPlan(Array.isArray(snap.open_missions) ? snap.open_missions : [], snap.mission_route || null, placeKey, nearTo);
 function stopNo(n) {
-  const approx = snap.mission_route.approx, i = el("i", "stopn" + (n === 1 ? " first" : "") + (approx ? " approx" : ""), n);
+  const approx = n > 1 && (snap.mission_route || {}).approx, i = el("i", "stopn" + (n === 1 ? " first" : "") + (approx ? " approx" : ""), n);
   i.setAttribute("role", "img"); i.setAttribute("aria-label", `Stop ${n}${approx ? ", order without distances" : ""}`); return i;
 }
 // The minutes since a mission was accepted (accepted_at, from Game.log); nothing when that was not seen. Kept up by tickAges.
@@ -1354,12 +1378,16 @@ function missionPlaces() {
 const goingTo = place => { const q = qtName(); return hereDepth(place) === 99 || !!q && placeKey(q) === placeKey(place) || !q && !!place && placeKey(place) === placeKey(arr(vals().location_hierarchy).at(-1)); };
 // ↑ pickup, ↓ drop-off: a tick once done, lit when it is the next thing to do with this parcel.
 function paintParcels(list, parcels, way) {
-  const no = (p, k) => ((way && way.parcels[parcels.indexOf(p)]) || {})[k];
+  const plan = stopsNow(), mineId = ((snap.open_missions || []).find(r => r.tracked) || {}).id, next = plan.of[mineId] || {};
+  // number 1 is only for what can be done there now
+  const no = (p, k) => { const place = p[k], ready = k === "from" || p.picked, n = ((way && way.parcels[parcels.indexOf(p)]) || {})[k];
+    if (place && ready && next.n === 1 && placeKey(place) === placeKey(next.place)) return 1;
+    const m = n ? plan.renum(n) : null; return m === 1 && !ready ? null : m; };
   const rows = [...parcels].sort((a, b) => a.dropped - b.dropped), draw = n => {
     const at = missionPlaces(), mine = ((snap.open_missions || []).find(r => r.tracked) || {}).id;
     const others = place => place ? [...(at.get(placeKey(place)) || [])].filter(id => id !== mine).length : 0;
     const step = (arrow, word, place, ok, now, n, stop) => {
-      const s = el("span", ok ? "ok" : now ? "now" : ""); s.append(el("i", null, arrow + (ok ? " ✓" : ""))); if (stop) s.append(stopNo(stop)); if (place) s.append(el("em", ok ? null : goingTo(place) ? "go" : n ? "meet" : null, place)); if (n) s.append(el("u", null, "+" + n));
+      const s = el("span", ok ? "ok" : now ? "now" : ""); s.append(el("i", null, arrow + (ok ? " ✓" : ""))); if (stop) s.append(stopNo(stop)); if (place) s.append(el("em", !ok && stop === 1 ? "go" : null, place)); if (n) s.append(el("u", null, "+" + n));
       s.setAttribute("role", "img"); s.setAttribute("aria-label", `${word}${place ? " " + place : ""}: ${ok ? "done" : "to do"}${n ? `, ${n} other missions here` : ""}`); return s; };
     const out = rows.slice(0, n).map(p => { const d = el("div", "parcel");
       d.append(el("b", null, p.name + (p.count > 1 ? ` ×${p.count}` : "")), step("↑", "Pick up", p.from, p.picked, !p.picked, p.picked || p.dropped ? 0 : others(p.from), no(p, "from")), step("↓", "Drop off", p.to, p.dropped, p.picked && !p.dropped, p.dropped ? 0 : others(p.to), no(p, "to"))); return d; });
@@ -1369,6 +1397,11 @@ function paintParcels(list, parcels, way) {
   let n = Math.min(rows.length, 8); draw(n);
   while (n > 1 && overflows(list)) draw(--n);
 }
+// Six squares: all lit only when done, none only at the start.
+const shortPart = (done, total) => done > 0 && done < total ? Math.min(5 / 6, Math.max(1 / 6, done / total)) : done / total;
+// Goods in short: "Food Supplies" is "Food"; the first n of them, then how many more.
+const shortGoods = g => String(g || "").replace(/(\S)\s+(suppl(y|ies)|materials|non-?perishable)$/i, "$1");
+const goodsText = (list, n) => { const g = [...new Set(list.filter(Boolean).map(shortGoods))], more = g.length - n; return g.slice(0, n).join(" · ") + (more > 0 ? (n ? " +" : "+") + more : ""); };
 // Every other mission seen, until it ends or is cleared (scfm/mission_book.py). CLEAR brings the ✕ keys and CLEAR ALL for 8 s: always two taps.
 function mkOpenMissions() {
   const o = { box: el("div", "mopen"), n: el("span", "num"), all: el("button", "btn", "CLEAR"), rows: el("div", "rows"), clearing: false, timer: 0, key: "" };
@@ -1384,29 +1417,31 @@ async function clearOpen(o, id) {
   try { await postJson("/api/missions/clear", { id }); } catch (e) { toast(`Clear failed: ${e.message}`, true); }
 }
 function paintOpenMissions(o) {
-  const rows = (Array.isArray(snap.open_missions) ? snap.open_missions : []).filter(r => !r.tracked), stop = r => (wayOf(r.id) || {}).n || 99;
-  const at = missionPlaces(), left = r => (r.legs || []).filter(s => s.place && !s.done);
-  const going = r => left(r).filter(s => goingTo(s.place)), meets = r => left(r).filter(s => at.get(placeKey(s.place)).size > 1);
-  rows.sort((a, b) => !!going(b).length - !!going(a).length || stop(a) - stop(b));     // where the player goes first, then on the way, in order
+  const plan = stopsNow().of, rows = (Array.isArray(snap.open_missions) ? snap.open_missions : []).filter(r => !r.tracked);
+  const group = r => plan[r.id].place ? placeKey(plan[r.id].place) : "\uffff";       // no number: those of one place together
+  rows.sort((a, b) => (plan[a.id].n || 99) - (plan[b.id].n || 99) || (plan[a.id].n ? 0 : group(a).localeCompare(group(b))));
   o.box.hidden = !rows.length; o.name.textContent = vals().tracked_contract ? "OTHERS OPEN" : "OPEN";
-  const key = JSON.stringify([rows, rows.map(r => [going(r).length, meets(r).length]), snap.mission_route, o.clearing, connected]); if (key === o.key) return; o.key = key;
+  const key = JSON.stringify([rows, rows.map(r => plan[r.id]), (snap.mission_route || {}).approx, o.clearing, connected, o.rows.clientWidth]); if (key === o.key) return; o.key = key;
   o.n.textContent = rows.length;
   o.all.disabled = !connected; o.all.classList.toggle("arm", o.clearing); o.all.textContent = o.clearing ? "CLEAR ALL" : "CLEAR";
-  const top = o.rows.scrollTop; o.rows.classList.toggle("clearing", o.clearing); const routed = rows.some(r => stop(r) < 99); o.rows.classList.toggle("routed", routed);
-  o.rows.replaceChildren(...rows.map(r => {
-    const d = el("div", r.current ? "" : "old"), bar = r.total ? segs(12, "var(--green)") : el("i");
-    if (r.total) bar.set(r.done / r.total);
-    const flag = el("span", "on"), sh = r.shared || {};      // same pickup ↑ or drop-off ↓ as the tracked mission
-    for (const [k, a, w] of [["pickup", "↑", "Same pickup"], ["dropoff", "↓", "Same drop-off"]]) if ((sh[k] || []).length) {
-      const i = el("i", null, a); i.setAttribute("role", "img"); i.setAttribute("aria-label", `${w}: ${sh[k].join(", ")}`); flag.append(i); }
-    if (routed) d.append(stop(r) < 99 ? stopNo(stop(r)) : el("i"));
-    const here = going(r), meet = here.length ? here : meets(r);         // what to do there, instead of the next step
-    if (meet.length) { const kinds = ["pickup", "dropoff"].filter(k => meet.some(s => s.action === k && placeKey(s.place) === placeKey(meet[0].place)));
-      flag.replaceChildren(...kinds.map(k => { const i = el("i", null, k === "pickup" ? "↑" : "↓"); i.setAttribute("role", "img"); i.setAttribute("aria-label", k === "pickup" ? "Pick up there" : "Drop off there"); return i; })); }
-    d.append(el("b", null, r.title), el("span", here.length ? "go" : meet.length ? "meet" : null, meet.length ? meet[0].place : stop(r) < 99 ? wayOf(r.id).next : r.next || ""), ageTag(r.accepted_at), repTag((r.reputation || []).slice(0, 1), (r.reputation || [[]])[0]?.[0]), flag, bar, el("span", "num", r.total ? `${r.done}/${r.total}` : ""));
+  const top = o.rows.scrollTop; o.rows.classList.toggle("clearing", o.clearing);
+  const fits = [];
+  o.rows.replaceChildren(...rows.map((r, i) => {
+    const s = plan[r.id], then = i > 0 && plan[rows[i - 1].id].n === 1 && s.n !== 1;      // a line between the next stop and those after
+    const d = el("div", [r.current ? "" : "old", then ? "then" : ""].join(" ").trim()), bar = r.total ? segs(6, "var(--green)") : el("i");
+    if (r.total) bar.set(shortPart(r.done, r.total));
+    const flag = el("span", "on"), text = r.next || "";                 // the arrow, the place, and at the next stop what to move there
+    flag.append(...["pickup", "dropoff"].filter(k => s.steps.some(x => x.action === k)).map(k => { const i = el("i", null, k === "pickup" ? "↑" : "↓"); i.setAttribute("role", "img"); i.setAttribute("aria-label", k === "pickup" ? "Pick up there" : "Drop off there"); return i; }));
+    const where = el("span", "at" + (s.n === 1 ? " go" : ""));
+    where.append(flag, ...(s.n ? [stopNo(s.n)] : []), el("em", null, s.place || text));
+    const goods = s.steps.map(x => x.goods).filter(Boolean);
+    if (s.n === 1 && goods.length) { const g = el("small", null, goodsText(goods, goods.length)); fits.push([g, goods]); where.append(g); }
+    d.append(el("b", null, r.title), where, ageTag(r.accepted_at), repTag((r.reputation || []).slice(0, 1), (r.reputation || [[]])[0]?.[0]), bar, el("span", "num", r.total ? `${r.done}/${r.total}` : ""));
     if (o.clearing) { const x = el("button", "btn", "✕"); x.type = "button"; x.disabled = !connected; x.setAttribute("aria-label", `Clear ${r.title}`); x.onclick = () => clearOpen(o, r.id); d.append(x); }
     return d;
   }));
+  // as many goods as the line has room for; one alone is cut rather than hidden
+  for (const [g, goods] of fits) for (let n = goods.length - 1; n >= 0 && goods.length > 1 && g.scrollWidth > g.clientWidth; n--) g.textContent = goodsText(goods, n);
   o.rows.scrollTop = top;
 }
 function fmtCountdown(ms) {
@@ -1427,6 +1462,8 @@ function paintMissionEta(m) {      // snap.mission_eta (scfm/mission_eta.py): an
   if (e) valueUnit(m.leftV, "≈ " + (h ? `${h} h ${String(e.minutes % 60).padStart(2, "0")}` : e.minutes), false, " min");
 }
 function missionType(c) { return c && MLAYOUT[c.type] ? c.type : "other"; }
+// "Deliver 0/146 SCU of Waste to Area18" without the amount done: it is at the end of the line, and in DELIVERED.
+const stopText = t => String(t || "").replace(/\d[\d,.]*\s*\/\s*(?=\d[\d,.]*\s*SCU\b)/i, "");
 function paintMission(m) {
   const v = vals(), c = v.tracked_contract, na = isNA("tracked_contract");
   const type = missionType(c), L = MLAYOUT[type];
@@ -1451,17 +1488,17 @@ function paintMission(m) {
     m.giver.textContent = ""; m.age.replaceChildren(); m.rep.replaceChildren(); m.obj.textContent = ""; m.pc.textContent = "—"; m.ps.set(0); m.list.replaceChildren(); paintCountdown(m); return L;
   }
   m.title.textContent = c.title || "—";
-  const way = mine && wayOf(mine.id); m.way.hidden = !(way && way.n); m.way.replaceChildren(...(way && way.n ? [stopNo(way.n)] : []));
+  const way = mine && stopsNow().of[mine.id]; m.way.hidden = !(way && way.n); m.way.replaceChildren(...(way && way.n ? [stopNo(way.n)] : []));
   m.giver.textContent = c.giver || ""; m.age.replaceChildren(...(mine && mine.accepted_at ? [ageTag(mine.accepted_at)] : [])); m.rep.replaceChildren(...(mine && (mine.reputation || []).length ? [repTag(mine.reputation, c.giver)] : []));
-  m.obj.textContent = c.objective || "—";
   const total = num(c.total) ? c.total : null, done = num(c.completed) ? c.completed : null;
   m.pc.textContent = total ? `${done ?? "—"}/${total}` : "—"; m.ps.set(total && done != null ? done / total : 0);
   paintCountdown(m);
   const scu = c.scu || null, dl = scu && scu.deliver, cl = scu && scu.collect;
+  m.obj.textContent = (scu ? stopText(c.objective) : c.objective) || "—";
   m.scuWrap.hidden = !scu || !!L.bounty;
   if (scu) {
     m.scuRow.hidden = !dl; m.scuS.hidden = !dl;
-    if (dl) { m.scuV.textContent = `${fmtScu(dl.done)}/${fmtScu(dl.total)} · ${fmtScu(Math.max(dl.total - dl.done, 0))} left`; m.scuS.set(dl.done / dl.total); }
+    if (dl) { m.scuV.textContent = `${fmtScu(dl.done)}/${fmtScu(dl.total)}`; m.scuS.set(dl.done / dl.total); }
     m.scuP.hidden = !cl;
     if (cl) m.scuPV.textContent = `${fmtScu(cl.done)}/${fmtScu(cl.total)}`;
   }
@@ -1473,7 +1510,7 @@ function paintMission(m) {
     const rows = [];
     if (hidden > 0) rows.push(el("div", "more", `+${hidden} earlier`));
     shown.forEach(s => {
-      const d = el("div", s.done ? "done" : "cur"), t = el("span", "grow", s.text || "—");
+      const d = el("div", s.done ? "done" : "cur"), t = el("span", "grow", (s.scu && num(s.scu.total) ? stopText(s.text) : s.text) || "—");
       d.append(el("b", null, s.done ? "✓" : "▸"), t);
       if (s.scu) { const q = el("span", "num", `${s.scu.action === "collect" ? "↑" : "↓"} ${fmtScu(s.scu.done)}/${fmtScu(s.scu.total)}`); q.style.cssText = "flex:none;color:var(--cyan)"; d.append(q); }
       rows.push(d);

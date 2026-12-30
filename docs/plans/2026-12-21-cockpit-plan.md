@@ -177,7 +177,8 @@ also treats digits as "any number", and in community tools). `mission.scu_progre
 `{done, total, action, commodity, place}` from a stop's text (commas allowed, English only,
 None otherwise). 4.x/5.0 contracts read differently, see WP13. Each stop with a count gains `scu`; the contract gains `scu: {deliver, collect}` summed
 over its stops (each `{done, total}` or null), or null when no stop counts SCU. The screen
-shows SCU delivered / left with a bar, SCU collected, and the SCU of each stop.
+shows SCU delivered / total with a bar, SCU collected, and the SCU of each stop. The stop's words keep
+their total only ("Deliver 146 SCU of Waste to Area18", user, 2026-12-30): what is done is at the end of the line.
 
 Not used yet: `Game.log` holds the real mission type as a tag
 (`Missions.MissionType.<Type>`, any game language) and every objective of a mission. A
@@ -1346,7 +1347,7 @@ a target chosen, names it 0.1 s before the jump, and calibrates only while the n
   as failed nor as abandoned. The tracked one stays. Both recordings had one mission open: with several, one that the game
   would not list comes back with its next log line.
 - MISSION panel: the others under the tracked one, with what comes next and the pickups and drop-offs done.
-  One thin line each, with the green progress squares. Dim title: not seen yet in this game session.
+  One thin line each, with six green progress squares (the count is beside them). Dim title: not seen yet in this game session.
   CLEAR brings, for 8 s, touch-size ✕ keys (one mission) and CLEAR ALL (all but the tracked one).
   A cleared mission comes back if the game tracks it. While HAUL replaces MISSION, the list is not shown.
 - "New Objective" texts that are not hauling legs are read for this list only. The log ends hidden phases,
@@ -1358,14 +1359,14 @@ a target chosen, names it 0.1 s before the jump, and calibrates only while the n
   same title, the count of objectives then the words decide; if two still fit, no item is shown.
 - The tracked mission takes two lines (title, deadline, DONE IN; giver, progress), then one line per item. The
   objective is written only when no item says it already. The hold is in the header.
-- Same places: a lit ↑ or ↓ on another mission says that it still has something to pick up, or to drop off,
+- Same places (`shared`, what `mission_route` links): another mission still has something to pick up, or to drop off,
   where the tracked mission still has a step to do: a place goes once that step is done (user, 2026-12-30; before, a pickup
   counted until its drop-off). On the item, +n counts them. A
   place the game did not write flags nothing.
 - **Order (WP46, `scfm/mission_route.py`, `mission_route`):** the tracked mission and those flagged get one
   order of stops: the shortest way through every pickup and drop-off left, each pickup before its drop-off,
   from the station the player is at or was last at. A round number on each stop left of the tracked mission's
-  items, and on each mission for its next stop (green: number 1). The tracked mission may not be number 1:
+  items, and on each mission for its next stop (number 1 filled, see Common places). The tracked mission may not be number 1:
   another pickup can come before its drop-off. The others are listed in that order, then those not on the way.
 - Distances come from UEX. Off, down, or a place it does not know: the order with the fewest stops, in dashed
   circles. Pickups and drop-offs without a known place have no number. At most 8 places and 16 steps. The hold
@@ -1377,8 +1378,13 @@ a target chosen, names it 0.1 s before the jump, and calibrates only while the n
 ### Common places (user, 2026-12-30)
 
 - **Shown:** every place left to go to that two open missions share, tracked or not, a pickup of one and a drop-off of
-  the other included. In the list, the place in cyan with ↑ / ↓ for what to do there; on the tracked mission's items, `+n`.
-  Where the player is, or is flying to in quantum, in amber and first in the list, even for one mission alone.
+  the other included; on the tracked mission's items, `+n`.
+- **One signal for where to go: the stop's number** (user, 2026-12-30; it was a number, amber and cyan at once). Number 1, filled in
+  cyan, is the next stop: where the player is if something can be done there, else where they are flying to in quantum, else the
+  first of `mission_route`. The stops after it are 2, 3… in grey, under a line. The same number is the same place. Green is only
+  for what is done, amber for warnings. A drop-off whose goods are not picked up yet does not make a stop.
+- In the list, one line a mission, at its next stop: ↑ / ↓ for what to do there, the number, the place (the order of the tracked mission's items), and at number 1 only the goods left to move
+  there, in short ("Food Supplies" is "Food"), as many as fit and `+n` for the rest. Without an order, no number, last in the list.
 - **The place of a stop** (`Tracker._where`), in this order: the words of its objective when announced; its words when
   finished ("Objective Complete: Collect … From …", written over two lines); the telemetry's objective for the tracked
   mission ("Deliver … To …"), when one stop only can be meant; the name of another stop at the same spot, even of a finished mission;
