@@ -4014,11 +4014,7 @@ function renderQuantum(q, ok) {
   const qa = q.availability || {}, na = k => qa[k] === "unsupported";
   const st = ok && q.status === "live" ? q.state : null;
   // landed, the screen shows the maintenance list instead: it stays lit whatever the drive does.
-  // jumps are made in NAV: in SCM the screen has nothing to say, unless the drive is still at work
-  const scm = !isNA("master_mode") && vals().master_mode === "SCM" && st !== "ALIGNING" && st !== "TRAVELING";
-  // In NAV it stays lit even when the drive says OFF: that may only mean that it is idle
-  const nav = !isNA("master_mode") && vals().master_mode === "NAVIGATION";
-  screenPower(Q.sec, ok && !isLanded() && (st === "OFF" && !nav || scm || isOff("power_powerplants")));
+  screenPower(Q.sec, ok && !isLanded() && (!qtLit(vals().operator_mode ?? null, vals().master_mode ?? null, st) || isOff("power_powerplants")));
   // aligned on the target and calibrated (100 %), the drive is locked: ready to jump
   // (`locked` comes from the backend). The game still says IDLE while it calibrates.
   const locked = ok && q.status === "live" && q.locked === true, aligning = !locked && (st === "ALIGNING" || st === "IDLE" && q.calibration_percent > 0);
@@ -4041,6 +4037,10 @@ function renderQuantum(q, ok) {
   const aimed = there ? there + (base ? " · " + base.toLowerCase() : "") : get("target_set") && (get("target") || base);
   const near = get("approach"), shown = near || aimed;                 // after the arrival the base stays, until the landing
   if (shown) { Q.dv.classList.remove("na"); Q.dv.textContent = shown; } else set(Q.dv, "destination", null);
+// The quantum screen is lit in the QT operator mode, and during a jump whatever the mode. Without an operator mode NAV decides;
+// there a drive that says OFF may only be idle.
+const qtLit = (operator, master, drive) => drive === "ALIGNING" || drive === "TRAVELING" ||
+  (operator != null ? operator === "QUANTUM_NAVIGATION" : master === "NAVIGATION" || master !== "SCM" && drive !== "OFF");
   Q.dv.title = shown || "";
   const out = get("exit");                                 // under the height where the drive calibrates: the way left up there
   Q.sec.classList.toggle("go", !!out);

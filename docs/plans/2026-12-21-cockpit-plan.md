@@ -1100,9 +1100,10 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
   All the others, the gauges and the lamps stay as they are.
 - The holo view is dark only when the power plant is off (user, 2026-12-24); QUANTUM TRAVEL when the power plant is off or
   the drive reports OFF. The frame and the keys stay lit. Coming back, the screen flickers on in 0.7 s.
-- QUANTUM TRAVEL is also dark in SCM and lit in NAV (user, 2026-12-23), since jumps are made in NAV. In NAV a drive that
-  reports OFF keeps it lit: OFF may only mean idle (not verified in game); only the power plant turns it off there. A drive that is still
-  ALIGNING or TRAVELING keeps it lit in SCM; a cooldown does not. It switches off like an old tube, in 0.6 s: the picture
+- QUANTUM TRAVEL is lit only in the QT operator mode (user, 2026-12-30, replaces "dark in SCM and lit in NAV" of 2026-12-23): dark in
+  FLIGHT, SCAN, GUNS and the others, whatever the master mode. In QT a drive that reports OFF keeps it lit: OFF may only mean idle; only the
+  power plant turns it off there. A drive that is ALIGNING or TRAVELING keeps it lit in any mode; a cooldown does not. Landed, it shows
+  the maintenance list and stays lit. When the game gives no operator mode, NAV decides, as before. It switches off like an old tube, in 0.6 s: the picture
   falls into a bright line that shrinks to a dot. It comes back with the same flicker as the holo view,
   which switches off the same way (user, 2026-12-23).
 - When the game goes, every lit screen switches off like that with its last picture, then shows the start-up text. When the middle
