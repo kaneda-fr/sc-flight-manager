@@ -39,6 +39,7 @@ from scfm.policy import POSITIONS, evaluate, to_configs
 from scfm.policy.led import off
 from scfm.policy.evaluate import PAGES
 from scfm.jump_eta import JumpEta, load_jumps, save_jumps
+from scfm.places import PlaceBook, load_places, save_places
 from scfm.mission_book import MissionBook, load_missions, save_missions
 from scfm.mission_eta import MissionEta, load_eta, save_eta
 from scfm.qt_blocked import QtBlocked
@@ -228,7 +229,8 @@ class Core:
                  profile_finder=find_profile, profile_stamper=profile_stamp,
                  actions_factory=ActionClient.for_pool,
                  cargo_path=None, mission_path=None, cargo_table: dict | None = None,
-                 qt_fuel_path=None, landing_path=None, eta_path=None, jump_path=None, book_path=None, loads_path=None,
+                 qt_fuel_path=None, landing_path=None, eta_path=None, jump_path=None, places_path=None,
+                 book_path=None, loads_path=None,
                  recording=None, replay_file: Path | None = None, mock: bool = False,
                  log_listener=None, dev=None,
                  wall_clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)) -> None:
@@ -265,7 +267,9 @@ class Core:
         self.eta = MissionEta()             # WP40: time left to finish the tracked delivery
         self._eta_path = eta_path
         self._eta_published = None
-        self.jump_eta = JumpEta()           # WP41: time of the selected jump, before it starts
+        self.places = PlaceBook()           # what the game's numbers are called, on each server
+        self._places_path = places_path
+        self.jump_eta = JumpEta(self.places)    # WP41: time of the selected jump, before it starts
         self._jump_path = jump_path
         self._jumped = False                # out of a jump, its calibration not cleared yet
         self._air = AirWatch()
@@ -592,6 +596,7 @@ class Core:
         await load_eta(self.eta, self._eta_path)
         await load_jumps(self.jump_eta, self._jump_path)
         if self._replay_file is None:
+            await load_places(self.places, self._places_path)
             await load_calls(self.cargo_lift, self._loads_path)
             await load_missions(self.book, self._book_path)
         self._publish_cargo()
@@ -650,6 +655,7 @@ class Core:
         self.cargo_lift.reset()
         self._reset_session()
         self.arms.reset()
+        self.places.leave()
         self.base.reset()
         self.server_health.reset()
         self._last_run = None
@@ -881,6 +887,8 @@ class Core:
             if event is not None:
                 self._tracker.apply(event, where=where, now=self._clock() if live else None)
             pairs.append((line, event is not None))
+        if self.places.changed:
+            self._save_learned(save_places, self.places, self._places_path)
         if self._recording is not None:
             # batches: a very long first poll must not overflow the writer's queue
             for i in range(0, len(pairs), LOG_BATCH):
@@ -893,6 +901,7 @@ class Core:
     def _recorded_reset(self) -> None:
         self.base.reset()
         self.arms.reset()                   # another log: another run of the game
+        self.places.leave()
         if self._recording is not None:
             self._recording.gamelog_reset()
         self._notify_log("reset")

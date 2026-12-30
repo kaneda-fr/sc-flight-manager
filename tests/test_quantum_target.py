@@ -110,20 +110,46 @@ def test_a_base_on_the_ground_has_its_own_name_not_the_planet_s():
     assert eta.observe(q("COOLDOWN"), SHIP)
     select(eta, 22, gm=5, surface=True)
     assert eta.target == (True, "Hugo's Mining Facility")       # never flown to, but named
-    eta.reset()                                     # another session: other numbers
-    select(eta, 31, surface=True)
-    assert (eta.target, eta.surface) == ((True, "Devera's Square"), True)
 
 
-def test_a_base_named_only_after_the_arrival_is_learned_too():
+def test_a_base_is_never_named_by_the_cost_of_its_route():
+    eta = known()
+    base(eta, 21, "Devera's Square")
+    select(eta, 21, surface=True)
+    jump(eta, "Nyx I")
+    select(eta, 31, surface=True)                   # another base of the same planet costs the same fuel
+    assert (eta.target, eta.surface) == ((True, None), True)
+    select(eta, 32)
+    assert eta.target == (True, "Nyx I")            # nor does the planet take the base's name
+
+
+def test_a_station_near_a_planet_does_not_take_its_name():
+    eta = known()
+    select(eta, 12, gm=17.85 * 1.0005)              # 9,000 km further
+    assert eta.target == (True, None)
+    select(eta, 12, gm=17.85 * 1.00003)             # the same trip, hours later
+    assert eta.target == (True, "Nyx I")
+
+
+def test_routes_saved_before_bases_were_left_out_are_not_read(tmp_path):
+    eta, path = known(), tmp_path / "jumps.json"
+    asyncio.run(save_jumps(eta, path))
+    path.write_text(path.read_text().replace('"stops"', '"routes"'))
+    again = JumpEta()
+    asyncio.run(load_jumps(again, path))
+    again.observe(q(), SHIP)
+    select(again, 99)
+    assert again.target == (True, None)             # may be a base's: it says not which
+    assert again.seconds()
+
+
+def test_a_base_named_only_after_the_arrival():
     eta = JumpEta()
     select(eta, 21, surface=True)
     jump(eta, "Nyx I")
-    select(eta, 31, surface=True)
+    select(eta, 21, surface=True)
     assert eta.target == (True, None)               # not "Nyx I"
     base(eta, 21, "Devera's Square")
-    assert eta.observe(q(), SHIP)                   # to be saved
-    assert not eta.observe(q(), SHIP)
     assert eta.target == (True, "Devera's Square")
 
 

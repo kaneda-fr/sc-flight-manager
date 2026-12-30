@@ -5,11 +5,11 @@ gives the route's fuel cost, in the game's own units: proportional to the distan
 ship class: units per Gm, the cruise speed, and the time it took. Saved in `<cache>/jumps.json`. Nothing is
 estimated for a ship before its first jump, nor for a route of several jumps.
 
-The target's name comes only as the jump starts, too. Game.log gives a number for the selected point (its own
-in each session), the start and the cost: the first jump there teaches its name, found again by the number,
-else by the same start and cost. A target chosen in the HUD instead of the map is not in the log.
-For a base on the ground the telemetry names only its planet. Game.log names the bases around, with their
-numbers, as the ship comes near the planet: the base's name comes from there, never from the telemetry.
+The target's name comes only as the jump starts, too. Game.log gives a number for the selected point, the start
+and the cost: the first jump there teaches its name, found again by the number (scfm/places.py), else by the same
+start and cost. A target chosen in the HUD instead of the map is not in the log.
+For a base on the ground the telemetry names only its planet, and all the bases of a planet cost the same fuel:
+its name comes from its number alone.
 """
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ import re
 from pathlib import Path
 
 from scfm.cargo import _read_json, _write
+from scfm.places import PlaceBook
 
 _SELECTED = "<Player Selected Quantum Target"
 _LEGS = re.compile(r"New final index (\d+)")
@@ -28,10 +29,9 @@ _POINT = re.compile(r"has selected point (\d+)")
 _START = re.compile(r"Projected Start Location is (.+?) for route to destination")
 _SURFACE = "Adding surface location"
 _AROUND = "<Found Obstruction while Routing - Routing Around>"
-_PLACE = re.compile(r"<InitializeSlotMetadata_Success> .*?\[[^\]]*? \((.+?)\)\]\[(\d+)\]")
 _ARRIVED = "<Quantum Drive Arrived - Arrived at Final Destination>"
 _OVER = ("CancelQuantumRoute>", "<Quantum Drive Arrived")
-SAME_COST = .001        # the same trip, 5 h apart: 0.00002
+SAME_COST = .0001       # the same trip, 5 h apart: .00002; a station 30,000 km from its planet: .0016
 KEEP = 40               # jumps remembered per ship class
 NEAR = .1               # a jump this close in distance is the same one
 
@@ -45,30 +45,27 @@ def _route(r) -> bool:
 
 
 class JumpEta:
-    def __init__(self) -> None:
+    def __init__(self, places: PlaceBook | None = None) -> None:
+        self.places = places if places is not None else PlaceBook()
         self._ships: dict[str, dict] = {}       # class -> {units (per Gm), speed (Gm/s) | None, jumps [[gm, s]]}
         self._ship: str | None = None
         self._cost: float | None = None         # of the selected route
         self._asked, self._legs = False, 1
         self._state: str | None = None
         self._jump: dict | None = None
-        self._names: dict[str, str] = {}        # point number -> name, this game session
         self._point: str | None = None
         self._start: str | None = None
         self._chosen = False
         self.surface = False                    # the target is a base on the ground
         self._around = False                    # the route goes round an obstacle
-        self._unnamed: dict | None = None       # the last jump to a base that had no name yet
-        self._taught = False
         self._bound: str | None = None          # the base being flown to, from the jump on
         self._arrival: str | None = None
 
     def reset(self) -> None:
         self._cost, self._asked, self._state, self._jump = None, False, None, None
-        self._point, self._start, self._unnamed = None, None, None
+        self._point = self._start = None
         self._bound = self._arrival = None
         self._drop()
-        self._names.clear()
 
     def _drop(self) -> None:
         self._chosen = self.surface = self._around = False
@@ -78,15 +75,16 @@ class JumpEta:
         """(a target was chosen in the map, its name when it is known)."""
         if not self._chosen:
             return False, None
-        if self._point in self._names:
-            return True, self._names[self._point]
-        routes = self._ships.get(self._ship, {}).get("routes", [])
+        name = self.places.name(self._point)
+        if name or self.surface:
+            return True, name
+        routes = self._ships.get(self._ship, {}).get("stops", [])
         names = {name for start, cost, name in routes
                  if self._cost and start == self._start and abs(cost / self._cost - 1) <= SAME_COST}
         return True, names.pop() if len(names) == 1 else None
 
     def place_name(self, point: str) -> str | None:
-        return self._names.get(point)
+        return self.places.name(point)
 
     def take_arrival(self) -> str | None:
         """The number of the ground base the drive just arrived at, once."""
@@ -95,17 +93,12 @@ class JumpEta:
 
     def line(self, line: str, live: bool = True) -> None:
         """A Game.log line. `live`: just written; a target chosen in an old one may have been reached since."""
+        self.places.line(line)
         if _SELECTED in line:
             self._cost, self._asked, self._legs = None, True, 1
             m = _POINT.search(line)
             self._point, self._start, self._chosen, self.surface = m and m.group(1), None, live, False
             self._around, self._bound = False, None
-        elif "<InitializeSlotMetadata_Success>" in line:
-            if m := _PLACE.search(line):
-                self._names[m.group(2)] = m.group(1)
-                if self._unnamed and self._unnamed["point"] == m.group(2):
-                    self._remember(self._unnamed, m.group(1))
-                    self._unnamed, self._taught = None, True
         elif any(mark in line for mark in _OVER):
             if live and _ARRIVED in line:       # the telemetry may have ended the jump already
                 self._arrival = self._bound
@@ -128,10 +121,6 @@ class JumpEta:
         if quantum.get("status") != "live":
             self._state = self._jump = None
             return False
-        taught, self._taught = self._taught, False
-        return self._follow(quantum, ship) or taught
-
-    def _follow(self, quantum: dict, ship: str | None) -> bool:
         before, self._state = self._state, quantum.get("state")
         self._ship = ship or self._ship
         if self._state != "TRAVELING":
@@ -163,18 +152,15 @@ class JumpEta:
     def _remember(self, jump: dict, name: str) -> None:
         if jump["start"]:
             ship = self._ships[jump["ship"]]
-            others = [r for r in ship.get("routes", []) if (r[0], r[2]) != (jump["start"], name)]
-            ship["routes"] = [*others, [jump["start"], jump["cost"], name]][-KEEP:]
+            others = [r for r in ship.get("stops", []) if (r[0], r[2]) != (jump["start"], name)]
+            ship["stops"] = [*others, [jump["start"], jump["cost"], name]][-KEEP:]
 
     def _learn(self, jump: dict) -> bool:
         ship = self._ships.setdefault(jump["ship"], {"units": 0, "speed": None, "jumps": []})
-        if self._as_planned(jump):
-            name = self._names.get(jump["point"]) if jump["surface"] else jump["name"]
-            self._unnamed = None if name else jump
-            if name:
-                if jump["point"]:
-                    self._names[jump["point"]] = name
-                self._remember(jump, name)
+        if self._as_planned(jump) and jump["name"] and not jump["surface"]:
+            if jump["point"]:
+                self.places.learn(jump["point"], jump["name"], "stop")
+            self._remember(jump, jump["name"])
         ship["units"] = jump["cost"] / jump["gm"]
         if len(jump["points"]) == 2:
             (gm, s), (gm2, s2) = jump["points"]
@@ -224,7 +210,7 @@ class JumpEta:
                 speed = raw.get("speed")
                 self._ships.setdefault(name, {"units": raw["units"], "speed": speed if _positive(speed) else None,
                                               "jumps": jumps[-KEEP:],
-                                              "routes": [r for r in raw.get("routes") or [] if _route(r)][-KEEP:]})
+                                              "stops": [r for r in raw.get("stops") or [] if _route(r)][-KEEP:]})
 
 
 async def load_jumps(eta: JumpEta, path: Path | None) -> None:

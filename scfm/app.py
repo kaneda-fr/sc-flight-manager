@@ -176,7 +176,7 @@ def main(argv=None) -> None:
                 cargo_path=state_dir / "cargo.json", mission_path=state_dir / "missions.json",
                 qt_fuel_path=state_dir / "qt_fuel.json", landing_path=state_dir / "landing.json",
                 eta_path=state_dir / "mission_eta.json",
-                jump_path=state_dir / "jumps.json",
+                jump_path=state_dir / "jumps.json", places_path=state_dir / "places",
                 loads_path=state_dir / "loads.json",
                 book_path=state_dir / "open_missions.json")
     dev = DevMode(hub, redactor, args.cache / "dev-token", args.cache / "recordings",

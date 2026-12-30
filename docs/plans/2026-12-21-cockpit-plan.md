@@ -1295,12 +1295,21 @@ a target chosen, names it 0.1 s before the jump, and calibrates only while the n
 - **Pill**: TARGET SET when a route was chosen in the map (Game.log), ALIGNING while it calibrates, LOCK as before. Otherwise IDLE,
   no longer NO TARGET: a target taken in the HUD and not yet faced is in neither source.
 - **Name**: `scfm/jump_eta.py` learns it at the first jump, by ship class, with the start and the route's cost (89,285 and 89,283 for
-  the same trip in two sessions), and by the point's number within one session. Shown from the selection on. Two places at the same
-  cost from the same start: no name. First time to a place: no name before the jump, as before.
+  the same trip in two sessions), and by the point's number on one game server (below). Shown from the selection on. Two places at
+  the same cost (0.01 %) from the same start: no name. First time to a place: no name before the jump, as before.
 - **Base on the ground** ("QT to a ground base does not show the destination"): the telemetry names only the planet ("Nyx I" for a
   jump to Devera's Square). Game.log says "surface location" with the base's number, and names some forty bases with their numbers
   as the ship comes near the planet (`InitializeSlotMetadata_Success`, 9 s before the arrival). From then on the base's name
   replaces the planet's, also in the missions' destination. Until then: "Surface base", and "Nyx I · surface base" in the jump.
+- **List of places per game server** (user, 2026-12-30: "the app creates its own referential, server - id - name, other info later,
+  loaded on startup with a file per server"): `scfm/places.py`, `<cache>/places/<server>.json`. The numbers belong to the server
+  (shard) named in Game.log's `Join PU` and `Update Shard Id` lines: two runs on one server, 37 min apart, had the same 115 numbers;
+  five servers all had others. Learned from the bases listed near a planet, the planets as they load (`Planet '…' (entity …)`), and
+  the telemetry's name at a jump. A base is then named from its selection on a server where it was seen before. Not known: whether
+  the numbers last over days or a server's restart (a stale one would match nothing), and whether a planet is selected by the number
+  it loads with. Each place is an object: later facts go beside its name.
+- **Corrected with it**: a base was also named by its route's cost, but all the bases of a planet cost the same fuel from afar, so
+  another base's name could show before the jump. Bases now go by number only, and routes saved before are not read.
 - **Landed there** (user, 2026-12-29): on the ground the telemetry still names only the planet. `scfm/base_place.py` adds the base
   to the place on the top display (`base`) when the chosen jump was to a ground base, Game.log said the drive arrived, and the ship
   landed within 10 min. Another jump, another place in the telemetry, or more than 60 s in the air ends it. Seen on one trip only.
