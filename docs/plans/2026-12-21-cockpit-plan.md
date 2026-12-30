@@ -1540,3 +1540,6 @@ liked; the choice "from my game files" is the user's). This part only reads the 
 - These are the listed amounts, not what the game really gave: not compared with the mobiGlas; a shared contract may give less.
   Left out: contracts whose amount the servers work out, and what a failed or abandoned mission costs. The current standing is not in any
   source found.
+- **Minutes on each mission** (user, 2026-12-30): a clock and the whole minutes since it was accepted, on the tracked mission, the other open
+  ones and the contract cards. From the time Game.log gives the acceptance, so it is right when the app starts later; time out of the
+  game counts too. Nothing when the acceptance was not seen.

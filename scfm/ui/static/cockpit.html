@@ -373,8 +373,8 @@
   .mopen .btn.arm { background:#33230A !important; color:#FFD08A !important; border-color:var(--amber) !important; box-shadow:inset 0 0 0 1px var(--amber) !important; }
   .mopen .rows { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
   /* one thin line each, so that they stack; the ✕ keys come, touch size, with CLEAR */
-  .mopen .rows > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) 62px 46px 150px 44px; align-items:center; gap:0 14px; height:30px; border-top:1px solid #10283A; }
-  .mopen .rows.clearing > div { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 62px 46px 150px 44px 56px; height:52px; }
+  .mopen .rows > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) 92px 62px 46px 150px 44px; align-items:center; gap:0 14px; height:30px; border-top:1px solid #10283A; }
+  .mopen .rows.clearing > div { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 92px 62px 46px 150px 44px 56px; height:52px; }
   .mopen .rows > div:first-child { border-top:0; }
   .mopen .rows b, .mopen .rows span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .mopen .rows b { font-size:17px; font-weight:600; color:var(--hi); } .mopen .rows span { font-size:16px; color:#A9CFD8; }
@@ -386,8 +386,13 @@
   /* the stop's number on the way (snap.mission_route): green = the next one, dashed = no distances */
   .stopn { flex:none; box-sizing:border-box; display:inline-block; width:22px; height:22px; border:1.5px solid var(--dim); border-radius:50%; font-size:15px; line-height:19px; font-weight:700; font-style:normal; text-align:center; color:var(--hi) !important; }
   .stopn.first { border-color:var(--green); color:var(--green) !important; } .stopn.approx { border-style:dashed; } .mline > .stopn { align-self:center; margin-right:-4px; }
-  .mopen .rows.routed > div { grid-template-columns:22px minmax(0,1fr) minmax(0,1fr) 62px 46px 150px 44px; }
-  .mopen .rows.routed.clearing > div { grid-template-columns:22px minmax(0,1fr) minmax(0,1fr) 62px 46px 150px 44px 56px; }
+  .mopen .rows.routed > div { grid-template-columns:22px minmax(0,1fr) minmax(0,1fr) 92px 62px 46px 150px 44px; }
+  .mopen .rows.routed.clearing > div { grid-template-columns:22px minmax(0,1fr) minmax(0,1fr) 92px 62px 46px 150px 44px 56px; }
+  /* the time since the acceptance: a clock, never the word */
+  .age, .mopen .rows .age { flex:none; white-space:nowrap; font-size:17px; color:var(--hi); text-align:right; } .age:empty { visibility:hidden; }
+  .age::before { content:""; display:inline-block; width:13px; height:13px; margin-right:6px; vertical-align:-1px; background:var(--dim);
+    -webkit-mask:var(--clock) center/contain no-repeat; mask:var(--clock) center/contain no-repeat;
+    --clock:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 6V12L16 15'/%3E%3C/svg%3E"); }
   /* reputation: a star, never the word */
   .rep { flex:none; white-space:nowrap; font-size:17px; color:var(--hi); } .rep::before { content:"★"; margin-right:4px; font-size:14px; color:var(--dim); } .rep:empty { visibility:hidden; }
   .mopen .rows .rep { font-size:17px; color:var(--hi); text-align:right; }
@@ -1290,7 +1295,7 @@ function mkMission(panel) {   // panel = mfd(); the type chip goes in its header
   const title = el("div", "mtitle grow"), top = el("div", "mline"), giver = el("span", "lbl grow"), eta = el("span", "num");
   const way = el("span", "stopw"); way.hidden = true; top.append(way, title, eta);
   const objR = el("div", "mline"), objL = el("span", "lbl", "TARGET"), obj = el("span", "mobj grow"); objR.append(objL, obj);
-  const prog = el("div", "mline"), pc = el("span", "num"), ps = segs(20, "var(--green)"), rep = el("span"); prog.append(giver, rep, ps, pc);
+  const prog = el("div", "mline"), pc = el("span", "num"), ps = segs(20, "var(--green)"), rep = el("span"), age = el("span"); prog.append(giver, age, rep, ps, pc);
   const scuRow = el("div", "kv"), scuV = el("span", "num"), scuS = segs(20, "var(--cyan)"), scuP = el("div", "kv"), scuPV = el("span", "num");
   scuRow.append(el("span", null, "DELIVERED"), scuV); scuP.append(el("span", null, "COLLECTED"), scuPV);
   const scuWrap = el("div"); scuWrap.style.cssText = "display:flex;flex-direction:column;gap:4px"; scuWrap.append(scuRow, scuS, scuP);
@@ -1308,13 +1313,21 @@ function mkMission(panel) {   // panel = mfd(); the type chip goes in its header
     picker.append(b); return b;
   });
   chip.onclick = () => { picker.hidden = !picker.hidden; };
-  return { box, main, side, way, objR, prog, title, giver, rep, eta, left, leftV, obj, objL, pc, ps, scuWrap, scuRow, scuV, scuS, scuP, scuPV, list, chip, chipT, chipS, picker, pbtns, open };
+  return { box, main, side, way, objR, prog, title, giver, age, rep, eta, left, leftV, obj, objL, pc, ps, scuWrap, scuRow, scuV, scuS, scuP, scuPV, list, chip, chipT, chipS, picker, pbtns, open };
 }
 // The order of the stops of the missions that share a place (scfm/mission_route.py); a mission has its next stop's number.
 const wayOf = id => ((snap.mission_route || {}).missions || {})[id] || null;
 function stopNo(n) {
   const approx = snap.mission_route.approx, i = el("i", "stopn" + (n === 1 ? " first" : "") + (approx ? " approx" : ""), n);
   i.setAttribute("role", "img"); i.setAttribute("aria-label", `Stop ${n}${approx ? ", order without distances" : ""}`); return i;
+}
+// The minutes since a mission was accepted (accepted_at, from Game.log); nothing when that was not seen. Kept up by tickAges.
+const ageText = (at, now) => { const t = Date.parse(at || ""); return Number.isFinite(t) ? `${Math.max(0, Math.floor((now - t) / 60000))} min` : ""; };
+function ageTag(at) {
+  const s = el("span", "age", ageText(at, Date.now())); s.dataset.at = at || ""; s.title = "Since it was accepted"; return s;
+}
+function tickAges() {
+  for (const s of document.querySelectorAll(".age")) { const t = ageText(s.dataset.at, Date.now()); if (s.textContent !== t) s.textContent = t; }
 }
 // What a mission gives in reputation when completed (open_missions[].reputation, scfm/gamedata/reputation.py): [[name, amount, kind]],
 // the company first. A company's name only when it is not the mission's giver.
@@ -1390,7 +1403,7 @@ function paintOpenMissions(o) {
     const here = going(r), meet = here.length ? here : meets(r);         // what to do there, instead of the next step
     if (meet.length) { const kinds = ["pickup", "dropoff"].filter(k => meet.some(s => s.action === k && placeKey(s.place) === placeKey(meet[0].place)));
       flag.replaceChildren(...kinds.map(k => { const i = el("i", null, k === "pickup" ? "↑" : "↓"); i.setAttribute("role", "img"); i.setAttribute("aria-label", k === "pickup" ? "Pick up there" : "Drop off there"); return i; })); }
-    d.append(el("b", null, r.title), el("span", here.length ? "go" : meet.length ? "meet" : null, meet.length ? meet[0].place : stop(r) < 99 ? wayOf(r.id).next : r.next || ""), repTag((r.reputation || []).slice(0, 1), (r.reputation || [[]])[0]?.[0]), flag, bar, el("span", "num", r.total ? `${r.done}/${r.total}` : ""));
+    d.append(el("b", null, r.title), el("span", here.length ? "go" : meet.length ? "meet" : null, meet.length ? meet[0].place : stop(r) < 99 ? wayOf(r.id).next : r.next || ""), ageTag(r.accepted_at), repTag((r.reputation || []).slice(0, 1), (r.reputation || [[]])[0]?.[0]), flag, bar, el("span", "num", r.total ? `${r.done}/${r.total}` : ""));
     if (o.clearing) { const x = el("button", "btn", "✕"); x.type = "button"; x.disabled = !connected; x.setAttribute("aria-label", `Clear ${r.title}`); x.onclick = () => clearOpen(o, r.id); d.append(x); }
     return d;
   }));
@@ -1435,11 +1448,11 @@ function paintMission(m) {
   if (!c) {
     m.way.hidden = true; m.title.textContent = na ? "n/a" : live() ? "No mission tracked" : "—";
     m.scuWrap.hidden = true;
-    m.giver.textContent = ""; m.rep.replaceChildren(); m.obj.textContent = ""; m.pc.textContent = "—"; m.ps.set(0); m.list.replaceChildren(); paintCountdown(m); return L;
+    m.giver.textContent = ""; m.age.replaceChildren(); m.rep.replaceChildren(); m.obj.textContent = ""; m.pc.textContent = "—"; m.ps.set(0); m.list.replaceChildren(); paintCountdown(m); return L;
   }
   m.title.textContent = c.title || "—";
   const way = mine && wayOf(mine.id); m.way.hidden = !(way && way.n); m.way.replaceChildren(...(way && way.n ? [stopNo(way.n)] : []));
-  m.giver.textContent = c.giver || ""; m.rep.replaceChildren(...(mine && (mine.reputation || []).length ? [repTag(mine.reputation, c.giver)] : []));
+  m.giver.textContent = c.giver || ""; m.age.replaceChildren(...(mine && mine.accepted_at ? [ageTag(mine.accepted_at)] : [])); m.rep.replaceChildren(...(mine && (mine.reputation || []).length ? [repTag(mine.reputation, c.giver)] : []));
   m.obj.textContent = c.objective || "—";
   const total = num(c.total) ? c.total : null, done = num(c.completed) ? c.completed : null;
   m.pc.textContent = total ? `${done ?? "—"}/${total}` : "—"; m.ps.set(total && done != null ? done / total : 0);
@@ -2748,6 +2761,7 @@ function contractTitle(c, rank) {                    // title, then the rank (li
   const sub = el("span", "hrow");
   if (rank && c.rank) sub.append(el("span", "lmat", c.rank));
   if (c.source === "telemetry") sub.append(el("span", "tag", "via telemetry"));
+  if (rank && c.accepted_at) sub.append(ageTag(c.accepted_at));
   if (sub.children.length) t.append(sub);
   return t;
 }
@@ -2774,7 +2788,7 @@ function contractDetail(P, c, ci, D, order, autoS) {
   const body = P.body, old = body.querySelector(".legs"), top = old && old.dataset.id === String(c.id) ? old.scrollTop : 0;
   const back = el("button", "btn back", "◂ ALL CONTRACTS"); back.type = "button"; back.onclick = () => openContract(null);
   const head = el("div", "chead"), t = contractTitle(c), right = el("span", "tot"), gv = el("span", "lmat", giverLine(c) || "—");
-  t.insertBefore(gv, t.children[1] || null); if (repOf(c.id).length) gv.append(" · ", repTag(repOf(c.id), c.giver));
+  t.insertBefore(gv, t.children[1] || null); if (c.accepted_at) gv.append(" · ", ageTag(c.accepted_at)); if (repOf(c.id).length) gv.append(" · ", repTag(repOf(c.id), c.giver));
   right.append(sizeTag(c), reward(c)); head.append(t, right);
   const legs = el("div", "legs"); legs.dataset.id = String(c.id); legs.style.setProperty("--lc", colorOf(c, ci));
   const focus = st => !st.place ? null : () => { const s = order.find(x => sameName(x.place, st.place));
@@ -3588,7 +3602,7 @@ function contractCard(c, ci, D, shown) {
   if (num(c.scu_remaining) && !onOnly) { left.style.cssText = "display:flex;align-items:center;gap:6px"; left.append(ico("unload"), fmtScu(c.scu_remaining)); }
   r1.append(dot(color), titleSpan(c, "disp ttl grow"), sizeTag(c), left);
   const r2 = el("div", "hrow meta");
-  r2.append(el("span", "grow", giverLine(c))); if (repOf(c.id).length) r2.append(repTag(repOf(c.id), c.giver));
+  r2.append(el("span", "grow", giverLine(c))); if (c.accepted_at) r2.append(ageTag(c.accepted_at)); if (repOf(c.id).length) r2.append(repTag(repOf(c.id), c.giver));
   if (c.source === "telemetry") r2.append(el("span", "tag", "via telemetry"));
   const pick = ids => ids.length ? () => selectLegs(ids) : null;
   card.append(r1, r2, ...legNodes(c, D, { limit: shown, cap: D.capN, share: !!D.capN, sel: true, onStation: (st, ids) => pick(ids), onLine: g => pick([g.id]) }));
@@ -4030,7 +4044,7 @@ function fit() {   // scale the fixed design into the window, centred
   $("stage").style.transform = `translate(${-1280 * s}px, ${-360 * s}px) scale(${s})`;
 }
 addEventListener("resize", fit); fit();
-setInterval(() => { if (!document.hidden) { paintCountdown(S.mission); paintCountdown(F.mission); paintGround(); } }, 1000);
+setInterval(() => { if (!document.hidden) { paintCountdown(S.mission); paintCountdown(F.mission); paintGround(); tickAges(); } }, 1000);
 
 /* ---------- power-on self-test, once when the page opens: everything starts dark; the gauges run to their maximum; while they stand there all the lamps light; the lamps go
    out as the gauges fall to zero; then both show the real state. The screens are dark meanwhile; they come on after it, with a short start-up text.
