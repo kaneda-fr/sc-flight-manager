@@ -1,4 +1,4 @@
-"""Build scfm/data/ships.json (class_name -> cargo SCU) from api.star-citizen.wiki.
+"""Build scfm/data/ships.json (class_name -> cargo SCU, and the longest side in metres) from api.star-citizen.wiki.
 
     uv run python tools/build_ship_table.py [--out PATH]
 
@@ -45,17 +45,31 @@ def extract(vehicles) -> dict[str, float]:
     return dict(sorted(ships.items()))
 
 
+def sizes(vehicles) -> dict[str, float]:
+    """The longest side of each ship, metres: what a square landing pad has to take."""
+    out: dict[str, float] = {}
+    for v in vehicles:
+        name, box = v.get("class_name"), v.get("sizes") or {}
+        sides = box.get("length"), box.get("beam")
+        if isinstance(name, str) and name and all(type(x) in (int, float) and x > 0 for x in sides):
+            out[name] = round(float(max(sides)), 1)
+    return dict(sorted(out.items()))
+
+
 def build(fetch=fetch_page, today: datetime.date | None = None) -> dict:
     ships: dict[str, float] = {}
+    longest: dict[str, float] = {}
     page, last = 1, 1
     while page <= last:
         body = fetch(page)
         last = int(body.get("meta", {}).get("last_page", 1))
         ships.update(extract(body.get("data", [])))
+        longest.update(sizes(body.get("data", [])))
         page += 1
     return {"source": "api.star-citizen.wiki",
             "generated": (today or datetime.date.today()).isoformat(),
-            "ships": dict(sorted(ships.items()))}
+            "ships": dict(sorted(ships.items())),
+            "longest_side_m": dict(sorted(longest.items()))}
 
 
 def main(argv=None) -> int:

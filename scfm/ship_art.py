@@ -247,3 +247,13 @@ def art_of(class_name: str | None) -> str | None:
             return None
         name = shorter
     return _BY_NAME[name.lower()]
+
+
+def size_of(class_name: str, sizes: dict[str, float]) -> float | None:
+    """The ship's longest side from `sizes`; an edition or livery has its base ship's. None when unknown."""
+    while class_name not in sizes:
+        base = _SUFFIX.sub("", class_name)
+        if base == class_name:
+            return None
+        class_name = base
+    return sizes[class_name]

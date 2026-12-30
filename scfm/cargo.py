@@ -197,8 +197,17 @@ def _read_json(path: Path):
 
 async def load_table(path: Path | None = None) -> dict[str, float]:
     """class_name -> SCU from the packaged table; empty when the file is absent or bad."""
+    return await _table("ships", path)
+
+
+async def load_sizes(path: Path | None = None) -> dict[str, float]:
+    """class_name -> the ship's longest side in metres, from the same table."""
+    return await _table("longest_side_m", path)
+
+
+async def _table(key: str, path: Path | None) -> dict[str, float]:
     data = await asyncio.to_thread(_read_json, path or TABLE_PATH)
-    ships = data.get("ships") if isinstance(data, dict) else None
+    ships = data.get(key) if isinstance(data, dict) else None
     if not isinstance(ships, dict):
         return {}
     return {k: v for k, v in ships.items() if isinstance(k, str) and isinstance(v, (int, float))

@@ -259,7 +259,7 @@ fitted to the whole display (`scfm/ui/fill_screen.py`).
 ### Cargo and missions
 
 The telemetry carries no cargo data: what is left to deliver comes from the tracked
-contracts. Hold capacities (SCU per ship class) come from
+contracts. Hold capacities (SCU per ship class) and ship sizes come from
 [api.star-citizen.wiki](https://api.star-citizen.wiki), bundled in `scfm/data/ships.json`
 (regenerate with `uv run python tools/build_ship_table.py`); you can override a ship's
 capacity on screen (DETAILS). It is saved in `<cache>/cargo.json`. The mission type (bounty, cargo,

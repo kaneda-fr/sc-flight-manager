@@ -26,4 +26,16 @@ def test_build_pages_until_last_page():
     table = tool.build(lambda n: seen.append(n) or pages[n], datetime.date(2026, 12, 21))
     assert seen == [1, 2]
     assert table == {"source": "api.star-citizen.wiki", "generated": "2026-12-21",
-                     "ships": {"A": 1, "B": 2}}
+                     "ships": {"A": 1, "B": 2}, "longest_side_m": {}}
+
+
+def test_the_sizes_are_the_longest_side_of_every_ship_that_has_one():
+    got = tool.sizes([
+        {"class_name": "B_Long", "sizes": {"length": 71.04, "beam": 16.7}},
+        {"class_name": "A_Wide", "sizes": {"length": 20, "beam": 31.5}},
+        {"class_name": "C_None", "sizes": None},
+        {"class_name": "D_Half", "sizes": {"length": 20, "beam": None}},
+        {"class_name": "E_Zero", "sizes": {"length": 0, "beam": 0}},
+        {"sizes": {"length": 9, "beam": 9}},
+    ])
+    assert list(got.items()) == [("A_Wide", 31.5), ("B_Long", 71.0)]
