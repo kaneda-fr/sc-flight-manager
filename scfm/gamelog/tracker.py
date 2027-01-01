@@ -59,6 +59,9 @@ def _num(value: float):
     return int(value) if value == int(value) else value
 
 
+A_TO_B = "HaulCargo_AToB_"                   # a contract from one station to one other
+
+
 class _Leg:
     def __init__(self, objective_id: str, action: str) -> None:
         self.id, self.action = objective_id, action
@@ -151,9 +154,10 @@ class _Mission:
         return [leg for leg in self.legs.values() if leg.action == "dropoff"]
 
 
-def _attach(legs: list[_Leg]) -> None:
+def _attach(legs: list[_Leg], contract: str | None = None) -> None:
     """Lists each announced drop-off under the nearest "Collect" announced before it (of the
-    same goods, when the drop-off names its own). The game shows them nested in that order."""
+    same goods, when the drop-off names its own). The game shows them nested in that order.
+    From one station to another there is no "Collect" text: pickup_<id>_3 loads what dropoff_<id>_3 delivers."""
     collects: list[_Leg] = []
     for leg in legs:
         leg.source = None
@@ -164,6 +168,11 @@ def _attach(legs: list[_Leg]) -> None:
         else:
             leg.source = next((p for p in reversed(collects)
                                if leg.commodity in (None, p.commodity)), None)
+    pickups = {leg.id: leg for leg in legs if leg.action == "pickup"}
+    if (contract or "").startswith(A_TO_B) and len(pickups) > 1:        # just one: it is every delivery's
+        for leg in legs:
+            if leg.action == "dropoff" and leg.source is None:
+                leg.source = pickups.get(leg.id.replace("dropoff_", "pickup_", 1))
 
 
 def _pickup_lines(leg: _Leg, undone: int, drops: list[_Leg]) -> list[tuple]:
@@ -175,7 +184,7 @@ def _pickup_lines(leg: _Leg, undone: int, drops: list[_Leg]) -> list[tuple]:
     if own:
         if any(d.total is None and not d.done for d in own):
             return [(leg.commodity, None)]
-        return [(leg.commodity, sum(d.remaining() for d in own))]
+        return [(leg.commodity or own[0].goods, sum(d.remaining() for d in own))]
     drops = [d for d in drops if d.source is None]        # the rest is under another pickup
     if undone != 1 or not drops or any(d.total is None and not d.done for d in drops):
         return [(None, None)]
@@ -310,22 +319,22 @@ class Tracker:
         self._unheard: set[str] | None = None            # open before the player joined, not listed again; None: no join seen
         self._arrived: str | None = None
 
-    def name_spots(self, namer: Callable[[str, tuple], str | None]) -> None:
-        """`namer` gives the station at a marker (its zone, its position), for the stops the game does not name."""
+    def name_spots(self, namer: Callable[[dict[str, tuple]], str | None]) -> None:
+        """`namer` gives the station of a marker ({zone: its position there}), for the stops the game does not name."""
         self._namer, self._places = namer, None
 
     def _name_legs(self) -> None:
         if self._namer is None:
             return
         for m in self._missions.values():
-            shared = {}
-            if (m.contract or "").startswith("HaulCargo_AToB_"):        # one pickup, one delivery: one marker for all
-                shared = {leg.action: leg.spots for leg in m.legs.values() if leg.spots}
+            shared: dict[str, dict] = {}
+            if (m.contract or "").startswith(A_TO_B):       # one station to load, one to unload: any marker tells
+                for leg in m.legs.values():
+                    shared.setdefault(leg.action, {}).update(leg.spots)
             for leg in m.legs.values():
                 if leg.named or leg.place is not None and not _SYSTEM.fullmatch(leg.place):
                     continue
-                spots = leg.spots or shared.get(leg.action, {})
-                name = next(filter(None, (self._namer(zone, at) for zone, at in spots.items())), None)
+                name = self._namer({**shared.get(leg.action, {}), **leg.spots})
                 if name:
                     leg.told, leg.place, leg.named, self._places = leg.place, name, True, None
 
@@ -684,16 +693,24 @@ class Tracker:
                              "items": dests} if dests else None),
             "capacity": cap_out}
 
-    @staticmethod
-    def _count_delivered(missions: list[_Mission], progress: dict | None) -> None:
+    def _count_delivered(self, missions: list[_Mission], progress: dict | None) -> None:
         """Keep what the telemetry says is delivered: the log announces a drop-off once, at 0. Nothing when
         more than one drop-off fits."""
         if not progress or progress["action"] != "deliver":
             return
         legs = [leg for m in missions for leg in m.dropoffs() if leg.total == progress["total"]
-                and progress["place"] in (leg.place, leg.told) and progress["commodity"] in (None, leg.goods)]
-        if len(legs) == 1:
-            legs[0].done_scu = max(legs[0].done_scu, progress["done"])
+                and (progress["place"] in (leg.place, leg.told) or _SYSTEM.fullmatch(leg.told or leg.place or ""))
+                and progress["commodity"] in (None, leg.goods)]
+        if len(legs) != 1:
+            return
+        legs[0].done_scu = max(legs[0].done_scu, progress["done"])
+        # near the station the telemetry has its name, where the log only said the star system
+        if progress["place"] and not _SYSTEM.fullmatch(progress["place"]):
+            (m,) = [m for m in missions if legs[0] in m.legs.values()]
+            for leg in m.dropoffs() if (m.contract or "").startswith(A_TO_B) else legs:
+                if leg.place and _SYSTEM.fullmatch(leg.place):
+                    leg.told, leg.place, leg.named = leg.place, progress["place"], True
+                    self._places = None
 
     @staticmethod
     def _is_tracked(m: _Mission, tracked: dict, progress: dict | None) -> bool:
@@ -710,7 +727,7 @@ class Tracker:
 
     @staticmethod
     def _entry(mission_id, title, giver, kind, contract, accepted_at, source, legs):
-        _attach(legs)
+        _attach(legs, contract)
         drops = [leg for leg in legs if leg.action == "dropoff"]
         total = sum(leg.total or 0 for leg in drops)
         remaining = sum(leg.remaining() for leg in drops)

@@ -2,8 +2,9 @@
 
 Game.log gives a selected target as a number only. The number is the place's on that server ("shard"), named as
 the game is joined: the same after leaving and coming back, another one on another server (2026-12-27 and 28: two
-runs on one server, five servers). Three sources name it: the bases listed as the ship comes near their planet, the
-planets as they load, and the telemetry when a jump starts. Only the exact number on the same server gives a name.
+runs on one server, five servers). Four sources name it: the bases listed as the ship comes near their planet, the
+planets as they load, the telemetry when a jump starts, and a mission's marker given both in a station's own zone
+and from its planet (`_stop_at` in scfm/core.py). Only the exact number on the same server gives a name.
 
 `<cache>/places/<server>.json`: {"version", "server", "places": {number: {"name", "kind", ...}}}. What a later
 version adds to a place is kept. No player, ship or mission is written there.
@@ -95,6 +96,9 @@ class PlaceBook:
 
     def is_base(self, number: str | None) -> bool:
         return self._here.get(number, {}).get("kind") == "base"
+
+    def is_station(self, number: str | None) -> bool:
+        return self._here.get(number, {}).get("kind") == "station"
 
     def is_planet(self, name: str) -> bool:
         return name in _PLANETS.values() or any(p["name"] == name and p.get("kind") == "planet" for p in self._here.values())

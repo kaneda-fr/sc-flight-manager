@@ -1561,11 +1561,20 @@ liked; the choice "from my game files" is the user's). This part only reads the 
   delivery: HAUL had no pickup, a card for a whole star system and no route. Game.log gives each marker's zone (the planet's
   number, named by `scfm/places.py`) and its position in metres from the planet's centre.
 - `scfm/gamedata/stops.py` reads the stations in low orbit and the cities of Hurston, Crusader, ArcCorp, microTech, Bloom and Terminus
-  from the planets' files, once per patch, into `<cache>/game_stops.json` (same rules as the bases). A marker within 500 m of a station,
-  or 12 km of a city's origin, has its name. Checked on one contract: Ruin Station at the same position, Lorville 9.1 km away (the port).
+  from the planets' files, once per patch, into `<cache>/game_stops.json` (same rules as the bases). A marker within 5 km of a station,
+  or 12 km of a city's origin, has its name. Checked on two contracts: from afar Ruin Station is at the same position; once the player is close the
+  marker is at a dock, 1.9 to 2.8 km away (Baijini Point, Ruin Station); Lorville is 9.1 km away (the port).
 - Used only where the game gives no place, or only a system; a place it names is kept. Not covered: stations at the
   Lagrange points and the gateways. There the game's words stay.
-- In an `AToB` contract only the first delivery has a marker: the others share it. With one pickup in the contract, every delivery comes from it.
+- From afar a marker can be in the station's own zone, a number without a name (Baijini Point, until the player was there). The number is learned
+  when the same marker is also given from the planet (`scfm/places.py`, kind "station"), so the next contract on that server has the name at once.
+  At the first visit "Stanton System" stays until then.
+- In an `AToB` contract all pickups are one station and all deliveries another: any marker names them. With one pickup known, every delivery comes
+  from it; once the game lists several, `pickup_<id>_3` loads what `dropoff_<id>_3` delivers. Seen on a contract with four of five loaded: the
+  fifth stays to load, and the route goes back for it.
+- **Part deliveries** (user, 2026-12-30): the log announces a delivery once, at 0, and then only its completion. The count in between ("8/168") is
+  only in the telemetry's current objective: one line, of the tracked contract. Near the station it says "Baijini Point" or "Teasa Spaceport"
+  where the log said "Stanton System": the goods and the total then tell the delivery, and the place names those without a station yet.
 - The route starts from a gateway too: UEX adds the system to its name, "Pyro Gateway (Nyx)". No flight time between two systems.
 - **Jump gates** (user, 2026-12-30): a stop in another star system has a violet line above its name: the gate to fly to, a tunnel, the
   gate it comes out of ("Stanton GW", "Pyro GW"). The gates are UEX's gateway stations with a counterpart on the other side, the way with

@@ -2,7 +2,8 @@
 
 A contract between two star systems has no word for its pickup, and only "Stanton System" for its delivery (2026-12-30).
 Game.log still gives the position of each marker, in metres from the centre of its planet: the planet's file has the
-station at that same position (Ruin Station: to the millimetre). In a city the marker is at the port: 9.1 km from
+station at that same position (Ruin Station: to the millimetre). Once the player is close, the marker is at a dock or a
+hangar, up to 2.8 km away (Baijini Point, Ruin Station). In a city the marker is at the port: 9.1 km from
 Lorville's origin.
 
 Only the file names and the names the game shows are written here; the positions stay in the app's cache, on the player's PC.
@@ -25,8 +26,8 @@ from scfm.telemetry.profile import channel_root
 
 log = logging.getLogger(__name__)
 
-VERSION = 1
-STATION_M, CITY_M = 500, 12_000
+VERSION = 2
+STATION_M, CITY_M = 5_000, 12_000
 # the planet as scfm/places.py names it -> its file, and what to look for in it
 _FILES = {
     "Hurston": ("stanton", "stanton1", {"rs_ext_hur-leo1": ("Everus Harbor", STATION_M), "lorville": ("Lorville", CITY_M)}),

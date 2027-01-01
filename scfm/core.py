@@ -1096,8 +1096,16 @@ class Core:
         with _spare_leds("the stations"):
             self._publish_missions()
 
-    def _stop_at(self, zone: str, at: tuple) -> str | None:
-        return stops.name(self.stops, self.places.name(zone), at)
+    def _stop_at(self, spots: dict[str, tuple]) -> str | None:
+        """The station of a marker, {zone: its position there}. Far away the zone is the station's own, a number without
+        a name: it is learned when the same marker is also given from the planet."""
+        name = next(filter(None, (stops.name(self.stops, self.places.name(z), at) for z, at in spots.items())), None)
+        if name is None:
+            return next((self.places.name(z) for z in spots if self.places.is_station(z)), None)
+        for zone, at in spots.items():
+            if self.places.name(zone) is None and math.hypot(*at) <= stops.STATION_M:
+                self.places.learn(zone, name, "station")
+        return name
 
     async def _load_reputation(self, exe) -> None:
         """What the contracts give, read once per patch, off the loop. The app works the same without it."""
