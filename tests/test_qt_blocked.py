@@ -170,3 +170,45 @@ def test_a_hard_brake_gives_no_endless_time():
     for i in range(10):
         got = way.status(NYX, 5000, 300 - 25 * i, False, i * .2)
     assert got["seconds"] == pytest.approx(4000 / 140, abs=20)
+
+
+# ---- Hurston: the game gives no altitude there, only the density of the air
+
+HURSTON = ["Stanton System", "Stanton", "Hurston"]
+LORVILLE = [*HURSTON, "Lorville"]
+
+
+def air(height):
+    """At a height over Lorville, as measured in one climb."""
+    return 1 / (1 / 2.02 + 3.4e-5 * height)
+
+
+@pytest.mark.parametrize("places, density, low", [
+    (HURSTON, 1.19, True), (LORVILLE, 1.96, True), (HURSTON, 1.17, False), (HURSTON, .387, False),
+    (LORVILLE, 1.199991, False),                                     # the air of the hangar, not of the planet
+    ([*HURSTON, "Everus Harbor"], 1.9, False), (["Stanton System", "Stanton", "ArcCorp"], 1.9, False),
+    (HURSTON, None, False), (HURSTON, 0.0, False),
+])
+def test_the_density_tells_where_there_is_no_altitude(places, density, low):
+    assert in_atmosphere(places, None, density) is low
+
+
+def test_the_time_out_of_hurston_from_the_density():
+    way, now, got = ClimbOut(), 0.0, None
+    while now <= 6.1:
+        got = way.status(HURSTON, None, 80.0, False, now, air(4000 + 80 * now))
+        now += .2
+    left = (1 / 1.18 - 1 / 2.02) / 3.4e-5 - 4000 - 480
+    assert got["seconds"] == pytest.approx(left / 80, abs=1.5) and got["left_m"] == pytest.approx(left, abs=100)
+    assert got["progress"] == pytest.approx(4480 / (4480 + left), abs=.01)
+    assert way.status(HURSTON, None, 80.0, True, now, 1.17) is None
+
+
+def test_the_app_reads_the_density():
+    c = Core(StatusHub(), client_factory=None)
+    select(c.jump_eta, 22, surface=True)
+    q = {"state": "IDLE", "calibration_ratio": 0.0, "destination": None, "fuel_per_gm": None, "eta_seconds": None,
+         "remaining_distance_m": None, "spool_ratio": 1.0, "fuel": .9, "status": "live"}
+    c._predict_jump(q, SimpleNamespace(vehicle_class_name=None, location_hierarchy=Known(HURSTON), vertical_speed=Known(80.0),
+                                       atmospheric_density=Known(air(4000))))
+    assert q["exit"]["seconds"] and q["blocked"] == "atmosphere"

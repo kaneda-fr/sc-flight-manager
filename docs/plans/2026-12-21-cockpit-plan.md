@@ -1539,8 +1539,11 @@ liked; the choice "from my game files" is the user's). This part only reads the 
   left, the height left, and the bar filling up to the limit. From the climb of the moment, averaged over about
   1 s (the total speed would count level flight), and its change, taken to fade over 3 s. On the one recorded climb: 2.5 s
   off on average, 6.4 s without the change. The G meter gives the same gain but no direction, so braking would read as
-  speeding up. The air density follows the altitude exactly on Nyx I (0.435 at 9,000 m): it adds nothing there, and
-  whether the limit is an altitude or a density needs a second planet.
+  speeding up. The air density follows the altitude exactly on Nyx I (0.435 at 9,000 m): it adds nothing there.
+- **Hurston** (user, 2026-12-30: no time in a climb from Lorville): the game sends no altitude there, only the density of the air.
+  One over the density follows the height in a straight line, 3.4e-5 a metre over 13 km. The drive stopped calibrating at 1.18 kg/m3 in
+  the one descent recorded, about 10 km over Lorville, and a jump from 1.00 worked: 1.18 is the limit used, to be confirmed by a second flight.
+  Nyx I's is 0.435, so each planet needs its own. Not known: ArcCorp, Crusader, microTech and Pyro's planets.
 
 ### Time to lock, heading in space, reputation (user, 2026-12-30)
 

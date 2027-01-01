@@ -4,12 +4,18 @@ from __future__ import annotations
 
 import math
 
+from scfm.air import CITIES, indoors
 from scfm.ui.quantum import duration
 
 HOLD_S = 60.0       # after the last such line
 # Metres above sea level under which the drive never calibrates, spooled or not. Nyx I: it stopped at 9,006 and 9,029 m
 # in two descents (recordings of 2026-12-29 and 30). A planet not listed is not guessed.
 FLOOR_M = {"Nyx I": 9000.0}
+# Over Hurston the game sends no altitude, only the density of the air. One over the density goes up in a straight line
+# with the height (3.4e-5 a metre, one climb of 13 km from Lorville, 2026-12-30). kg/m3: at Lorville, and where the drive
+# stopped calibrating in the one descent recorded. It is not Nyx I's 0.435: each planet has its own.
+AIR = {"Hurston": (2.02, 1.18)}
+AIR_PER_M = 3.4e-5
 CLIMB_MS = 10.0     # slower is not climbing out
 SMOOTH_S = 1.0      # the climb and its change are averaged over about this long
 GAIN_S = 3.0        # a ship gaining speed goes on for about this long: the best fit on a recorded climb
@@ -17,9 +23,22 @@ GAP_S = 5.0         # a climb older than this says nothing
 LONGEST_S = 600.0
 
 
-def in_atmosphere(places: list | None, altitude: float | None) -> bool:
-    """Too low over the planet, the last of `places`, for the drive to calibrate."""
-    return bool(places) and altitude is not None and altitude < FLOOR_M.get(places[-1], float("-inf"))
+def _way_out(places: list | None, altitude: float | None, air: float | None) -> tuple[float, float] | None:
+    """(height, height where the drive calibrates) over the planet, the last of `places`; None where it is not known."""
+    if not places:
+        return None
+    if altitude is not None and places[-1] in FLOOR_M:
+        return altitude, FLOOR_M[places[-1]]
+    ground = AIR.get(CITIES.get(places[-1], places[-1]))
+    if ground is None or not air or places[-1] in CITIES and indoors(air):
+        return None
+    return (1 / air - 1 / ground[0]) / AIR_PER_M, (1 / ground[1] - 1 / ground[0]) / AIR_PER_M
+
+
+def in_atmosphere(places: list | None, altitude: float | None, air: float | None = None) -> bool:
+    """Too low over the planet for the drive to calibrate."""
+    way = _way_out(places, altitude, air)
+    return way is not None and way[0] < way[1]
 
 
 class ClimbOut:
@@ -33,7 +52,8 @@ class ClimbOut:
         self._gain = 0.0                        # m/s²
         self._at = 0.0
 
-    def status(self, places: list | None, altitude: float | None, climb: float | None, target: bool, now: float) -> dict | None:
+    def status(self, places: list | None, altitude: float | None, climb: float | None, target: bool, now: float,
+               air: float | None = None) -> dict | None:
         """None above the limit, or with neither a target nor a climb. Without a climb there is no time."""
         after = now - self._at
         if climb is None or self._climb is None or not 0 <= after <= GAP_S:
@@ -43,18 +63,18 @@ class ClimbOut:
             self._climb += (climb - self._climb) * share
             self._gain += ((climb - self._last) / after - self._gain) * share
         self._last, self._at = climb, now
-        if not in_atmosphere(places, altitude):
+        if not in_atmosphere(places, altitude, air):
             return None
+        height, floor = _way_out(places, altitude, air)
         rising = self._climb is not None and self._climb >= CLIMB_MS
         if not rising and not target:
             return None
-        floor = FLOOR_M[places[-1]]
-        left = floor - altitude
+        left = floor - height
         seconds = math.ceil(round(self._time(left), 3)) if rising else None
         if seconds is not None and seconds > LONGEST_S:
             seconds = None
         return {"seconds": seconds, "time": None if seconds is None else duration(seconds),
-                "left_m": round(left, -2), "progress": round(max(0.0, altitude / floor), 3)}
+                "left_m": round(left, -2), "progress": round(max(0.0, height / floor), 3)}
 
     def _time(self, left: float) -> float:
         extra = self._gain * GAIN_S                         # the speed still to come, or to go

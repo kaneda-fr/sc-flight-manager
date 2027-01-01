@@ -810,12 +810,12 @@ class Core:
             gm, rate = self.jump_eta.route_gm(), quantum["fuel_per_gm"]
             if gm and rate and (quantum["target_set"] or quantum["locked"]):
                 quantum["fuel_need"] = gm * rate
-            places, altitude, climb = (x.value if isinstance(x, Known) else None for x in (
-                getattr(view, k, None) for k in ("location_hierarchy", "altitude", "vertical_speed")))
-            out = self.climb_out.status(places, altitude, climb, quantum["target_set"], self._clock())
+            places, altitude, climb, air = (x.value if isinstance(x, Known) else None for x in (
+                getattr(view, k, None) for k in ("location_hierarchy", "altitude", "vertical_speed", "atmospheric_density")))
+            out = self.climb_out.status(places, altitude, climb, quantum["target_set"], self._clock(), air)
             if phase in ("IDLE", "OFF", "COOLDOWN") and not quantum["calibration_ratio"]:
                 quantum["exit"] = out
-                if quantum["target_set"] and quantum["blocked"] != "obstructed" and in_atmosphere(places, altitude):
+                if quantum["target_set"] and quantum["blocked"] != "obstructed" and in_atmosphere(places, altitude, air):
                     quantum["blocked"] = "atmosphere"
         except Exception:  # noqa: BLE001 - the estimate must not cost the LEDs
             log.exception("the jump time failed")
