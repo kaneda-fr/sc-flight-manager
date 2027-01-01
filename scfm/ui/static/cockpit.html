@@ -4098,10 +4098,10 @@ function renderQuantum(q, ok) {
   }
   const p = get("progress_percent");
   // before the jump: the time it will take, learned from earlier ones (scfm/jump_eta.py). It does not count down
-  const soon = locked && q.jump_time, lockIn = !out && !blocked && aligning ? get("lock_seconds") : null;   // the countdown to LOCK (scfm/lock_countdown.py)
-  if (soon) { Q.eta.classList.remove("na"); Q.eta.textContent = "≈ " + soon; } else if (num(lockIn)) { Q.eta.classList.remove("na"); Q.eta.textContent = lockIn + " s"; } else set(Q.eta, "eta_seconds", get("time_remaining"));
+  const soon = locked && q.jump_time, jumpIn = !out && !blocked && !locked ? get("jump_in") : null;   // until ENGAGE lights (scfm/lock_countdown.py)
+  if (soon) { Q.eta.classList.remove("na"); Q.eta.textContent = "≈ " + soon; } else if (num(jumpIn)) { Q.eta.classList.remove("na"); Q.eta.textContent = jumpIn + " s"; } else set(Q.eta, "eta_seconds", get("time_remaining"));
   set(Q.dist, "remaining_distance_m", get("distance_remaining"));
-  Q.etaL.textContent = out ? "EXIT" : num(lockIn) ? "LOCK IN" : "ETA";
+  Q.etaL.textContent = out ? "EXIT" : num(jumpIn) ? "JUMP IN" : "ETA";
   if (out) { Q.eta.classList.remove("na"); Q.eta.textContent = out.time ? "≈ " + out.time : "—"; Q.dist.classList.remove("na"); Q.dist.textContent = (out.left_m / 1000).toFixed(1) + " km"; }
   Q.tb.setAttribute("aria-label", out ? "Way out of the atmosphere" : "Quantum travel");
   if (out) Q.pc.style.width = out.progress * 100 + "%";

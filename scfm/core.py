@@ -41,7 +41,7 @@ from scfm.policy import POSITIONS, evaluate, to_configs
 from scfm.policy.led import off
 from scfm.policy.evaluate import PAGES
 from scfm.jump_eta import JumpEta, load_jumps, save_jumps
-from scfm.lock_countdown import LockCountdown
+from scfm.lock_countdown import JumpCountdown
 from scfm.places import PlaceBook, load_places, save_places
 from scfm.mission_book import MissionBook, load_missions, save_missions
 from scfm.mission_eta import MissionEta, load_eta, save_eta
@@ -293,7 +293,7 @@ class Core:
         self._base_published: object = _NEVER
         self._hubs_published: dict = {}     # part of a hub -> its core: one place
         self.qt_blocked = QtBlocked()       # WP48: why the jump was refused
-        self.lock_countdown = LockCountdown()
+        self.jump_countdown = JumpCountdown()
         self.climb_out = ClimbOut()         # the way left up to where the drive calibrates
         self.session = Session()            # WP48: deaths, blueprints, aUEC spent
         self._session_published = None
@@ -786,12 +786,9 @@ class Core:
         phase, ready = quantum["state"], (quantum["calibration_ratio"] or 0) >= .995
         self._jumped = phase == "TRAVELING" or self._jumped and ready
         quantum["locked"] = phase in ("IDLE", "ALIGNING") and ready and not self._jumped
-        quantum["jump_seconds"] = quantum["jump_time"] = quantum["target"] = quantum["lock_seconds"] = None
+        quantum["jump_seconds"] = quantum["jump_time"] = quantum["target"] = quantum["jump_in"] = None
         quantum["target_set"] = quantum["surface"] = quantum["detour"] = False
         quantum["blocked"] = quantum["fuel_need"] = quantum["exit"] = None
-        with _spare_leds("the time to lock"):
-            left = self.lock_countdown.seconds(quantum["calibration_ratio"], self._clock())
-            quantum["lock_seconds"] = left if phase in ("IDLE", "ALIGNING") and not self._jumped else None
         with _spare_leds("the refused jump"):
             self.qt_blocked.observe(phase)
             quantum["blocked"] = self.qt_blocked.status(self._clock())
@@ -807,6 +804,11 @@ class Core:
             quantum["target_set"] = phase in ("IDLE", "ALIGNING") and not self._jumped and (
                 chosen or (quantum["calibration_ratio"] or 0) > 0)
             quantum["detour"] = self.jump_eta.detour
+            # a target can be calibrated on while the drive cools down; what a jump left of its calibration is no target
+            aimed = quantum["target_set"] or phase == "COOLDOWN" and not self._jumped and (
+                chosen or (quantum["calibration_ratio"] or 0) > 0)
+            quantum["jump_in"] = self.jump_countdown.seconds(
+                quantum.get("spool_ratio"), quantum["calibration_ratio"], phase == "COOLDOWN", bool(aimed), self._clock())
             gm, rate = self.jump_eta.route_gm(), quantum["fuel_per_gm"]
             if gm and rate and (quantum["target_set"] or quantum["locked"]):
                 quantum["fuel_need"] = gm * rate

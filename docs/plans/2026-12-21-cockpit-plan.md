@@ -1547,8 +1547,11 @@ liked; the choice "from my game files" is the user's). This part only reads the 
 
 ### Time to lock, heading in space, reputation (user, 2026-12-30)
 
-- **LOCK IN** takes the ETA row while calibrating (`scfm/lock_countdown.py`): whole seconds, never going up within a
-  calibration, waiting while the ship is off target. The bar fills at 20 % a second: every uninterrupted calibration
+- **JUMP IN** (user, 2026-12-31; it was LOCK IN, the calibration alone) takes the ETA row from the first of spool, calibration or
+  cooldown until ENGAGE lights (`scfm/lock_countdown.py`): the longest of the three, which run together. None of 17 recorded jumps
+  began before all were over. The spool is steady: 7.2 s in the Hull B, 5.8 s in the Intrepid. The cooldown gives no progress: 9.5 s
+  from its start in 7 of 10, 11.3 and 11.9 s twice, 6.1 s once; past 9.5 s it stays at 1. Shown with a target only.
+- **The calibration** counts in whole seconds, never going up within one, and waits while the ship is off target. The bar fills at 20 % a second: every uninterrupted calibration
   recorded (Intrepid, Hull B) took 5.0 s. Against 33 recorded ones: 0.5 s too long at the median, at most 1 s in 95 % of the readings.
 - **No heading in space**: the game leaves it at its last value there, so the tape is hidden when it gives no altitude.
   The place stays empty: nothing moves.
