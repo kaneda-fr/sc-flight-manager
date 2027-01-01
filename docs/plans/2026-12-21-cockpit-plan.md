@@ -1409,7 +1409,7 @@ a target chosen, names it 0.1 s before the jump, and calibrates only while the n
 
 ## WP47 — Loading and unloading with the freight elevator, in HAUL (prototype; user, 2026-12-28)
 
-One line under the hold bar, from `Game.log` (`scfm/gamelog/cargo_lift.py`, published as `cargo_lift`). Measured on
+One line, on the row of the hold figure just before it (user, 2026-12-30; it was under the hold bar), from `Game.log` (`scfm/gamelog/cargo_lift.py`, published as `cargo_lift`). Measured on
 two real Covalex hauls from Levski (6 and 400 SCU); other stations may name things differently.
 
 - **Elevator:** going down, below, coming up, open. Many are logged, other players' too, some under the same name.
@@ -1592,6 +1592,8 @@ liked; the choice "from my game files" is the user's). This part only reads the 
 - **Jump gates** (user, 2026-12-30): a stop in another star system has a violet line above its name: the gate to fly to, a tunnel, the
   gate it comes out of ("Stanton GW", "Pyro GW"). The gates are UEX's gateway stations with a counterpart on the other side, the way with
   the fewest jumps (`_jumps` in `scfm/haul_route.py`). A jump already made goes away with the star system the player is in.
+- **Free space in the bar** (user, 2026-12-30): in HAUL the free space is written in the empty end of the hold bar. Where that end is under
+  52 px, or with more to carry than the hold, it stays at the left of the row above.
 - **No repeated capacity** (user, 2026-12-30): with an empty hold the free space at the top left and the room before loading in the next stop's
   card are not shown: both are the capacity, already in "66 / 512". They come back once there is cargo aboard; a load that does not fit always shows.
 - **In the jump tunnel** (one failed and one completed passage, Nyx to Pyro): the telemetry has no field for it, and nothing says that the

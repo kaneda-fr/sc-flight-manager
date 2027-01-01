@@ -494,9 +494,9 @@
   .hmsg.alarm:not([hidden]) { display:flex; align-items:center; gap:10px; font-size:22px; font-weight:600; color:var(--red); }
   .room { display:flex; align-items:center; gap:6px; font-size:24px; color:var(--hi); white-space:nowrap; }
   .room.short { color:var(--red); }
-  .hhero { display:flex; align-items:center; gap:12px; flex:none; }
+  .hhero { display:flex; align-items:center; gap:18px; min-height:34px; flex:none; }
   .hfree { display:flex; align-items:center; gap:12px; white-space:nowrap; font-size:34px; line-height:40px; color:var(--hi); }
-  .hused { margin-left:auto; display:flex; align-items:center; gap:8px; font-size:26px; color:var(--ink); white-space:nowrap; }
+  .hused { margin-left:auto; flex:none; display:flex; align-items:center; gap:8px; font-size:26px; color:var(--ink); white-space:nowrap; }
   .hfree .warn { width:.8em; height:.8em; }
   .hfree small { font-size:18px; font-weight:500; line-height:1; align-self:flex-end; padding-bottom:8px; white-space:normal; }
   .hhero.over .hfree, .hhero.over .hused { color:var(--red); }
@@ -513,6 +513,7 @@
   .hstops { position:relative; height:20px; }
   .hstops .rord { position:absolute; top:0; transform:translateX(-50%); min-width:20px; height:20px; border-radius:10px; font-size:14px; }
   .hbar.grp { height:26px; }                 /* room for the stop number on each block */
+  .hbar .bfree { position:absolute; right:8px; top:0; font-size:22px; line-height:26px; color:var(--hi); z-index:1; }   /* in the empty end */
   /* stop number on its block: a dark HUD tab at the block's start, chamfered top-right, light tabular digits */
   .hbar .bnum { position:absolute; top:3px; bottom:3px; margin-left:4px; padding:0 7px 0 6px; display:flex; align-items:center;
                 font-size:15px; font-weight:700; line-height:1; letter-spacing:.04em; font-variant-numeric:tabular-nums;
@@ -524,11 +525,11 @@
   .hroute .track i { position:absolute; top:0; bottom:0; }
   .hroute .num { font-size:22px; white-space:nowrap; }
   /* HAUL: the freight elevator, the cargo called up with it, and what is delivered */
-  .hlift { flex:none; display:flex; align-items:center; gap:22px; min-height:34px; }
-  .hlift > span { display:flex; align-items:center; gap:8px; white-space:nowrap; font-size:18px; font-weight:600; letter-spacing:.06em; color:var(--hi); }
+  .hlift { flex:1; min-width:0; display:flex; align-items:center; gap:12px; overflow:hidden; }   /* before the hold figure, on its row */
+  .hlift > span { display:flex; align-items:center; gap:8px; white-space:nowrap; font-size:18px; font-weight:600; letter-spacing:.03em; color:var(--hi); }
   .hlift > .moving { color:var(--cyan); } .hlift > .open, .hlift > .all { color:var(--green); } .hlift > .more-to-call { color:var(--amber); }
   .hlift > .given { flex:1; min-width:0; color:var(--green); }
-  .hlift .track { flex:1; min-width:60px; height:10px; border-radius:5px; overflow:hidden; background:#10301F; }
+  .hlift .track { flex:1; min-width:0; height:10px; border-radius:5px; overflow:hidden; background:#10301F; }
   .hlift .track i { display:block; height:100%; background:var(--green); }
   .hlift .num { font-size:22px; }
   .hbody { flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column; gap:6px; }
@@ -600,6 +601,7 @@
   .lmat { font-size:16px; color:var(--dim); }
   .rew { font-size:22px; color:var(--green); white-space:nowrap; }
   /* CONTRACTS view: a one-line hold hero so all 10 active contracts (the game's cap) fit without scrolling */
+  .hp .hfree { line-height:34px; }           /* the row keeps its height with or without it */
   .hp.compact .hfree { font-size:28px; line-height:30px; }
   .hp.compact .hbar { height:12px; }
   .hbody.list { gap:2px; }
@@ -1244,6 +1246,8 @@ function mkHero() {
 }
 // The free space of an empty hold is its capacity, already in the right figure.
 const freeShown = (free, capacity, over) => over || capacity == null || free !== capacity;
+// HAUL writes it in the empty end of the bar, when that is wide enough for three digits (`width`: the whole bar, px).
+const freeInBar = (free, loaded, capacity, width) => capacity != null && free > 0 && free !== capacity && (capacity - loaded) / capacity * width >= 52;
 // `peak` (HAUL with a route): the right figure is the most on board at once along the route, not on board now.
 function paintHero(h, D, known, peak) {
   const free = known && D.free != null ? fmtScu(Math.abs(D.free)) : "—", over = known && D.over;
@@ -2620,7 +2624,8 @@ function mkHaulPanel(root) {
   track.append(rKeep, rNeed); route.append(qtIco(24), el("span", "lbl", "QT FUEL"), track, rText); route.hidden = true;
   hold.append(bar, marks);
   const lift = el("div", "hlift"); lift.setAttribute("role", "status"); lift.hidden = true;
-  p.body.append(hero.row, hold, lift, route, learn, msg, rmsg, body);
+  hero.row.insertBefore(lift, hero.used);
+  p.body.append(hero.row, hold, route, learn, msg, rmsg, body);
   return { sec: plate.sec, bH, bC, bT, cnt, hold, cn, sum, learn, rmsg, hero, bar, marks, lift, msg, body, route, rKeep, rNeed, rText, sig: "" };
 }
 // What Game.log says of the freight elevator (scfm/gamelog/cargo_lift.py), and the SCU delivered so far. The game never
@@ -3442,6 +3447,7 @@ function renderHaulPanel(P) {
   const inHaul = haulMode === "haul";
   // over capacity: what the best order would need; else the planned route's peak
   const peak = !inHaul ? null : num(hr.needed_scu) ? hr.needed_scu : res && num(res.peak_scu) ? res.peak_scu : null;
+  P.hero.word = !inHaul || !(lift.lift || lift.calls || lift.given);      // no room for it beside the load line: red and the triangle say it
   paintHero(P.hero, D, true, peak);
   P.sum.className = "num rsum"; P.sum.textContent = inHaul ? routeTotal(res) : ""; P.sum.hidden = !P.sum.textContent;
   P.sum.title = "Estimated route distance (UEX) and flight time. ~ includes reference cruise at 0.2c, without spool, acceleration or landing.";
@@ -3517,6 +3523,10 @@ function paintHoldBar(P, D, order, res, needed) {
     t.setAttribute("aria-label", `Stop ${x.stop.first}, ${x.load ? "load" : "unload"}`);
     P.bar.append(at(t, x.start));
   });
+  if (inHaul && !D.over && basis === capN && freeInBar(D.free, acc, capN, P.bar.clientWidth)) {
+    const f = el("span", "bfree num", fmtScu(D.free)); f.setAttribute("aria-label", `Free ${fmtScu(D.free)}`);
+    P.bar.append(f); P.hero.free.hidden = true;
+  }
   P.marks.replaceChildren(); P.marks.hidden = true;
 }
 

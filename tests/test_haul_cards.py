@@ -46,3 +46,14 @@ def test_the_room_is_shown_only_when_it_is_not_the_capacity(free, load, before, 
     (512, 512, False, False), (446, 512, False, True), (0, 512, False, True), (20, 512, True, True), (None, None, False, True)])
 def test_the_free_space_of_an_empty_hold_is_its_capacity(free, capacity, over, shown):
     assert js("freeShown", f"freeShown({json.dumps(free)}, {json.dumps(capacity)}, {json.dumps(over)})") is shown
+
+
+@pytest.mark.parametrize("free, loaded, capacity, width, fits", [
+    (56, 456, 512, 794, True), (56, 476, 512, 794, True),
+    (10, 502, 512, 794, False),        # too narrow for the number: it stays over the bar
+    (512, 0, 512, 794, False),         # an empty hold: its capacity, already in the right figure
+    (400, 600, 512, 794, False),       # more to carry than the hold: no empty end
+    (-6, 518, 512, 794, False), (None, 0, None, 794, False), (0, 512, 512, 794, False),
+])
+def test_the_free_space_is_written_in_the_empty_end_of_the_bar(free, loaded, capacity, width, fits):
+    assert js("freeInBar", f"freeInBar({json.dumps(free)}, {loaded}, {json.dumps(capacity)}, {width})") is fits
