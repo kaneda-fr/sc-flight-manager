@@ -22,7 +22,7 @@ from scfm.state.tri import UNKNOWN, UNSUPPORTED, Known, Tri
 
 P = "sc.game.telemetry.v1."
 Pair = tuple[str, str]
-FLT_SENTINEL = 1e38   # FLT_MAX (3.4e38) means "no reading" (§2.6)
+RADAR_MOST_M = 1e6     # more is no reading: FLT_MAX in space (§2.6), 7.8e10 over Hurston away from the ground (2026-12-30)
 
 
 @dataclass(frozen=True)
@@ -92,7 +92,7 @@ def _enum_bool(true_name: str, false_name: str) -> Callable:
 
 def _radar_altitude(parent, name) -> Tri:
     v = getattr(parent, name)
-    return UNKNOWN if v == 0.0 or not v < FLT_SENTINEL else Known(v)   # also inf, nan
+    return UNKNOWN if v == 0.0 or not v < RADAR_MOST_M else Known(v)   # also inf, nan
 
 
 def _fuel(parent, name) -> Tri:

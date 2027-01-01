@@ -1152,16 +1152,26 @@ The page reads as hardware (user, 2026-12-23): what never moves is metal, what i
 Asked 2026-12-23. During an approach FLIGHT DATA becomes LANDING (ground) or STATION APPROACH: two cases,
 never both (user, 2026-12-23: a station approach has no altitude). Advice only: nothing is pressed.
 `scfm/landing.py`; hub key `landing` (null when there is no approach), `mode` is `ground` or `station`.
-Ground means an altitude under 20 km; without an altitude, or higher, it is space, whatever the radar altitude says.
+Ground means an altitude under 20 km; higher is space, whatever the radar altitude says. The game sends an altitude over
+Nyx I but none over Hurston (2026-12-30), where a landing at Lorville was taken for a station. Without one, the air decides
+(`scfm/air.py`): a planet's is denser than 0.05 kg/m3, a station has none outside, and every hangar reads 1.199991.
+
+- **Height from the air** (Hurston): metres over Lorville's hangar floor from `atmospheric_density`, within 7 m up to 15 km on
+  the one landing and one take-off recorded. It feeds the descent, and the final while the radar sees nothing (ABOVE PAD).
+  Over Hurston the radar altitude reads 7.8e10 away from the ground: above 1,000 km it counts as no reading. Other
+  planets without an altitude have the final only, from the radar, until their air is measured.
 
 **Station**
 
 - **Approach**: the armistice zone entered from outside (or after quantum travel), or the gear lowered in flight.
-  Leaving a station is not one. It ends at touchdown or out of the zone with the gear up.
+  Leaving a station is not one: a hangar lies outside the zone around it, so after a take-off the zone counts as entered
+  from outside only once 3 km were flown. It ends at touchdown or out of the zone with the gear up.
 - **Distance left**: the game's `remaining_distance_m` when it is given outside quantum travel for this very
-  place (unverified that it ever is). Else an estimate, shown with `~`: the way flown on earlier visits from the
+  place (never, in every recording up to 2026-12-30: it stops with the jump). Else an estimate, shown with `~`: the way flown on earlier visits from the
   end of the quantum travel, or from the edge of the zone, to the pad, less what was flown since. Kept per
   station under `ways_m`. Its last 8 % is dropped: another pad or another side makes it worthless there.
+  On a first visit 23 km from the end of the jump, the shortest of the usual ways (22.9 to 25.3 km in 9 of 12 recorded
+  arrivals, 72 at most). Not after a jump given up (over 50 km left), nor to a planet, a moon or a gateway.
 - **Screen**: with a distance, the same corridor as over the ground, speed against distance. Without one (first
   visit, last metres) speed and STOPS IN, the distance needed to stop, on a lane ahead. No PULL UP here.
   BRAKE also when PROX is lit and the stop is longer than 150 m.

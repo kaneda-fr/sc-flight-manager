@@ -268,6 +268,7 @@ class Core:
         self._qt_fuel_path = qt_fuel_path
         self.landing = LandingGuide(fixed_brakes=mock)       # WP38: approach speed and PULL UP
         self._landing_path = landing_path
+        self.landing.is_planet = lambda name: self.places.is_planet(name)
         self._landing_published: object = _NEVER
         self.eta = MissionEta()             # WP40: time left to finish the tracked delivery
         self._eta_path = eta_path

@@ -222,7 +222,7 @@ def in_space(frame_: dict, t: float) -> None:
     state = frame_["vehicle"]["state"]
     instruments = state["flight"]["instruments"]
     instruments.pop("altitude", None)
-    instruments.update(radar_altitude=0, vertical_speed_indicator=0)
+    instruments.update(radar_altitude=0, vertical_speed_indicator=0, atmospheric_density=0)
     if t > TRAVEL[1]:
         instruments["speed"] = _DOCK_SPEEDS[max(0, round((_DOWN - t) / _STEP))]
         frame_["actor"]["state"]["location"]["armistice_zone"] = t >= 109

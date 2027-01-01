@@ -5,6 +5,7 @@ import json
 import pytest
 
 from phase_a_schema import frame, make_pool
+from scfm import air
 from scfm.core import Core
 from scfm.landing import DEFAULT_BRAKE, LandingGuide, load_brakes, safe_speed, save_brakes, target_speed
 from scfm.state.cockpit import CockpitState
@@ -784,3 +785,108 @@ def test_a_guide_with_fixed_brakes_neither_learns_nor_loads_them():
     f.guide = guide
     brake_and_land(f, 20)
     assert guide.brake() == (DEFAULT_BRAKE, 0) and guide.to_json()["pads_m"] == {"Area18": 240.0}
+
+
+# ---- a planet without an altitude: the air tells the height (Lorville, 2026-12-30) ----
+
+class Air:
+    """A way down to Lorville as the game sends it: no altitude, a radar altitude only near the ground."""
+    def __init__(self, height, sink, to="Lorville", gear="RETRACTED", places=("Stanton System", "Hurston", "Lorville")):
+        self.guide, self.t, self.height, self.sink, self.to, self.gear = LandingGuide(), 0.0, height, sink, to, gear
+        self.places = places
+
+    def fly(self, seconds, landed=False, zone=True, indoors=False, radar=None, quantum="IDLE"):
+        for _ in range(round(seconds / DT)):
+            self.height -= self.sink * DT
+            thin = next((d / 1000 for d in range(2040, 1000, -1) if (air.height(("Hurston",), d / 1000) or -1e9) >= self.height), 1.0)
+            self.guide.observe(
+                ShipState(is_landed=known(landed), gear=known(self.gear), radar_altitude=known(radar),
+                          quantum_state=known(quantum), quantum_destination=known(self.to)),
+                CockpitState(location_hierarchy=known(self.places), speed=known(abs(self.sink)),
+                             vehicle_class_name=known(SHIP), vertical_speed=known(-self.sink), armistice_zone=known(zone),
+                             atmospheric_density=known(air.INDOORS if indoors else thin)), self.t)
+            self.t += DT
+        return self.guide.status()
+
+
+def test_lorville_is_a_landing_not_a_station():
+    out = Air(8000, 80).fly(3)
+    assert (out["mode"], out["phase"], out["above_pad"]) == ("ground", "descent", True)
+    assert out["height_m"] == pytest.approx(7760, abs=40)
+
+
+def test_the_final_goes_on_over_the_pad_while_the_radar_sees_nothing():
+    f = Air(2300, 60)
+    f.fly(2)
+    out = f.fly(8)
+    assert (out["phase"], out["above_pad"]) == ("final", True) and out["height_m"] == pytest.approx(1700, abs=40)
+    f.height, f.sink, f.gear = 60, 8, "DEPLOYED"
+    f.fly(1)
+    assert f.fly(1, radar=44.0)["above_pad"] is False        # the radar, once it sees the ground, is the one that counts
+
+
+def test_too_fast_over_the_pad_is_pull_up():
+    f = Air(2100, 150)
+    f.fly(2)
+    assert f.fly(10)["pull_up"] is True
+
+
+def test_in_lorville_s_hangar_the_landing_goes_on():
+    f = Air(60, 8, gear="DEPLOYED")
+    f.fly(2)
+    out = f.fly(1, indoors=True, zone=False, radar=20.0)
+    assert out["mode"] == "ground" and out["height_m"] <= 20
+
+
+def test_taking_off_from_lorville_shows_no_approach():
+    f = Air(0, 0, gear="DEPLOYED")
+    f.fly(1, landed=True, indoors=True, zone=False, radar=1.0)
+    f.sink = -5
+    assert f.fly(5, indoors=True, zone=False, radar=10.0) is None
+    f.sink = -60
+    assert f.fly(2) is None
+    f.gear = "RETRACTED"
+    assert f.fly(20) is None
+
+
+def test_another_planet_without_an_altitude_has_the_radar_alone():
+    f = Air(1000, 40, to="Area18", places=("Stanton System", "ArcCorp", "Area18"), gear="DEPLOYED")
+    assert f.fly(1) is None
+    out = f.fly(2, radar=300.0)
+    assert (out["mode"], out["phase"], out["above_pad"]) == ("ground", "final", False)
+
+
+# ---- stations: first visit, and the way out ----
+
+def test_leaving_a_station_s_hangar_into_its_zone_is_not_an_approach():
+    f = Station(0)                                           # Baijini Point, 2026-12-30: no armistice zone inside
+    f.fly(1, landed=True, gear="DEPLOYED")
+    f.speed = 30
+    assert f.fly(5, gear="DEPLOYED") is None
+    assert f.fly(5, zone=True) is None
+    f.speed = 400
+    assert f.fly(20, zone=True) is None
+    f.fly(1)
+    assert f.fly(1, zone=True)["mode"] == "station"          # back from a real way out
+
+
+def test_a_first_visit_counts_the_usual_way_from_the_end_of_the_jump():
+    f = Station(500)
+    f.fly(1, quantum="TRAVELING", remaining=2_000.0)
+    out = f.fly(10)
+    assert out["estimated"] is True and out["distance_m"] == pytest.approx(18_000, abs=100)
+    assert "distance_m" not in (f.fly(35) or {})
+
+
+@pytest.mark.parametrize("left, planet", [(9_000_000.0, False), (2_000.0, True), (None, False)])
+def test_no_usual_way_after_a_jump_given_up_or_to_a_planet(left, planet):
+    f = Station(500)
+    f.guide.is_planet = lambda name: planet
+    f.fly(1, quantum="TRAVELING", remaining=left)
+    assert f.fly(10) is None
+
+
+def test_a_jump_to_a_gateway_is_no_approach():
+    f = Station(500)
+    f.fly(1, quantum="TRAVELING", remaining=2_000.0, to="Pyro Gateway")
+    assert f.fly(10, place="Pyro Gateway") is None

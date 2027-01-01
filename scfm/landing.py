@@ -3,11 +3,12 @@
 Pure: the caller passes the frames and a monotonic clock. Two kinds of approach, never both:
 - ground, near a planet, in two phases. The descent, from high above: total speed against the altitude over
   the pad, when a landing there taught its altitude, else over the sea. The final, once the radar altitude
-  reads 2 km: radar altitude and vertical speed. Nothing about the terrain ahead, nor the way to the pad;
+  reads 2 km: radar altitude and vertical speed. Nothing about the terrain ahead, nor the way to the pad.
+  Where the game sends no altitude (Hurston), the density of the air tells the height over the pad (scfm/air.py);
 - station, in space: no altitude and no position. The distance left is the game's when it gives one for
   this place, else an estimate: the way flown on earlier visits, from the end of the quantum travel or from
-  the edge of the armistice zone to the pad, less what was flown since. Without either, only the
-  distance the ship needs to stop.
+  the edge of the armistice zone to the pad, less what was flown since. On a first visit, the usual way from
+  the end of a jump. Without any, only the distance the ship needs to stop.
 
 The braking a ship can do is measured on the player's own descents, smoothed per ship class and
 saved in `<cache>/landing.json`. It starts low, and one descent is never trusted alone: cargo and
@@ -19,8 +20,11 @@ import asyncio
 import json
 import math
 from collections import deque
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
+from scfm import air
 from scfm.cargo import _read_json, _write
 from scfm.state.tri import UNSUPPORTED, Known
 
@@ -62,6 +66,9 @@ NEAR_STOP_M = 150.0             # with something near (PROX), a longer stop is t
 
 LEAST_WAY_M, MOST_WAY_M = 200.0, 200_000.0      # a plausible way from the mark to the pad
 WAY_ALPHA = 0.5
+FIRST_WAY_M = 23_000.0          # a place never landed at: 22.9 to 25.3 km in 9 of 12 arrivals, never less, 72 at most
+ARRIVED_M = 50_000.0            # a jump that ends farther from its target was given up; real ends: 8 km at most
+OUTSIDE_M = 3000.0              # after a take-off the zone is entered from outside only once this far flown
 WAY_END = 0.08                  # the last part of an estimated way is worth nothing
 STATION_CURVE_M = (0, 10, 25, 50, 100, 200, 350, 500, 750, 1000, 1500, 2000, 3500, 5000, 7500, 10_000, 15_000,
                    20_000, 35_000, 50_000, 75_000, 100_000, 200_000)
@@ -254,14 +261,17 @@ class _Station:
         self.ways: dict[str, dict[str, float]] = {}         # place -> {mark: metres to the pad}
         self._meter = _Meter(STATION_MAX_BRAKE)
         self._trend = _Trend()
+        self.is_planet: Callable[[str], bool] = lambda name: False
         self.landed()
 
     def landed(self) -> None:
+        self._since_pad: float | None = None                # metres flown since a take-off that was seen
         self._came_from_outside = self._gear_was_up = False
         self._flown: dict[str, float] = {}                  # mark -> metres since
         self._in_zone: bool | None = None
         self._at: float | None = None
         self._bound_for: str | None = None                  # quantum destination
+        self._jump_left: float | None = None                # what the game said was left, as the jump ended
         self._place: str | None = None
         self._trend.reset()
         self.pause()
@@ -271,20 +281,30 @@ class _Station:
         self._meter.reset()
         self._active = False
 
+    def took_off(self) -> None:
+        """On a pad: what comes next is a way out."""
+        self._since_pad = 0.0
+
     def traveling(self, state) -> None:
         """In quantum travel: where it ends is a mark."""
         self._came_from_outside = True
         self._bound_for = _value(state.quantum_destination)
+        self._jump_left = _value(state.quantum_remaining_distance_m)
         self._flown = {"quantum": 0.0}
 
     def _follow(self, view, speed: float | None, zone: bool | None, now: float) -> None:
         """Count the way since each mark."""
         if speed is not None and self._at is not None:
-            self._flown = {mark: way + speed * (now - self._at) for mark, way in self._flown.items()}
+            way_on = speed * (now - self._at)
+            self._flown = {mark: way + way_on for mark, way in self._flown.items()}
+            if self._since_pad is not None:
+                self._since_pad += way_on
         self._at = now
-        if zone is False:
+        # a hangar lies outside the zone that surrounds it (Baijini Point, Lorville): leaving it enters the zone
+        outside = self._since_pad is None or self._since_pad >= OUTSIDE_M
+        if zone is False and outside:
             self._came_from_outside = True
-        if zone is True and self._in_zone is False:
+        if zone is True and self._in_zone is False and outside:
             self._flown["zone"] = 0.0
         self._in_zone = zone if zone is not None else self._in_zone
         places = _value(view.location_hierarchy)
@@ -301,7 +321,16 @@ class _Station:
                 if way is not None and mark in self._flown:
                     left = way - self._flown[mark]
                     return (left if left > WAY_END * way else None), True
+        if self._first_visit():
+            left = FIRST_WAY_M - self._flown["quantum"]
+            return (left if left > WAY_END * FIRST_WAY_M else None), True
         return None, True
+
+    def _first_visit(self) -> bool:
+        """Out of a jump that reached a place to land at. A gateway is a way through first."""
+        name = self._bound_for
+        return "quantum" in self._flown and self._jump_left is not None and self._jump_left <= ARRIVED_M \
+            and name is not None and not name.endswith(" Gateway") and not self.is_planet(name)
 
     def observe(self, state, view, ship: str | None, now: float) -> tuple[dict | None, bool]:
         speed, zone, gear = _value(view.speed), _value(view.armistice_zone), _value(state.gear)
@@ -373,12 +402,13 @@ class _Descent:
         places = (self.bound_for, *reversed(_value(view.location_hierarchy) or ()))
         return next((self.pads[p] for p in places if p in self.pads), None)
 
-    def observe(self, state, view, brake: float, samples: int, now: float) -> dict | None:
+    def observe(self, state, view, brake: float, samples: int, now: float, over_pad: bool = False) -> dict | None:
+        """`over_pad`: the altitude is already counted from the pads."""
         speed, climb, altitude = _value(view.speed), _value(view.vertical_speed), _value(view.altitude)
         if speed is None or climb is None or altitude is None:
             self.reset()
             return None
-        pad, sink, rate = self._pad(view), -climb, self._trend.feed(speed, now, brake)
+        pad, sink, rate = 0.0 if over_pad else self._pad(view), -climb, self._trend.feed(speed, now, brake)
         height = altitude - (pad or 0.0)
         sinking = sink >= DESCENT_MIN and height <= DESCENT_S * sink
         self._sinking_since = (now if self._sinking_since is None else self._sinking_since) if sinking else None
@@ -432,6 +462,15 @@ class LandingGuide:
         self._ship: str | None = None
         self.abandon()
 
+    @property
+    def is_planet(self) -> Callable[[str], bool]:
+        """Says of a jump's target that it is a planet or a moon, not a place to land at."""
+        return self._station.is_planet
+
+    @is_planet.setter
+    def is_planet(self, ask: Callable[[str], bool]) -> None:
+        self._station.is_planet = ask
+
     def abandon(self) -> None:
         """The telemetry was interrupted: forget the approach, keep what was learned."""
         self._station.landed()
@@ -472,10 +511,13 @@ class LandingGuide:
                                           | (self._at is not None and self._descent.learn_pad(view)))
             bound_for = _value(state.quantum_destination) or self._descent.bound_for
             self.abandon()
+            if landed is True:
+                self._station.took_off()
             if traveling and landed is False:
                 self._station.traveling(state)
                 self._descent.bound_for = bound_for
             return learned
+        view, over_pad = self._with_height(view)
         if not self._near_planet(view):
             learned = self._learn()
             self._forget()
@@ -487,14 +529,16 @@ class LandingGuide:
                 self._descent.reset()
             return learned or stopped
         self._station.landed()
-        high = self._descent.observe(state, view, *self.brake(), now)
+        high = self._descent.observe(state, view, *self.brake(), now, over_pad)
         climb = _value(view.vertical_speed)
         if climb is None:
             self._forget()
             return False
         descent = -climb
         rate = self._trend.feed(descent, now, self.brake()[0])
-        self._track(_value(state.radar_altitude), descent, now)
+        radar, above = _value(state.radar_altitude), _value(view.altitude) if over_pad else None
+        by_air = radar is None and above is not None and above > 0
+        self._track(above if by_air else radar, descent, now)
         self._at = now
         if self._height is None:
             learned = self._learn()
@@ -505,17 +549,30 @@ class LandingGuide:
         self._follow(descent, gear, now)
         alarm = self._alarm(descent, braking, gear, now)
         learned = self._learn() if self._climb_since is not None else False
-        self._status = self._describe(descent, rate, gear, alarm) if self._active or alarm else high
+        self._status = self._describe(descent, rate, gear, alarm, by_air) if self._active or alarm else high
         return learned
 
     # ---- one frame ----
+
+    def _with_height(self, view) -> tuple[object, bool]:
+        """The view with an altitude made out of the air where the game sends none; is it counted from the pads?"""
+        if view.altitude is UNSUPPORTED or _value(view.altitude) is not None:
+            return view, False
+        places = _value(view.location_hierarchy)
+        height = air.height(places, _value(view.atmospheric_density))
+        if height is None:
+            return view, False
+        city = self._descent.bound_for in air.CITIES or places[-1] in air.CITIES
+        return replace(view, altitude=Known(height)), city
 
     @staticmethod
     def _near_planet(view) -> bool:
         if view.altitude is UNSUPPORTED:
             return True                     # cannot tell: the ground alarm is the one that matters
         altitude = _value(view.altitude)
-        return altitude is not None and altitude < PLANET_M
+        if altitude is None:
+            return air.over_ground(_value(view.location_hierarchy), _value(view.atmospheric_density))
+        return altitude < PLANET_M
 
     def _track(self, radar: float | None, descent: float, now: float) -> None:
         """The radar altitude without its short jumps and gaps."""
@@ -558,11 +615,12 @@ class LandingGuide:
             self._alarm_until = now + ALARM_KEEP_S
         return self._alarm_until is not None and now < self._alarm_until
 
-    def _describe(self, descent: float, rate: float, gear: str | None, alarm: bool) -> dict:
+    def _describe(self, descent: float, rate: float, gear: str | None, alarm: bool, over_pad: bool) -> dict:
         brake, samples = self.brake()
         target = target_speed(self._height, brake)
         then, flown = _later(self._height, descent, rate, brake)
         return {"active": True, "mode": "ground", "phase": "final", "height_m": round(self._height, 1),
+                "above_pad": over_pad,
                 "descent_ms": round(descent, 1),
                 "target_ms": round(target, 1), "now": _grade(descent, target, safe_speed(self._height, brake)),
                 "path": _path(flown, target_speed(then, brake), line=True),

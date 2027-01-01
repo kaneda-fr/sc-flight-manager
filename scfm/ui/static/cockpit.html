@@ -2137,7 +2137,7 @@ function paintLanding() {
   const station = d.mode === "station", left = station ? d.distance_m : d.height_m, lane = left == null;   // metres to the pad or the ground
   const high = d.phase === "descent", v = station || high ? d.speed_ms : Math.max(0, d.descent_ms), unit = (n, x) => valueUnit(n, x.toFixed(x < 10 ? 1 : 0), false, "m/s");
   const metres = (n, m, about) => valueUnit(n, (about ? "~" : "") + (m >= 10000 ? (m / 1000).toFixed(1) : Math.round(m).toLocaleString("en-US")), false, m >= 10000 ? "km" : "m");
-  L.rate.l.textContent = station || high ? "SPEED" : "DESCENT"; L.goal.l.textContent = lane ? "STOPS IN" : "TARGET"; L.height.l.textContent = station ? "DISTANCE" : !high ? "RADAR ALT" : d.above_pad ? "ABOVE PAD" : "ALTITUDE";
+  L.rate.l.textContent = station || high ? "SPEED" : "DESCENT"; L.goal.l.textContent = lane ? "STOPS IN" : "TARGET"; L.height.l.textContent = station ? "DISTANCE" : d.above_pad ? "ABOVE PAD" : high ? "ALTITUDE" : "RADAR ALT";
   L.goal.t.className = "tile" + (lane ? "" : " goal"); L.height.t.hidden = lane; L.bot.classList.toggle("solo", lane);
   L.rate.t.className = "tile" + (d.pull_up || d.now === "over" ? " crit" : d.now === "fast" ? " fast" : "");
   unit(L.rate.v, v);

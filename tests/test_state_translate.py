@@ -125,7 +125,8 @@ def test_on_foot_has_weapons_unknown_without_vehicle(pool):
 @pytest.mark.parametrize("value,expected", [
     (0.0, UNKNOWN), ("3.4028234663852886e+38", UNKNOWN),   # FLT_MAX, as ParseDict wants it
     (2e38, UNKNOWN), ("Infinity", UNKNOWN), ("NaN", UNKNOWN), (0.5, Known(pytest.approx(0.5))), (49.9, Known(pytest.approx(49.9))),
-    (9.9e37, Known(pytest.approx(9.9e37))),
+    (9.9e5, Known(pytest.approx(9.9e5))),
+    (7.790757e10, UNKNOWN),                          # over Hurston, away from the ground
 ])
 def test_radar_altitude_sentinels(pool, value, expected):
     assert run(pool, instruments(radar_altitude=value)).radar_altitude == expected
